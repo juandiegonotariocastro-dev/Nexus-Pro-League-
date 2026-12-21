@@ -12,7 +12,7 @@ export default {
         const clubName = (url.searchParams.get("clubName") || "").trim();
         let clubId = (url.searchParams.get("clubId") || "").trim();
         if (!clubId && !clubName) return Response.json({ error: "Falta clubId o clubName" }, { status: 400, headers: cors(request) });
-        if (clubId && !/^\d{1,20}$/.test(clubId)) return Response.json({ error: "clubId no válido" }, { status: 400, headers: cors(request) });
+        if (clubId && !/^[0-9]{1,20}$/.test(clubId)) return Response.json({ error: "clubId no válido" }, { status: 400, headers: cors(request) });
         const headers = { "Accept": "text/plain, application/json", "User-Agent": "NEXUS-PRO-LEAGUE/1.0" };
         if (!clubId) {
           const search = new URL("https://proclubs.ea.com/api/fc/allTimeLeaderboard/search");
@@ -68,7 +68,14 @@ async function fetchEA(target, headers) {
   const marker = "Markdown Content:";
   const markerAt = body.indexOf(marker);
   if (markerAt >= 0) body = body.slice(markerAt + marker.length).trim();
-  body = body.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
+  body = body.trim();
+  if (body.startsWith("```")) {
+    const newline = body.indexOf("\n");
+    if (newline >= 0) body = body.slice(newline + 1);
+    const fence = body.lastIndexOf("```");
+    if (fence >= 0) body = body.slice(0, fence);
+  }
+  body = body.trim();
   const firstArray = body.indexOf("[");
   const firstObject = body.indexOf("{");
   const starts = [firstArray, firstObject].filter(n => n >= 0);
