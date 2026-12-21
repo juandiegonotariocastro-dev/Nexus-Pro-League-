@@ -61,7 +61,7 @@ export default {
 };
 
 async function fetchEA(target, headers) {
-  const relay = "https://r.jina.ai/" + target.toString();
+  const relay = "https://r.jina.ai/http://" + target.host + target.pathname + target.search;
   const response = await fetch(relay, { headers, signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error("El intermediario de lectura respondió HTTP " + response.status);
   let body = await response.text();
