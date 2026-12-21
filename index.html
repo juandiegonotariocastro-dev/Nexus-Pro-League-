@@ -281,6 +281,32 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
   #appShell nav#nav{top:106px!important}
 }
 /* Mantener las animaciones originales de escudos y logotipos. */
+
+/* NEXUS FIX 2026-12-21: cabecera móvil, accesos y movimiento de escudos */
+@media(max-width:850px){
+#appShell>header{position:relative!important;left:auto!important;right:auto!important;top:auto!important;height:auto!important;min-height:0!important;max-height:none!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;padding:10px 12px!important;overflow:visible!important}
+#appShell>header .brand{flex:1 1 100%!important;width:100%!important;min-width:0!important}
+#appShell>header .header-auth{display:flex!important;flex:1 1 100%!important;width:100%!important;margin:0!important;justify-content:flex-start!important;align-items:center!important;flex-wrap:wrap!important;gap:7px!important}
+#appShell>header .header-auth .btn{font-size:12px!important;padding:9px 12px!important}
+#appShell nav#nav{position:sticky!important;top:0!important;left:auto!important;right:auto!important;bottom:auto!important;width:100%!important;height:auto!important;max-height:30vh!important;padding:8px 10px!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;z-index:9!important}
+#appShell nav#nav button{flex:0 0 auto!important;width:auto!important;white-space:nowrap!important}
+#appShell main{margin:0!important;min-height:0!important;padding:18px 14px 28px!important}
+}
+@media(max-width:520px){
+#appShell>header{padding:9px 10px!important;gap:8px!important}
+#appShell>header .brand{gap:7px!important}
+#appShell>header .brand .crest{flex:0 0 40px!important;width:40px!important;height:40px!important}
+#appShell>header .brand-crest-img{width:36px!important;height:36px!important}
+#appShell>header .brand b{font-size:12px!important;letter-spacing:1px!important}
+#appShell>header .brand small{font-size:7px!important;letter-spacing:.7px!important}
+#appShell>header .header-auth{justify-content:flex-start!important;gap:6px!important}
+#appShell>header .header-auth .btn{font-size:11px!important;padding:8px 10px!important}
+#appShell nav#nav{max-height:27vh!important}
+}
+#appShell .brand-crest-img{animation:nplCrestFloat 3.8s ease-in-out infinite!important;transform-origin:50% 50%!important;will-change:transform}
+#appShell .home-crest{animation:nexusFloat 4.6s ease-in-out infinite,nexusGold 4s ease-in-out infinite!important;transform-origin:50% 50%!important;will-change:transform,filter}
+#appShell .module-crest,#appShell .teamlogo{animation:nplCrestFloat 4.2s ease-in-out infinite!important;transform-origin:50% 50%!important;will-change:transform}
+
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
