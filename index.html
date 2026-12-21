@@ -1193,8 +1193,9 @@ async function syncEAStats(){
             source:'EA FC 27',
             date:match.timestamp?new Date(Number(match.timestamp)*1000).toISOString():new Date().toISOString()
           };
-          persistRows.set(round+'|'+player.id,{
+          persistRows.set(String(match.matchId||match.id||round)+'|'+player.id,{
             season_id:seasonId,
+            ea_match_id:String(match.matchId||match.id||round),
             round_label:round,
             player_id:player.id,
             goals:stat.goals,
@@ -1225,7 +1226,7 @@ async function syncEAStats(){
       }
     }
     if(persistRows.size){
-      const saved=await nexusSupabase.from('player_match_stats').upsert([...persistRows.values()],{onConflict:'season_id,round_label,player_id'});
+      const saved=await nexusSupabase.from('player_match_stats').upsert([...persistRows.values()],{onConflict:'season_id,ea_match_id,player_id'});
       if(saved.error)throw saved.error;
     }
     save();
