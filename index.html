@@ -318,7 +318,7 @@ header .header-auth .btn{white-space:nowrap}
 
 /* NEXUS PRO LEAGUE — MOTION POLISH */
 @keyframes nplHeaderDrop{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
-@keyframes nplLogoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes nplLogoFloat{0%,100%{transform:translate3d(0,0,0) rotate(0deg) scale(1)}25%{transform:translate3d(0,-7px,0) rotate(-2deg) scale(1.035)}50%{transform:translate3d(0,-10px,0) rotate(0deg) scale(1.05)}75%{transform:translate3d(0,-7px,0) rotate(2deg) scale(1.035)}}
 @keyframes nplNavEnter{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
 @keyframes nplActionIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes nplFocusRing{0%,100%{box-shadow:0 0 0 0 rgba(56,166,255,0)}50%{box-shadow:0 0 0 4px rgba(56,166,255,.12)}}
@@ -422,6 +422,28 @@ header .header-auth .btn{white-space:nowrap}
   #appShell button.gold { transition:none!important; }
 }
 
+
+/* Movimiento claramente visible en todos los escudos y logos */
+#appShell img.teamlogo,
+#appShell img.brand-crest-img,
+#appShell img.module-crest,
+#appShell img.home-crest,
+#appShell .npl-hero img,
+#appShell .brand .crest img {
+  animation: nplLogoFloat 3.8s ease-in-out infinite !important;
+  transform-origin: 50% 55%;
+  will-change: transform;
+}
+#appShell img.teamlogo:nth-of-type(2n),
+#appShell img.module-crest:nth-of-type(2n) { animation-delay: .45s !important; }
+@media (prefers-reduced-motion: reduce) {
+  #appShell img.teamlogo,
+  #appShell img.brand-crest-img,
+  #appShell img.module-crest,
+  #appShell img.home-crest,
+  #appShell .npl-hero img,
+  #appShell .brand .crest img { animation: none !important; }
+}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
