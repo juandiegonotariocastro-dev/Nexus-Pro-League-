@@ -331,7 +331,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
   <button class="btn gold" onclick="createRelampago('midnight_session')">Crear Midnight Session</button>
  </article>
 </div>
-<div class="card"><h2>Equipos participantes</h2><p class="muted">Selecciona al menos cuatro equipos. El sorteo y los grupos se guardan en Supabase.</p><div id="relampTeamPicker" class="formgrid"></div></div>
+<div class="card"><h2>Equipos participantes</h2><p class="muted">Selecciona al menos ocho equipos y una cantidad par. El sorteo, el grupo único y las tres jornadas se guardan en Supabase.</p><div id="relampTeamPicker" class="formgrid"></div></div>
 <div class="card"><div class="row"><h2>Competiciones registradas</h2><button class="btn" onclick="renderRelampagos()">Actualizar</button></div><div id="relampCompetitionList" class="muted">Cargando competiciones…</div></div>
 </section>
 
@@ -387,7 +387,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
   <p class="muted">Aprueba personalmente quién puede tener permisos de DT. Las solicitudes no aprobadas no pueden iniciar sesión como DT.</p>
   <div id="dtRequestsList"></div>
 </div>
-<div class="notice">Los datos principales de la liga se sincronizan con Supabase y se comparten entre los dispositivos autorizados. La información local del navegador se utiliza únicamente como apoyo de interfaz; las cuentas, equipos, temporadas y competiciones se administran con permisos en la base de datos.</div>
+<div class="notice">Esta versión guarda los datos en este navegador. Para que varios DT conectados desde distintos celulares vean los cambios al instante, la siguiente etapa requiere publicar la web y conectar una base de datos en tiempo real con cuentas y permisos.</div>
 
 </section>
 <section id="bajas" class="view">
@@ -892,7 +892,7 @@ function setRelampagoDefaultTimes(){
 
 async function createRelampago(type){
  if(session?.role!=='admin')return alert('Solo administración puede crear torneos.');
- const teams=[...document.querySelectorAll('.relamp-team-check:checked')].map(x=>x.value);if(teams.length<4)return alert('Selecciona al menos cuatro equipos.');if(teams.length%2!==0)return alert('Selecciona un número par de equipos para garantizar exactamente tres partidos por equipo.');
+ const teams=[...document.querySelectorAll('.relamp-team-check:checked')].map(x=>x.value);if(teams.length<8)return alert('Selecciona al menos ocho equipos.');if(teams.length%2!==0)return alert('Selecciona un número par de equipos para garantizar exactamente tres partidos por equipo.');
  try{const seasonId=await nexusEnsureSeason(db.settings.currentSeason);const name=$(type==='night_session'?'nightName':'midnightName').value.trim();const dateValue=$(type==='night_session'?'nightDate':'midnightDate').value;const fixedTime=type==='night_session'?'21:00':'23:00';const startDate=dateValue?nexusMexicoDateTimeToISO(`${dateValue}T${fixedTime}`):null;const {data,error}=await supabase.rpc('nexus_create_relampago',{p_name:name,p_type:type,p_season_id:seasonId,p_team_ids:teams,p_start_date:startDate});if(error)throw error;await renderRelampagos();alert('Torneo creado en Supabase. ID: '+data+'. Se generaron grupos y tres jornadas.');}
  catch(e){console.error(e);alert('No se pudo crear el torneo: '+(e.message||e));}
 }
