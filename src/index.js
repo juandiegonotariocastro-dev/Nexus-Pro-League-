@@ -20,7 +20,7 @@ export default {
           const sr = await fetch(search, { headers });
           if (!sr.ok) throw new Error("EA búsqueda respondió HTTP " + sr.status);
           const results = await sr.json();
-          const match = Array.isArray(results) ? results.find(x => String(x.clubName || x.clubInfo?.name || "").toLowerCase() === clubName.toLowerCase()) || results[0] : null;
+          const match = Array.isArray(results) ? results.find(x => String(x.clubName || x.clubInfo?.name || "").trim().toLowerCase() === clubName.trim().toLowerCase()) : null;
           clubId = String(match?.clubId || match?.clubInfo?.clubId || "");
           if (!clubId) return Response.json({ error: "No se encontró el club en EA", clubName }, { status: 404, headers: cors(request) });
         }
