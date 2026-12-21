@@ -335,13 +335,78 @@ header .header-auth .btn{white-space:nowrap}
 #appShell .view.active .panel,#appShell .view.active .section-title{animation:nplReveal .55s cubic-bezier(.2,.7,.2,1) both}
 @media(max-width:850px){
  #appShell>header{animation:nplHeaderDrop .45s ease both}
- #appShell .brand-crest-img,#appShell .module-crest{animation:none}
+ #appShell .brand-crest-img{animation:nplLogoFloat 5.5s ease-in-out infinite}
+ #appShell .module-crest{animation:nplLogoFloat 6s ease-in-out infinite}
 }
 @media(prefers-reduced-motion:reduce){
  #appShell>header,#appShell>nav#nav,#appShell>header .header-auth .btn,
  #appShell .brand-crest-img,#appShell .module-crest,
  #appShell .view.active .panel,#appShell .view.active .section-title{animation:none!important}
  #appShell>nav#nav button:after{display:none!important}
+}
+
+
+/* NEXUS PRO LEAGUE — animaciones visuales complementarias */
+@keyframes nplCardEnter {
+  from { opacity:0; transform:translateY(16px) scale(.985); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes nplIconFloat {
+  0%,100% { transform:translateY(0); }
+  50% { transform:translateY(-5px); }
+}
+@keyframes nplButtonShimmer {
+  0% { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+@keyframes nplBorderGlow {
+  0%,100% { box-shadow:0 0 0 rgba(35,145,235,0); }
+  50% { box-shadow:0 0 20px rgba(35,145,235,.16); }
+}
+#appShell .view.active .card,
+#appShell .view.active .panel,
+#appShell .view.active .tournament-card,
+#appShell .view.active .module-cards>.card {
+  animation:nplCardEnter .52s cubic-bezier(.2,.7,.2,1) both;
+}
+#appShell .view.active .card:nth-child(2),
+#appShell .view.active .tournament-card:nth-child(2) { animation-delay:.06s; }
+#appShell .view.active .card:nth-child(3),
+#appShell .view.active .tournament-card:nth-child(3) { animation-delay:.12s; }
+#appShell .view.active .card:nth-child(4),
+#appShell .view.active .tournament-card:nth-child(4) { animation-delay:.18s; }
+#appShell .view.active .section-title { animation:nplFadeUp .5s ease both; }
+#appShell .btn,
+#appShell button.primary,
+#appShell button.gold {
+  transition:transform .22s ease,filter .22s ease,box-shadow .22s ease;
+}
+#appShell .btn:hover,
+#appShell button.primary:hover,
+#appShell button.gold:hover {
+  transform:translateY(-2px);
+  filter:brightness(1.09);
+}
+#appShell .brand-crest-img,
+#appShell .module-crest { will-change:transform; }
+#appShell .npl-hero { animation:nplFadeUp .7s cubic-bezier(.2,.7,.2,1) both; }
+@media(max-width:850px) {
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .tournament-card { animation-duration:.42s; }
+  #appShell .btn:hover,
+  #appShell button.primary:hover,
+  #appShell button.gold:hover { transform:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .tournament-card,
+  #appShell .view.active .section-title,
+  #appShell .npl-hero { animation:none!important; }
+  #appShell .btn,
+  #appShell button.primary,
+  #appShell button.gold { transition:none!important; }
 }
 
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
