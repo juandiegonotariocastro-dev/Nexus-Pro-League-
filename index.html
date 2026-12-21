@@ -249,6 +249,38 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
  #appShell .brand-crest-img,#appShell .home-crest,#appShell .module-crest,#appShell .teamlogo{animation:none!important;will-change:auto}
 }
 
+
+/* NEXUS FIX 2: auth arriba a la izquierda, separado de la barra lateral */
+@media(max-width:850px){
+  #appShell>header{
+    left:0!important;right:0!important;top:0!important;
+    min-height:104px!important;height:auto!important;max-height:none!important;
+    padding:8px 12px!important;display:flex!important;flex-direction:row!important;
+    align-items:center!important;justify-content:flex-start!important;
+    flex-wrap:wrap!important;gap:7px 10px!important;overflow:visible!important;
+  }
+  #appShell>header .brand{order:0!important;flex:1 1 100%!important;width:100%!important;min-width:0!important}
+  #appShell>header .header-auth{
+    order:1!important;display:flex!important;width:100%!important;flex:1 1 100%!important;
+    margin:0!important;justify-content:flex-start!important;align-items:center!important;
+    flex-wrap:nowrap!important;gap:8px!important;
+  }
+  #appShell>header .header-auth .btn{font-size:12px!important;padding:8px 12px!important;white-space:nowrap!important}
+  #appShell nav#nav{top:104px!important}
+  #appShell main{padding-top:0}
+}
+@media(max-width:520px){
+  #appShell>header{min-height:106px!important;padding:7px 10px!important;gap:6px!important}
+  #appShell>header .brand{gap:7px!important}
+  #appShell>header .brand .crest{flex:0 0 38px!important;width:38px!important;height:38px!important}
+  #appShell>header .brand-crest-img{width:36px!important;height:36px!important}
+  #appShell>header .brand b{font-size:11px!important;letter-spacing:1px!important}
+  #appShell>header .brand small{font-size:7px!important;letter-spacing:.7px!important}
+  #appShell>header .header-auth{gap:7px!important}
+  #appShell>header .header-auth .btn{font-size:11px!important;padding:8px 10px!important}
+  #appShell nav#nav{top:106px!important}
+}
+/* Mantener las animaciones originales de escudos y logotipos. */
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
