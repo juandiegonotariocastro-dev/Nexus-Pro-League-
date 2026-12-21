@@ -393,7 +393,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 <section id="bajas" class="view">
 <h1>Bajas de jugadores</h1><p class="sub">Los jugadores pueden solicitar su baja antes del límite configurado. Administración también puede retirar jugadores.</p>
 <div class="notice" id="withdrawInfo">El plazo de baja se configura en Ajustes.</div>
-<div class="two"><div class="card"><h2>Darse de baja</h2><label>Gamertag registrado</label><input id="withdrawName" placeholder="Tu gamertag"><label>ID de EA / PSN registrado</label><input id="withdrawPsn" placeholder="Tu ID"><button class="btn danger" style="margin-top:12px" onclick="selfWithdraw()">Solicitar baja</button></div>
+<div class="two"><div class="card"><h2>Darse de baja</h2><label>Gamertag registrado</label><input id="withdrawName" placeholder="Tu gamertag"><label>ID de jugador / PSN registrado</label><input id="withdrawPsn" placeholder="Tu ID"><button class="btn danger" style="margin-top:12px" onclick="selfWithdraw()">Solicitar baja</button></div>
 <div class="card"><h2>Jugadores inscritos</h2><div id="withdrawRoster"></div></div></div>
 <div class="card"><h2>Historial de bajas</h2><div id="withdrawHistory"></div></div>
 </section>
@@ -406,7 +406,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
     <h2>Crear cuenta e inscribirme</h2>
     <div class="formgrid">
       <div class="wide"><label>Gamertag</label><input id="playerRegName" placeholder="Tu gamertag"></div>
-      <div class="wide"><label>ID de EA / PSN</label><input id="playerRegId" placeholder="Tu ID de jugador"></div>
+      <div class="wide"><label>ID de jugador / PSN</label><input id="playerRegId" placeholder="Tu ID de jugador"></div>
       <div><label>Posición principal</label><select id="playerRegPos"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
       <div><label>Posición secundaria</label><select id="playerRegSec"><option value="">Ninguna</option><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
       <div><label>Dorsal preferido</label><input id="playerRegNum" type="number" min="0" max="99" placeholder="13"></div>
@@ -679,7 +679,7 @@ async function nexusSyncPlayerMembership(profileId,player){if(!profileId||!playe
 async function registerPlayerAccount(){
   const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
   const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
-  if(!name||!email||!eaId||!pass||!pass2)return alert('Completa gamertag, correo, ID de EA y contraseña.');
+  if(!name||!email||!eaId||!pass||!pass2)return alert('Completa gamertag, correo, ID de jugador y contraseña.');
   if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
   if(pass!==pass2)return alert('Las contraseñas no coinciden.');
   const metadata={gamertag:name,ea_id:eaId,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
@@ -725,14 +725,14 @@ function renderPlayerProfile(){
   panel.innerHTML=`<div class="row"><div><div class="eyebrow">Mi cuenta</div><h2>${esc(p.name)} ${premium?'<span class="pill gold">NEXUS PREMIUM</span>':'<span class="pill">NEXUS FREE</span>'}</h2><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible para el draft'}</span></div><button class="btn" onclick="playerLogout()">Cerrar sesión</button></div>
   <div class="formgrid">
     <div><label>Gamertag</label><input id="myPlayerName" value="${esc(p.name)}"></div>
-    <div><label>ID EA / PSN</label><input id="myPlayerId" value="${esc(p.psn||'')}"></div>
+    <div><label>ID de jugador / PSN</label><input id="myPlayerId" value="${esc(p.psn||'')}"></div>
     <div><label>Posición principal</label><select id="myPlayerPos">${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>`<option ${p.pos===v?'selected':''}>${v}</option>`).join('')}</select></div>
     <div><label>Posición secundaria</label><select id="myPlayerSec"><option value="">Ninguna</option>${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>`<option ${p.secondary===v?'selected':''}>${v}</option>`).join('')}</select></div>
     <div><label>Dorsal preferido</label><input id="myPlayerNum" type="number" min="0" max="99" value="${esc(p.num==='—'?'':p.num)}"></div>
     <div class="wide"><button class="btn primary" onclick="savePlayerProfile()">Guardar cambios</button> ${p.status!=='picked'?'<button class="btn danger" onclick="withdrawFromProfile()">Solicitar baja</button>':''}</div>
   </div>
   <p class="muted">Equipo asignado: <b>${esc(db.teams.find(t=>t.id===p.team)?.name||'Aún sin equipo')}</b></p>
-  ${p.isHeadCoach?`<div class="notice">Eres jugador y también DT principal de <b>${esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')}</b>. Tu cuenta conserva el rol base de jugador.</div>`:!p.team?`<div class="card" style="margin-top:12px"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT al crear un equipo</h3><p class="muted">Tu cuenta seguirá siendo de jugador. Al crear el equipo recibirás automáticamente el cargo de DT principal. El equipo quedará pendiente de aprobación de NEXUS.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div><label>ID del club de Pro Clubs (opcional)</label><input id="selfTeamClubId" placeholder="ID del club EA"></div><div><label>Plataforma</label><select id="selfTeamPlatform"><option value="common-gen5">Cross-play / Gen 5</option><option value="ps5">PlayStation 5</option><option value="xbox_series">Xbox Series X|S</option><option value="pc">PC</option></select></div><div class="wide"><label>Escudo del equipo (opcional)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></div>`:''}
+  ${p.isHeadCoach?`<div class="notice">Eres jugador y también DT principal de <b>${esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')}</b>. Tu cuenta conserva el rol base de jugador.</div>`:!p.team?`<div class="card" style="margin-top:12px"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT al crear un equipo</h3><p class="muted">Tu cuenta seguirá siendo de jugador. Al crear el equipo recibirás automáticamente el cargo de DT principal. El equipo quedará pendiente de aprobación de NEXUS.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div class="wide"><label>Escudo del equipo (opcional)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></div>`:''}
   <div class="card" style="margin-top:12px"><h3>Tu membresía</h3><p>${premium?'Tienes NEXUS PREMIUM activo. Puedes solicitar salir de tu equipo en cualquier momento y quedar disponible para fichaje inmediato.':'Tienes NEXUS FREE. Puedes solicitar salir de tu equipo durante el mercado oficial de mitad de temporada.'}</p>${premium?'<button class="btn" onclick="cancelPremiumDemo()">Cancelar Premium (demo)</button>':'<button class="btn primary" onclick="demoPremiumCheckout()">Pasar a Premium · $99 MXN/mes</button>'}${p.status==='picked'?` <button class="btn danger" onclick="requestTeamExit()">Solicitar salida del equipo</button>`:''}</div>
   <section class="player-trophy-wall"><div class="trophy-heading"><div><div class="eyebrow">PALMARÉS PERSONAL</div><h3>Vitrina de trofeos</h3></div><span class="trophy-count">${honors.length} ${honors.length===1?'reconocimiento':'reconocimientos'}</span></div><div class="trophy-strip">${trophyMarkup}</div></section>
   ${p.status==='picked'?'<div class="notice">Ya fuiste fichado. Para solicitar una baja, debes contactar con administración.</div>':''}`;
