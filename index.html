@@ -266,6 +266,55 @@ header .header-auth .btn{white-space:nowrap}
   #appShell>main{margin:0!important;min-width:0!important}
 }
 
+
+
+/* NEXUS PRO LEAGUE — MOTION PACK FINAL */
+@keyframes nplReveal{from{opacity:0;transform:translate3d(0,20px,0);filter:blur(3px)}to{opacity:1;transform:translate3d(0,0,0);filter:blur(0)}}
+@keyframes nplBlueGlow{0%,100%{box-shadow:0 0 0 rgba(44,157,255,0)}50%{box-shadow:0 0 24px rgba(44,157,255,.20)}}
+@keyframes nplGoldGlint{0%{background-position:-180% 0}100%{background-position:180% 0}}
+@keyframes nplPurpleGlow{0%,100%{box-shadow:0 0 0 rgba(164,105,255,0)}50%{box-shadow:0 0 25px rgba(164,105,255,.22)}}
+@keyframes nplCardShine{0%{transform:translateX(-130%) skewX(-18deg);opacity:0}18%{opacity:.55}55%,100%{transform:translateX(230%) skewX(-18deg);opacity:0}}
+@keyframes nplButtonPulse{0%,100%{box-shadow:0 0 0 rgba(44,157,255,0)}50%{box-shadow:0 0 17px rgba(44,157,255,.20)}}
+#appShell .view.active{animation:nplReveal .48s cubic-bezier(.2,.7,.2,1) both}
+#appShell .view.active .card,
+#appShell .view.active .home-feature,
+#appShell .view.active .tournament-card,
+#appShell .view.active .player,
+#appShell .view.active .turnbox{
+  animation:nplReveal .55s cubic-bezier(.2,.7,.2,1) both;
+}
+#appShell .view.active .card:nth-of-type(2),
+#appShell .view.active .player:nth-child(2){animation-delay:.05s}
+#appShell .view.active .card:nth-of-type(3),
+#appShell .view.active .player:nth-child(3){animation-delay:.10s}
+#appShell .view.active .card:nth-of-type(4),
+#appShell .view.active .player:nth-child(4){animation-delay:.15s}
+#appShell .tournament-card{isolation:isolate}
+#appShell .tournament-card:after{
+  content:"";position:absolute;z-index:2;top:0;bottom:0;left:0;width:34%;
+  pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.13),transparent);
+  transform:translateX(-130%) skewX(-18deg);animation:nplCardShine 7s ease-in-out infinite;
+}
+#appShell .tournament-card:nth-child(1){animation:nplBlueGlow 5s ease-in-out infinite}
+#appShell .tournament-card:nth-child(2){animation:nplPurpleGlow 5.5s ease-in-out infinite}
+#appShell .tournament-card:nth-child(1):hover{border-color:#48aaff;box-shadow:0 16px 40px #0008,0 0 28px #1888e655}
+#appShell .tournament-card:nth-child(2):hover{border-color:#a987ed;box-shadow:0 16px 40px #0008,0 0 28px #8754d955}
+#appShell nav button{transition:background .25s ease,border-color .25s ease,color .25s ease,transform .22s ease,box-shadow .25s ease}
+#appShell nav button.active{animation:nplButtonPulse 3.2s ease-in-out infinite}
+#appShell .btn,#appShell button{transition:transform .22s ease,filter .22s ease,box-shadow .25s ease,border-color .22s ease}
+#appShell .btn:hover,#appShell button:hover{filter:brightness(1.12)}
+#appShell .card,#appShell .panel,#appShell .home-feature{transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+#appShell .brand-crest-img,#appShell .module-crest{transition:transform .35s ease,filter .35s ease}
+#appShell .brand-crest-img:hover,#appShell .module-crest:hover{transform:scale(1.08) rotate(-3deg);filter:drop-shadow(0 0 14px rgba(44,157,255,.48))}
+@media(hover:none){
+  #appShell .tournament-card:active,#appShell .card:active{transform:scale(.985)}
+}
+@media(prefers-reduced-motion:reduce){
+  #appShell .view.active,#appShell .view.active .card,#appShell .view.active .home-feature,
+  #appShell .view.active .tournament-card,#appShell .view.active .player,#appShell .view.active .turnbox,
+  #appShell .tournament-card:after{animation:none!important}
+  #appShell *{scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
