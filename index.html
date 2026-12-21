@@ -346,6 +346,19 @@ header .header-auth .btn{white-space:nowrap}
 }
 
 
+
+/* Movimiento uniforme para escudos de equipos cargados por usuarios */
+#appShell img.teamlogo {
+  animation:nplLogoFloat 4.6s ease-in-out infinite!important;
+  transform-origin:50% 55%;
+  will-change:transform,filter;
+  transition:filter .25s ease,box-shadow .25s ease;
+}
+#appShell img.teamlogo:hover {
+  filter:drop-shadow(0 0 9px rgba(63,165,255,.58));
+}
+#appShell .teamhead:nth-child(2) img.teamlogo { animation-delay:.18s!important; }
+
 /* NEXUS PRO LEAGUE — animaciones visuales complementarias */
 @keyframes nplCardEnter {
   from { opacity:0; transform:translateY(16px) scale(.985); }
