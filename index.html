@@ -406,7 +406,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
     <h2>Crear cuenta e inscribirme</h2>
     <div class="formgrid">
       <div class="wide"><label>Gamertag</label><input id="playerRegName" placeholder="Tu gamertag"></div>
-      <div class="wide"><label>ID de jugador / PSN</label><input id="playerRegId" placeholder="Tu ID de jugador"></div>
+      <div class="wide"><label>ID de jugador / PSN (opcional)</label><input id="playerRegId" placeholder="Tu ID de jugador, si deseas registrarlo"></div>
       <div><label>Posición principal</label><select id="playerRegPos"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
       <div><label>Posición secundaria</label><select id="playerRegSec"><option value="">Ninguna</option><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
       <div><label>Dorsal preferido</label><input id="playerRegNum" type="number" min="0" max="99" placeholder="13"></div>
@@ -606,8 +606,22 @@ function enterApp(view){
 }
 function openLogin(){$('accessType').value='admin';switchAccess();$('loginGate').style.display='grid'}
 function closeLogin(){$('loginGate').style.display='none'}
-async function logout(){if(session?.role==='admin'||session?.role==='player')await supabase.auth.signOut();session=null;playerSessionId=null;$('appShell').classList.remove('hidden');$('loginGate').style.display='none';$('accessPass').value='';$('accessUser').value='';document.querySelector('.header-auth .status').textContent='● PLATAFORMA PÚBLICA';applyPermissions();show('inicio');}
-
+async function logout(){
+  if(session&&session.role!=='visitor'){
+    const {error}=await supabase.auth.signOut();
+    if(error){alert('No se pudo cerrar la sesión: '+error.message);return;}
+  }
+  session={role:'visitor',user:'Visitante'};
+  playerSessionId=null;
+  $('appShell').classList.remove('hidden');
+  $('loginGate').style.display='none';
+  $('accessPass').value='';
+  $('accessUser').value='';
+  const headerStatus=document.querySelector('.header-auth .status');
+  if(headerStatus)headerStatus.textContent='● PLATAFORMA PÚBLICA';
+  applyPermissions();
+  show('inicio');
+}
 function applyPermissions(){
   const role=session?.role;
   if(!document.getElementById('miEquipo')){
@@ -672,9 +686,18 @@ async function renderDTMatchReports(){
   const matches=q.data||[];
   if(!matches.length){el.innerHTML='<div class="empty">Todavía no hay partidos programados para tu equipo.</div>';return;}
   const ids=matches.map(x=>x.id);
-  const pair=await Promise.all([supabase.from('match_team_lineups').select('*').in('match_id',ids),supabase.from('match_team_reports').select('*').in('match_id',ids)]);
+  const playoffMatchIds=matches.map(x=>x.playoff_match_id).filter(Boolean);
+  const [pair,playoffQ]=await Promise.all([
+    Promise.all([supabase.from('match_team_lineups').select('*').in('match_id',ids),supabase.from('match_team_reports').select('*').in('match_id',ids)]),
+    playoffMatchIds.length?supabase.from('playoff_matches').select('id,playoff_id,match_number').in('id',playoffMatchIds):Promise.resolve({data:[],error:null})
+  ]);
   if(pair[0].error)throw pair[0].error;
   if(pair[1].error)throw pair[1].error;
+  if(playoffQ.error)throw playoffQ.error;
+  const playoffGames=playoffQ.data||[],playoffIds=[...new Set(playoffGames.map(x=>x.playoff_id))];
+  const playoffTiesQ=playoffIds.length?await supabase.from('league_playoffs').select('id,round_name').in('id',playoffIds):{data:[],error:null};
+  if(playoffTiesQ.error)throw playoffTiesQ.error;
+  const playoffTies=playoffTiesQ.data||[];
   const lineups=pair[0].data||[],reports=pair[1].data||[],roster=db.players.filter(p=>p.team===teamId);
   const positions=['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'];
   el.innerHTML=matches.map(m=>{
@@ -682,6 +705,9 @@ async function renderDTMatchReports(){
    const opp=db.teams.find(t=>t.id===oppId),lineup=lineups.find(x=>x.match_id===m.id&&x.team_id===teamId);
    const own=reports.find(x=>x.match_id===m.id&&x.team_id===teamId),rival=reports.find(x=>x.match_id===m.id&&x.team_id===oppId);
    const saved=Array.isArray(lineup?.slots)?lineup.slots:[],stats=Array.isArray(own?.player_stats)?own.player_stats:[];
+   const playoffGame=playoffGames.find(x=>x.id===m.playoff_match_id);
+   const playoffTie=playoffGame?playoffTies.find(x=>x.id===playoffGame.playoff_id):null;
+   const matchLabel=playoffGame?'Playoffs · '+(playoffTie?.round_name==='quarterfinal'?'Cuartos de final':playoffTie?.round_name==='semifinal'?'Semifinal':'Final BO3')+' · Partido '+playoffGame.match_number:'Partido oficial';
    const locked=m.status==='finished'||own?.status==='confirmed';
    const rows=roster.map((p,i)=>{
     const sl=saved.find(x=>x.player_id===p.id)||{},st=stats.find(x=>x.player_id===p.id)||{};
@@ -695,7 +721,7 @@ async function renderDTMatchReports(){
    const confirm=(m.status!=='finished'&&own&&own.status!=='disputed'&&rival&&rival.status==='submitted')?'<button class="btn gold" data-match="'+m.id+'" onclick="confirmDTMatchReport(this.dataset.match)">Confirmar reporte rival</button>':'';
    const buttons=!locked?'<button class="btn" data-match="'+m.id+'" onclick="saveDTMatchLineup(this.dataset.match)">Guardar alineación</button><button class="btn primary" data-match="'+m.id+'" onclick="submitDTMatchReport(this.dataset.match)" '+(!lineup?'disabled':'')+'>Enviar mi reporte</button>':(m.status==='finished'?'<span class="pill">Resultado confirmado</span>':'<span class="pill">Tu reporte confirmado · esperando al rival</span>');
    const score=m.status==='finished'?'<p><b>Resultado oficial: '+m.home_goals+' - '+m.away_goals+'</b></p>':'';
-   return '<details class="card"><summary><b>'+esc(opp?.name||'Rival')+'</b> · '+date+' · '+(m.status==='finished'?'CONFIRMADO':'PENDIENTE')+'</summary><div>'+score+'<p class="muted">'+status+'</p><label>Formación <input id="ml-form-'+m.id+'" value="'+esc(lineup?.formation_name||'4-3-3')+'" '+(locked?'disabled':'')+'></label><label>Goles de mi equipo <input id="mr-for-'+m.id+'" type="number" min="0" value="'+(own?.goals_for??0)+'" '+(locked?'disabled':'')+'></label><label>Goles recibidos <input id="mr-against-'+m.id+'" type="number" min="0" value="'+(own?.goals_against??0)+'" '+(locked?'disabled':'')+'></label><h3>Convocatoria y estadísticas</h3>'+rows+buttons+confirm+((!locked&&own&&rival?.status==='submitted')?'<button class="btn danger" data-match="'+m.id+'" onclick="disputeDTMatchReport(this.dataset.match)">Marcar discrepancia</button>':'')+(own?.status==='disputed'?'<div class="notice">Tu acta fue disputada. Corrige el marcador o las estadísticas y vuelve a enviarla.</div>':(rival?.status==='disputed'?'<div class="notice">El acta rival está disputada. El DT que la envió debe corregirla antes de la confirmación.</div>':''))+'</div></details>';
+   return '<details class="card"><summary><b>'+esc(opp?.name||'Rival')+'</b> · '+esc(matchLabel)+' · '+date+' · '+(m.status==='finished'?'CONFIRMADO':'PENDIENTE')+'</summary><div>'+score+'<p class="muted">'+status+'</p><label>Formación <input id="ml-form-'+m.id+'" value="'+esc(lineup?.formation_name||'4-3-3')+'" '+(locked?'disabled':'')+'></label><label>Goles de mi equipo <input id="mr-for-'+m.id+'" type="number" min="0" value="'+(own?.goals_for??0)+'" '+(locked?'disabled':'')+'></label><label>Goles recibidos <input id="mr-against-'+m.id+'" type="number" min="0" value="'+(own?.goals_against??0)+'" '+(locked?'disabled':'')+'></label><h3>Convocatoria y estadísticas</h3>'+rows+buttons+confirm+((!locked&&own&&rival?.status==='submitted')?'<button class="btn danger" data-match="'+m.id+'" onclick="disputeDTMatchReport(this.dataset.match)">Marcar discrepancia</button>':'')+(own?.status==='disputed'?'<div class="notice">Tu acta fue disputada. Corrige el marcador o las estadísticas y vuelve a enviarla.</div>':(rival?.status==='disputed'?'<div class="notice">El acta rival está disputada. El DT que la envió debe corregirla antes de la confirmación.</div>':''))+'</div></details>';
   }).join('');
  }catch(e){console.error(e);el.innerHTML='<div class="notice">No se pudieron cargar los partidos: '+esc(e.message||e)+'</div>';}
 }
@@ -755,14 +781,14 @@ async function nexusSyncPlayerMembership(profileId,player){if(!profileId||!playe
 async function registerPlayerAccount(){
   const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
   const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
-  if(!name||!email||!eaId||!pass||!pass2)return alert('Completa gamertag, correo, ID de jugador y contraseña.');
+  if(!name||!email||!pass||!pass2)return alert('Completa gamertag, correo y contraseña.');
   if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
   if(pass!==pass2)return alert('Las contraseñas no coinciden.');
-  const metadata={gamertag:name,ea_id:eaId,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
+  const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
   const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:metadata}});
   if(error)return alert('No se pudo crear la cuenta: '+error.message);
   if(data.session&&data.user){
-    const profile={id:data.user.id,gamertag:name,ea_id:eaId,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
+    const profile={id:data.user.id,gamertag:name,ea_id:eaId||null,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
     const saved=await supabase.from('profiles').upsert(profile,{onConflict:'id'}).select('*').single();
     if(saved.error)return alert('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
     try{await nexusEnsurePlayerDraftRegistration(saved.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
@@ -977,14 +1003,27 @@ async function generateNexusPlayoffs(){
 }
 async function renderPlayoffs(){
  const el=$('playoffBracket');if(!el)return;const btn=$('generatePlayoffsBtn');if(btn)btn.style.display=session?.role==='admin'?'':'none';
- try{const seasonId=nexusSeasonId||await nexusEnsureSeason(db.settings.currentSeason);if(!seasonId){el.textContent='No hay temporada activa.';return;}
- const {data:ties,error}=await supabase.from('league_playoffs').select('*').eq('season_id',seasonId).order('created_at');if(error)throw error;
- if(!ties?.length){el.innerHTML='<div class="empty">Aún no se han generado los playoffs. Se habilitarán cuando la clasificación tenga ocho equipos.</div>';return;}
- const {data:games,error:ge}=await supabase.from('playoff_matches').select('*').in('playoff_id',ties.map(t=>t.id)).order('match_number');if(ge)throw ge;
- const names=new Map(db.teams.map(t=>[t.id,t.name]));el.innerHTML=ties.map(t=>{const gs=(games||[]).filter(g=>g.playoff_id===t.id);const title=t.round_name==='quarterfinal'?'Cuartos de final':t.round_name==='semifinal'?'Semifinal':'Final';return `<div class="player" style="display:block"><b>${title}: ${esc(names.get(t.team_a_id)||'Equipo')} vs ${esc(names.get(t.team_b_id)||'Equipo')}</b><small>Serie: ${t.status==='finished'?'Finalizada': 'En curso'}${t.winner_team_id?' · Ganador: '+esc(names.get(t.winner_team_id)||'Equipo'):''}</small>${gs.map(g=>`<div class="player"><div><b>Partido ${g.match_number}: ${esc(names.get(g.home_team_id)||'Equipo')} ${g.status==='finished'?g.home_goals+' - '+g.away_goals:'vs'} ${esc(names.get(g.away_team_id)||'Equipo')}</b><small>${g.status==='finished'?'Finalizado':t.status==='finished'?'No requerido · Serie finalizada':'Pendiente'}</small></div>${session?.role==='admin'&&g.status!=='finished'&&t.status!=='finished'?`<div class="actions"><input id="pgH${g.id}" type="number" min="0" value="0" style="width:65px"><input id="pgA${g.id}" type="number" min="0" value="0" style="width:65px"><button class="btn small" onclick="recordPlayoffResult('${g.id}')">Guardar</button></div>`:''}</div>`).join('')}</div>`}).join('');
+ try{
+  const seasonId=nexusSeasonId||await nexusEnsureSeason(db.settings.currentSeason);
+  if(!seasonId){el.textContent='No hay temporada activa.';return;}
+  const {data:ties,error}=await supabase.from('league_playoffs').select('*').eq('season_id',seasonId).order('created_at');
+  if(error)throw error;
+  if(!ties?.length){el.innerHTML='<div class="empty">Aún no se han generado los playoffs. Se habilitarán cuando la clasificación tenga ocho equipos.</div>';return;}
+  const {data:games,error:ge}=await supabase.from('playoff_matches').select('*').in('playoff_id',ties.map(t=>t.id)).order('match_number');
+  if(ge)throw ge;
+  const names=new Map(db.teams.map(t=>[t.id,t.name]));
+  el.innerHTML=ties.map(t=>{
+    const gs=(games||[]).filter(g=>g.playoff_id===t.id);
+    const title=t.round_name==='quarterfinal'?'Cuartos de final':t.round_name==='semifinal'?'Semifinal':'Final BO3';
+    return '<div class="player" style="display:block"><b>'+title+': '+esc(names.get(t.team_a_id)||'Equipo')+' vs '+esc(names.get(t.team_b_id)||'Equipo')+'</b>'+
+      '<small>Serie: '+(t.status==='finished'?'Finalizada':'En curso')+(t.winner_team_id?' · Ganador: '+esc(names.get(t.winner_team_id)||'Equipo'):'')+'</small>'+
+      gs.map(g=>'<div class="player"><div><b>Partido '+g.match_number+': '+esc(names.get(g.home_team_id)||'Equipo')+' '+(g.status==='finished'?g.home_goals+' - '+g.away_goals:'vs')+' '+esc(names.get(g.away_team_id)||'Equipo')+'</b>'+
+      '<small>'+(g.status==='finished'?'Resultado confirmado por ambos DT':t.status==='finished'?'No requerido · Serie finalizada':'Pendiente de reporte y confirmación de los dos DT')+'</small></div></div>').join('')+
+      '</div>';
+  }).join('');
  }catch(e){el.textContent='Error al cargar playoffs: '+(e.message||e);}
 }
-async function recordPlayoffResult(id){if(session?.role!=='admin')return alert('Solo administración puede registrar resultados.');const h=Number($('pgH'+id)?.value),a=Number($('pgA'+id)?.value);if(!Number.isInteger(h)||!Number.isInteger(a)||h<0||a<0)return alert('Marcador no válido.');try{const {data,error}=await supabase.rpc('nexus_record_playoff_match',{p_match_id:id,p_home_goals:h,p_away_goals:a});if(error)throw error;await renderPlayoffs();alert(data||'Resultado guardado.');}catch(e){alert('No se pudo guardar el resultado: '+(e.message||e));}}
+async function recordPlayoffResult(){return alert('Los partidos de playoffs se reportan desde Mi Equipo. El DT rival debe confirmar el acta para oficializar el resultado.');}
 function renderLeague(){const adminTools=$('leagueAdminTools');if(adminTools)adminTools.style.display=session?.role==='admin'?'':'none';let ts=[...db.teams].filter(t=>(t.approvalStatus||'approved')==='approved').sort((a,b)=>a.pts===b.pts?(b.gf-b.ga)-(a.gf-a.ga):b.pts-a.pts);$('leagueTable').innerHTML='<table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th></tr></thead><tbody>'+ts.map((t,i)=>`<tr><td>${t.position||i+1}</td><td><b>${esc(t.name)}</b></td><td>${t.played}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf}</td><td>${t.ga}</td><td><b>${t.pts}</b></td></tr>`).join('')+'</tbody></table>';$('homeTeam').innerHTML=ordered().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');$('awayTeam').innerHTML=ordered().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');renderLeagueHonors();$('results').innerHTML=(db.results||[]).map(r=>`<div class="player"><b>${esc(r.home)} ${r.hg} - ${r.ag} ${esc(r.away)}</b><small>${esc(r.date||'')}</small></div>`).join('');const fixtureEl=$('leagueFixtures');if(fixtureEl){const rows=[...(db.fixtures||[])].sort((a,b)=>a.round_number-b.round_number||a.leg-b.leg);fixtureEl.innerHTML=rows.map(f=>{const h=db.teams.find(t=>t.id===f.home_team_id),a=db.teams.find(t=>t.id===f.away_team_id),m=f.match;return `<div class="player"><div><b>J${f.round_number} · ${esc(h?.name||'Equipo')} ${m?.status==='finished'?`${m.home_goals} - ${m.away_goals}`:'vs'} ${esc(a?.name||'Equipo')}</b><small>Vuelta ${f.leg} · ${m?.status==='finished'?'Finalizado':'Pendiente'}</small></div></div>`}).join('')||'<div class="empty">Todavía no hay calendario. Administración puede generarlo cuando estén registrados los equipos.</div>';}const gen=$('generateLeagueScheduleBtn');if(gen)gen.style.display=session?.role==='admin'?'':'none';renderPlayoffs();}
 async function generateLeagueSchedule(){if(session?.role!=='admin')return alert('Solo administración puede generar el calendario.');if((db.teams||[]).length<2)return alert('Registra al menos dos equipos.');if((db.fixtures||[]).length)return alert('Esta temporada ya tiene un calendario guardado.');try{const seasonId=await nexusEnsureSeason(db.settings.currentSeason);const {data,error}=await supabase.rpc('nexus_generate_league_fixtures',{p_season_id:seasonId});if(error)throw error;await nexusLoadAdminData();renderLeague();alert('Calendario de doble vuelta guardado en Supabase: '+data+' partidos.');}catch(err){console.error('NEXUS league schedule:',err);alert('No se pudo generar el calendario: '+(err.message||err));}}
 async function addResult(){return alert('Los resultados oficiales se registran en el panel Partidos de cada DT y requieren la confirmación del equipo contrario.');}
