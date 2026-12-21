@@ -649,7 +649,7 @@ header .header-auth .btn{white-space:nowrap}
       <div><label>Dorsal preferido</label><input id="playerRegNum" type="number" min="0" max="99" placeholder="13"></div>
       <div class="wide"><label>Nivel / valoración</label><select id="playerRegLevel"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option><option>Competitivo</option><option>Élite</option></select></div>
       <div class="wide"><label>Correo electrónico</label><input id="playerRegEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required></div>
-      <div><label>Contraseña</label><input id="playerRegPass" type="password" autocomplete="new-password" placeholder="Crea una contraseña"></div>
+      <div><label>Contraseña</label><input id="playerRegPass" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
       <div><label>Confirmar contraseña</label><input id="playerRegPass2" type="password" placeholder="Repite la contraseña"></div>
       <div class="wide"><button class="btn primary" onclick="registerPlayerAccount()">Crear perfil e inscribirme</button></div>
     </div>
@@ -659,11 +659,13 @@ header .header-auth .btn{white-space:nowrap}
     <label>Correo electrónico</label><input id="playerLoginName" type="email" autocomplete="email" placeholder="tu@correo.com">
     <label>Contraseña</label><input id="playerLoginPass" type="password" placeholder="Tu contraseña">
     <button class="btn gold" style="margin-top:12px" onclick="loginPlayerAccount()">Entrar a mi perfil</button>
+    <button class="btn small" style="margin-top:8px" onclick="requestPlayerPasswordReset()">¿Olvidaste tu contraseña?</button>
     <div class="account-note">Tu cuenta se autentica con Supabase. Tu perfil se guarda en la base de datos de NEXUS PRO LEAGUE.</div>
   </div>
 </div>
 <div class="card" style="margin-top:16px"><h2>Administración</h2><p class="muted">Acceso reservado al administrador de la plataforma.</p><button class="btn gold" type="button" onclick="openLogin()">Acceso administrador</button></div>
 <div id="playerProfilePanel" class="card" style="display:none"></div>
+<div id="passwordRecoveryPanel" class="card" style="display:none;margin-top:16px"><h2>Restablecer contraseña</h2><p class="muted">Escribe tu nueva contraseña para recuperar el acceso a tu cuenta.</p><label>Nueva contraseña</label><input id="recoveryPass" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"><label>Confirmar nueva contraseña</label><input id="recoveryPass2" type="password" minlength="8" autocomplete="new-password" placeholder="Repite la contraseña"><button class="btn primary" style="margin-top:12px" onclick="completePlayerPasswordReset()">Guardar nueva contraseña</button></div>
 </section>
 
 </main><footer>NEXUS PRO LEAGUE · COMPITE · DEMUESTRA · HAZ HISTORIA</footer>
@@ -675,6 +677,7 @@ let session=null;
 const SUPABASE_URL='https://phokjrbkdtmkpwqxrjte.supabase.co';
 const SUPABASE_KEY='sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd';
 const supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+supabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){const panel=$('passwordRecoveryPanel');if(panel){panel.style.display='block';show('perfilJugador');}}});
 let nexusRealtimeChannel=null,nexusRefreshTimer=null;
 function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer);nexusRefreshTimer=setTimeout(async()=>{try{if(session?.role==='admin')await nexusLoadAdminData();else{await nexusLoadPublicData();if(session?.role==='dt')await nexusLoadMyTeamData();if(session?.role==='player'&&playerSessionId){const p=db.players.find(x=>x.id===playerSessionId);if(p){await nexusSyncPlayerMembership(playerSessionId,p);renderAll();}}}}catch(e){console.warn('NEXUS realtime refresh:',e.message||e);}},300);}
 function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','draft_picks','draft_team_order','draft_registrations','league_settings','league_fixtures','matches','league_standings','competitions','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','player_memberships','team_extra_slots','coach_applications'];let ch=supabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
@@ -918,7 +921,7 @@ async function registerPlayerAccount(){
   const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
   const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
   if(!name||!email||!eaId||!pass||!pass2)return alert('Completa gamertag, correo, ID de EA y contraseña.');
-  if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
+  if(pass.length<8)return alert('La contraseña debe tener al menos 8 caracteres.');
   if(pass!==pass2)return alert('Las contraseñas no coinciden.');
   const metadata={gamertag:name,ea_id:eaId,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
   const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:metadata}});
@@ -950,6 +953,27 @@ async function loginPlayerAccount(){
   }
   try{await nexusEnsurePlayerDraftRegistration(result.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
   const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();applyPermissions();renderAll();show(player.isHeadCoach?'miEquipo':'perfilJugador');renderPlayerProfile();
+}
+async function requestPlayerPasswordReset(){
+  const email=$('playerLoginName').value.trim()||$('playerRegEmail').value.trim();
+  if(!email)return alert('Escribe el correo electrónico de tu cuenta.');
+  try{
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+    if(error)throw error;
+    alert('Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña. Revisa también el correo no deseado.');
+  }catch(e){alert('No se pudo enviar el enlace: '+(e.message||e));}
+}
+async function completePlayerPasswordReset(){
+  const pass=$('recoveryPass').value,pass2=$('recoveryPass2').value;
+  if(pass.length<8)return alert('La contraseña debe tener al menos 8 caracteres.');
+  if(pass!==pass2)return alert('Las contraseñas no coinciden.');
+  try{
+    const {error}=await supabase.auth.updateUser({password:pass});
+    if(error)throw error;
+    $('recoveryPass').value='';$('recoveryPass2').value='';
+    $('passwordRecoveryPanel').style.display='none';
+    alert('Tu contraseña se actualizó correctamente. Ya puedes iniciar sesión con ella.');
+  }catch(e){alert('No se pudo actualizar la contraseña: '+(e.message||e));}
 }
 function renderPlayerProfile(){
   const panel=$('playerProfilePanel'); if(!panel)return;
@@ -1223,6 +1247,27 @@ function renderPublicRecent(){$('publicRecent').innerHTML=[...db.players].filter
 async function renderMembershipRequests(){const el=$('membershipRequests');if(!el)return;if(session?.role!=='admin'){el.innerHTML='';return;}el.textContent='Consultando solicitudes…';try{const [prem,slots]=await Promise.all([supabase.from('player_memberships').select('*').order('created_at',{ascending:false}).limit(50),supabase.from('team_extra_slots').select('*').order('created_at',{ascending:false}).limit(50)]);for(const r of [prem,slots])if(r.error)throw r.error;const profileIds=(prem.data||[]).map(x=>x.profile_id);const prof=profileIds.length?await supabase.from('profiles').select('id,gamertag').in('id',profileIds):{data:[],error:null};if(prof.error)throw prof.error;const pn=new Map((prof.data||[]).map(x=>[x.id,x.gamertag]));const teamNames=new Map(db.teams.map(x=>[x.id,x.name]));el.innerHTML='<h3>Solicitudes NEXUS PREMIUM</h3>'+((prem.data||[]).map(x=>`<div class="player"><div><b>${esc(pn.get(x.profile_id)||'Jugador')}</b><small>$99 MXN/mes · ${esc(x.status)}</small></div>${x.status==='pending'?`<button class="btn small primary" onclick="resolveMembership('${x.id}','premium',true)">Confirmar pago y activar</button>`:''}</div>`).join('')||'<div class="empty">Sin solicitudes Premium.</div>')+'<h3 style="margin-top:16px">Solicitudes EXTRA SLOTS</h3>'+((slots.data||[]).map(x=>`<div class="player"><div><b>${esc(teamNames.get(x.team_id)||'Equipo')}</b><small>${x.quantity} plazas · $${x.quantity*49} MXN · ${esc(x.status)}</small></div>${x.status==='pending'?`<button class="btn small primary" onclick="resolveMembership('${x.id}','slots',true)">Confirmar pago y activar</button>`:''}</div>`).join('')||'<div class="empty">Sin solicitudes de plazas adicionales.</div>');}catch(e){el.textContent='No se pudieron cargar solicitudes: '+(e.message||e);}}
 async function resolveMembership(id,type,approve){if(session?.role!=='admin')return alert('Solo administración puede confirmar pagos.');if(!confirm('Confirma que verificaste el pago fuera de la plataforma. ¿Activar esta solicitud?'))return;try{if(type==='premium'){const {data,error}=await supabase.from('player_memberships').update({status:'active',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+30*86400000).toISOString()}).eq('id',id).eq('status','pending').select('profile_id').single();if(error)throw error;if(!data)throw new Error('La solicitud ya fue procesada.');const player=db.players.find(p=>p.id===data.profile_id);if(player)player.membership='premium';}else{const {data,error}=await supabase.from('team_extra_slots').update({status:'active',updated_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('team_id,quantity').single();if(error)throw error;if(!data)throw new Error('La solicitud ya fue procesada.');const team=db.teams.find(t=>t.id===data.team_id);if(team){team.extraSlots=Math.min(3,Number(data.quantity)||0);team.extraSlotSeason=db.settings.currentSeason;}}save();await renderMembershipRequests();alert('Solicitud activada después de la confirmación manual del pago.');}catch(e){alert('No se pudo activar: '+(e.message||e));}}
 function renderAll(){if($('eaSyncUrl')&&document.activeElement!==$('eaSyncUrl'))$('eaSyncUrl').value=db.settings.eaSyncUrl||''; $('mTeams').textContent=db.teams.length;$('mFree').textContent=db.players.filter(p=>p.status==='available'||p.status==='free').length;$('mPicked').textContent=db.picks.length;$('mTurn').textContent=current()?.name||'—';$('homeStatus').textContent=db.started?'Draft en curso · turno de '+(current()?.name||'—'):`${db.teams.length} equipos y ${db.players.length} jugadores registrados. ${db.started?'':'Draft listo para configurar.'}`;$('activity').innerHTML=db.activity.map(x=>`<div class="player">${esc(x)}</div>`).join('')||'Todavía no hay movimientos.';renderDraft();renderPlayers();renderTeams();renderMarket();renderTransferRequests();renderMembershipRequests();renderLeague();if($('relampagos')?.classList.contains('active'))renderRelampagos();renderAccounts();renderDTRequests();renderPublicRecent();renderPlayerProfile();if(session?.role==='dt')renderMyTeam();$('duration').value=db.settings.duration;if($('currentSeason'))$('currentSeason').value=db.settings.currentSeason||'Temporada 1';if($('seasonStart'))$('seasonStart').value=db.settings.seasonStart||'';if($('seasonEnd'))$('seasonEnd').value=db.settings.seasonEnd||'';if($('membershipStats'))$('membershipStats').textContent='Las solicitudes y activaciones se consultan desde los registros de Supabase. Los beneficios solo se activan después de que administración confirme el pago.';if($('membershipAdmin'))$('membershipAdmin').style.display=session?.role==='admin'?'':'none';$('duration').value=db.settings.duration;$('rounds').value=db.settings.rounds;$('draftMode').value=db.settings.mode;$('timeoutMode').value=db.settings.timeout}
+async function nexusRestoreAuthSession(){
+  try{
+    const {data,error}=await supabase.auth.getSession();
+    if(error||!data?.session?.user)return;
+    const user=data.session.user;
+    const {data:profile,error:profileError}=await supabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
+    if(profileError||!profile)return;
+    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
+    if(profile.role==='admin'){
+      session={role:'admin',user:user.email||'Administrador'};playerSessionId=null;
+      applyPermissions();await nexusLoadAdminData();renderAll();show('inicio');return;
+    }
+    const {data:membership,error:membershipError}=await supabase.from('team_members').select('team_id,membership_role').eq('profile_id',user.id).in('membership_role',['head_coach','co_coach']).limit(1).maybeSingle();
+    if(membershipError)throw membershipError;
+    const player=nexusMapPlayer(profile);await nexusSyncPlayerMembership(profile.id,player);
+    db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;
+    if(membership){session={role:'dt',user:player.name,team:membership.team_id};await nexusLoadMyTeamData();}
+    else session={role:'player',user:player.name};
+    applyPermissions();renderAll();show(membership?'miEquipo':'perfilJugador');renderPlayerProfile();
+  }catch(e){console.warn('No se pudo restaurar la sesión de NEXUS:',e.message||e);}
+}
 // Vista pública completa: abre la página principal y deja disponibles todos los apartados.
 // No fuerza una sesión de jugador ni entra al Centro de operaciones.
 session = {role:'visitor', user:'Visitante'};
@@ -1235,7 +1280,7 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
   b.style.display='';
   b.classList.toggle('active',b.dataset.view==='inicio');
 });
-try { renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
+try { renderAll(); nexusLoadPublicData().finally(()=>nexusRestoreAuthSession()); } catch(err) { console.warn('Render público parcial:',err); }
 
 </script>
 </div>
