@@ -688,7 +688,7 @@ const $=id=>document.getElementById(id);
 let db=JSON.parse(localStorage.getItem('draftpro_v1')||'null')||{teams:[],players:[],picks:[],moves:[],results:[],turn:0,round:1,started:false,settings:{duration:60,rounds:1,mode:'snake',timeout:'skip'},activity:[]};
 let remaining=Number(db.settings.duration)||60, ticker=null;
 let session=null;
-const SUPABASE_URL='https://phokjrbkdtmkpwqxrjte.nexusSupabase.co';
+const SUPABASE_URL='https://phokjrbkdtmkpwqxrjte.supabase.co';
 const SUPABASE_KEY='sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd';
 const nexusSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 nexusSupabase.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){const panel=$('passwordRecoveryPanel');if(panel){panel.style.display='block';show('perfilJugador');}}});
