@@ -61,28 +61,50 @@ export default {
 };
 
 async function fetchEA(target, headers) {
-  const relay = "https://r.jina.ai/http://" + target.host + target.pathname + target.search;
-  const response = await fetch(relay, { headers, signal: AbortSignal.timeout(30000) });
-  if (!response.ok) throw new Error("El intermediario de lectura respondió HTTP " + response.status);
-  let body = await response.text();
-  const marker = "Markdown Content:";
-  const markerAt = body.indexOf(marker);
-  if (markerAt >= 0) body = body.slice(markerAt + marker.length).trim();
-  body = body.trim();
-  if (body.startsWith("```")) {
-    const newline = body.indexOf("\n");
-    if (newline >= 0) body = body.slice(newline + 1);
-    const fence = body.lastIndexOf("```");
-    if (fence >= 0) body = body.slice(0, fence);
+  const encoded = encodeURIComponent(target.toString());
+  const relays = [
+    "https://r.jina.ai/http://" + target.host + target.pathname + target.search,
+    "https://api.allorigins.win/raw?url=" + encoded,
+    "https://corsproxy.io/?url=" + encoded
+  ];
+  let lastError = "No se pudo consultar el servicio público de EA";
+  for (const relay of relays) {
+    try {
+      const response = await fetch(relay, {
+        headers: { "Accept": "text/plain, application/json" },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!response.ok) {
+        lastError = "El intermediario respondió HTTP " + response.status;
+        continue;
+      }
+      let body = await response.text();
+      const marker = "Markdown Content:";
+      const markerAt = body.indexOf(marker);
+      if (markerAt >= 0) body = body.slice(markerAt + marker.length).trim();
+      body = body.trim();
+      if (body.startsWith("```")) {
+        const newline = body.indexOf("\n");
+        if (newline >= 0) body = body.slice(newline + 1);
+        const fence = body.lastIndexOf("```");
+        if (fence >= 0) body = body.slice(0, fence);
+      }
+      body = body.trim();
+      const firstArray = body.indexOf("[");
+      const firstObject = body.indexOf("{");
+      const starts = [firstArray, firstObject].filter(n => n >= 0);
+      if (!starts.length) {
+        lastError = "El intermediario devolvió contenido que no es JSON";
+        continue;
+      }
+      body = body.slice(Math.min(...starts));
+      try { return JSON.parse(body); }
+      catch { lastError = "No se pudo interpretar el JSON público de EA"; }
+    } catch (error) {
+      lastError = error.message || String(error);
+    }
   }
-  body = body.trim();
-  const firstArray = body.indexOf("[");
-  const firstObject = body.indexOf("{");
-  const starts = [firstArray, firstObject].filter(n => n >= 0);
-  if (!starts.length) throw new Error("EA devolvió una respuesta sin JSON reconocible");
-  body = body.slice(Math.min(...starts));
-  try { return JSON.parse(body); }
-  catch { throw new Error("No se pudo interpretar el JSON público de EA"); }
+  throw new Error(lastError);
 }
 
 function cors(request) {
