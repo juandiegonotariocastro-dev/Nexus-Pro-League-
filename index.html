@@ -215,6 +215,23 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 .home-feature h3{margin:4px 0 8px}.home-feature p{font-size:13px;color:#a9b8ce}
 @media(max-width:900px){.tournament-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.tournament-grid,.home-feature-grid{grid-template-columns:1fr}.tournament-card{min-height:245px}.tournament-card .art{height:155px}.home-crest{width:116px;height:116px}}
+
+/* Separación del acceso de cuenta y el panel de herramientas */
+header{display:flex;flex-wrap:wrap;align-items:center;column-gap:18px;row-gap:12px;min-width:0}
+header .brand{flex:1 1 260px;min-width:0}
+header .header-auth{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:8px;max-width:100%;margin-left:auto}
+header .header-auth .btn{white-space:nowrap}
+#nav{position:relative;clear:both;min-width:0}
+@media(max-width:700px){
+  header{align-items:flex-start}
+  header .brand{flex:1 1 100%;width:100%}
+  header .header-auth{flex:1 1 100%;width:100%;margin-left:0;justify-content:flex-start}
+  #nav{padding:10px 12px;gap:6px}
+}
+@media(max-width:380px){
+  header .header-auth .btn{flex:1 1 0;min-width:0;padding:9px 8px;font-size:13px}
+}
+
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
