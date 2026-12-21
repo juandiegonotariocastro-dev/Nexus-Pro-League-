@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nexus-pro-liga.juandiegonotariocastro.workers.dev/sitemap.xml
