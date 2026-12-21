@@ -454,7 +454,7 @@ header .header-auth .btn{white-space:nowrap}
 .npl-feature-logo.award-logo{color:#f1cf83;}
 .npl-feature-logo.section-logo{width:56px;height:56px;flex-basis:56px;border-radius:16px;}
 .npl-feature-logo.section-logo svg{width:42px;height:42px;}
-</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script></head>
 <body>
 
 <div id="loginGate" style="display:none">
@@ -651,7 +651,7 @@ header .header-auth .btn{white-space:nowrap}
       <div class="wide"><label>Correo electrónico</label><input id="playerRegEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required></div>
       <div><label>Contraseña</label><input id="playerRegPass" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
       <div><label>Confirmar contraseña</label><input id="playerRegPass2" type="password" placeholder="Repite la contraseña"></div>
-      <div class="wide"><button class="btn primary" onclick="registerPlayerAccount()">Crear perfil e inscribirme</button></div>
+      <div class="wide"><button class="btn primary" id="playerRegisterBtn" type="button" onclick="registerPlayerAccount()">Crear perfil e inscribirme</button></div>
     </div>
   </div>
   <div class="card">
@@ -918,24 +918,36 @@ async function nexusEnsurePlayerDraftRegistration(profileId){
 }
 async function nexusSyncPlayerMembership(profileId,player){if(!profileId||!player)return;try{const [teamRes,premiumRes]=await Promise.all([supabase.from('team_members').select('team_id,membership_role').eq('profile_id',profileId),supabase.from('player_memberships').select('status,ends_at').eq('profile_id',profileId).eq('status','active').order('created_at',{ascending:false}).limit(1).maybeSingle()]);if(teamRes.error)throw teamRes.error;if(premiumRes.error)throw premiumRes.error;const memberships=teamRes.data||[],playerMembership=memberships.find(x=>x.membership_role==='player'),coachMembership=memberships.find(x=>x.membership_role==='head_coach'||x.membership_role==='co_coach');player.team=playerMembership?.team_id||coachMembership?.team_id||null;player.isHeadCoach=!!coachMembership;player.coachTeamId=coachMembership?.team_id||null;if(playerMembership)player.status='picked';player.membership=premiumRes.data&&(!premiumRes.data.ends_at||new Date(premiumRes.data.ends_at)>new Date())?'premium':'free';}catch(e){console.warn('No se pudo sincronizar membresía del jugador:',e.message||e);}}
 async function registerPlayerAccount(){
-  const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
-  const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
-  if(!name||!email||!eaId||!pass||!pass2)return alert('Completa gamertag, correo, ID de EA y contraseña.');
-  if(pass.length<8)return alert('La contraseña debe tener al menos 8 caracteres.');
-  if(pass!==pass2)return alert('Las contraseñas no coinciden.');
-  const metadata={gamertag:name,ea_id:eaId,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
-  const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:metadata}});
-  if(error)return alert('No se pudo crear la cuenta: '+error.message);
-  if(data.session&&data.user){
-    const profile={id:data.user.id,gamertag:name,ea_id:eaId,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
-    const saved=await supabase.from('profiles').upsert(profile,{onConflict:'id'}).select('*').single();
-    if(saved.error)return alert('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
-    try{await nexusEnsurePlayerDraftRegistration(saved.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
-    const player=nexusMapPlayer(saved.data);await nexusSyncPlayerMembership(saved.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session={role:'player',user:player.name};
-    ['playerRegName','playerRegEmail','playerRegId','playerRegPass','playerRegPass2','playerRegNum'].forEach(id=>$(id).value='');save();renderPlayerProfile();
-    alert('Cuenta y perfil creados en Supabase.');
-  }else{
-    alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
+  const btn=$('playerRegisterBtn');
+  if(btn&&btn.disabled)return;
+  if(btn){btn.disabled=true;btn.textContent='Creando cuenta…';}
+  try{
+    if(!window.supabase||!window.supabase.createClient||!supabase)throw new Error('No se pudo cargar la conexión de Supabase. Recarga la página e inténtalo de nuevo.');
+    const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
+    const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
+    if(!name||!email||!eaId||!pass||!pass2)throw new Error('Completa gamertag, correo, ID de EA y contraseña.');
+    if(pass.length<8)throw new Error('La contraseña debe tener al menos 8 caracteres.');
+    if(pass!==pass2)throw new Error('Las contraseñas no coinciden.');
+    const metadata={gamertag:name,ea_id:eaId,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
+    const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:metadata}});
+    if(error)throw error;
+    if(!data||!data.user)throw new Error('Supabase no devolvió una cuenta. Inténtalo nuevamente.');
+    if(data.session&&data.user){
+      const profile={id:data.user.id,gamertag:name,ea_id:eaId,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
+      const saved=await supabase.from('profiles').upsert(profile,{onConflict:'id'}).select('*').single();
+      if(saved.error)throw new Error('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
+      try{await nexusEnsurePlayerDraftRegistration(saved.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
+      const player=nexusMapPlayer(saved.data);await nexusSyncPlayerMembership(saved.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session={role:'player',user:player.name};
+      ['playerRegName','playerRegEmail','playerRegId','playerRegPass','playerRegPass2','playerRegNum'].forEach(id=>$(id).value='');save();renderPlayerProfile();
+      alert('Cuenta y perfil creados en Supabase.');
+    }else{
+      alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
+    }
+  }catch(e){
+    console.error('NEXUS registro de jugador:',e);
+    alert('No se pudo completar el registro: '+(e&&e.message?e.message:String(e)));
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='Crear perfil e inscribirme';}
   }
 }
 async function loginPlayerAccount(){
