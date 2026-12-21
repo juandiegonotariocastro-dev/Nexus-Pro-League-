@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "nexus-pro-league",
+  "name": "nexus-pro-liga",
   "compatibility_date": "2026-12-21",
   "assets": {
     "directory": ".",
