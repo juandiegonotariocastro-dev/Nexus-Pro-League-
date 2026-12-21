@@ -1,0 +1,1 @@
+revoke all on function public.nexus_apply_ea_red_card(uuid,text,timestamp with time zone,text) from public,anon,authenticated; revoke all on function private.nexus_apply_ea_red_card(uuid,text,timestamp with time zone,text) from public,anon,authenticated;
