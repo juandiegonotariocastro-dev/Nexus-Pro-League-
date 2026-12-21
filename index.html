@@ -1165,7 +1165,8 @@ async function syncEAStats(){
     const persistRows=new Map(),profileUpdates=new Map();
     for(let teamIndex=0;teamIndex<clubs.length;teamIndex++){
       const team=clubs[teamIndex];
-      if(teamIndex>0)await new Promise(resolve=>setTimeout(resolve,1800));
+      if(teamIndex>0)await new Promise(resolve=>setTimeout(resolve,8000));
+      status.textContent='Consultando club '+(teamIndex+1)+' de '+clubs.length+': '+team.name+'…';
       try{
         const url=new URL(base);
         url.searchParams.set('clubId',String(team.eaClubId).trim());
