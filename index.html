@@ -232,6 +232,40 @@ header .header-auth .btn{white-space:nowrap}
   header .header-auth .btn{flex:1 1 0;min-width:0;padding:9px 8px;font-size:13px}
 }
 
+
+/* FIX DEFINITIVO: encabezado y navegación en flujo normal en móvil */
+@media(max-width:850px){
+  #appShell>header{
+    position:relative!important;
+    top:auto!important;left:auto!important;right:auto!important;
+    width:100%!important;height:auto!important;min-height:0!important;
+    box-sizing:border-box!important;
+    display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;
+    align-items:center!important;justify-content:space-between!important;
+    gap:12px!important;padding:12px 14px!important;
+  }
+  #appShell>header .brand{flex:1 1 100%!important;min-width:0!important}
+  #appShell>header .header-auth{
+    display:flex!important;position:relative!important;
+    flex:1 1 100%!important;width:100%!important;max-width:none!important;
+    margin:0!important;padding:0!important;
+    justify-content:flex-start!important;align-items:center!important;
+    flex-wrap:wrap!important;gap:8px!important;
+  }
+  #appShell>header .header-auth .btn{flex:0 1 auto!important}
+  #appShell>nav#nav{
+    position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;
+    width:100%!important;height:auto!important;min-height:0!important;
+    box-sizing:border-box!important;margin:0!important;
+    display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    padding:9px 10px!important;gap:6px!important;
+    z-index:6!important;
+  }
+  #appShell>nav#nav button{flex:0 0 auto!important;white-space:nowrap!important}
+  #appShell>main{margin:0!important;min-width:0!important}
+}
+
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
