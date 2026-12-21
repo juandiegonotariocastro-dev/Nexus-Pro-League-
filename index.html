@@ -215,7 +215,41 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 .home-feature h3{margin:4px 0 8px}.home-feature p{font-size:13px;color:#a9b8ce}
 @media(max-width:900px){.tournament-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.tournament-grid,.home-feature-grid{grid-template-columns:1fr}.tournament-card{min-height:245px}.tournament-card .art{height:155px}.home-crest{width:116px;height:116px}}
-.event-time{color:#f5c45e;font-size:13px;margin:8px 0 12px}.event-time strong{font-weight:800}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
+.event-time{color:#f5c45e;font-size:13px;margin:8px 0 12px}.event-time strong{font-weight:800}
+/* NEXUS FIX: cabecera y navegación sin solapamientos */
+@media(max-width:850px){
+  #appShell>header{left:0;right:0;top:0;height:auto;min-height:68px;max-height:none;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;overflow:visible}
+  #appShell>header .brand{flex:0 1 auto;min-width:0;gap:8px}
+  #appShell>header .brand>div:last-child{min-width:0}
+  #appShell>header .brand b{display:block;white-space:nowrap;font-size:clamp(10px,2.5vw,14px)}
+  #appShell>header .brand small{white-space:nowrap;font-size:7px;letter-spacing:1px}
+  #appShell>header .brand .crest{flex:0 0 42px;width:42px;height:42px}
+  #appShell>header .brand-crest-img{width:38px;height:38px}
+  #appShell>header .header-auth{width:auto;flex:0 0 auto;margin-left:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:6px}
+  #appShell>header .header-auth .status{display:none}
+  #appShell>header .header-auth .btn{font-size:11px;padding:8px 9px;white-space:nowrap}
+  #appShell nav#nav{top:68px}
+}
+@media(max-width:520px){
+  #appShell>header{min-height:68px;padding:7px 8px;gap:5px}
+  #appShell>header .brand{gap:5px}
+  #appShell>header .brand .crest{flex-basis:36px;width:36px;height:36px}
+  #appShell>header .brand-crest-img{width:33px;height:33px}
+  #appShell>header .brand b{font-size:10px;letter-spacing:1px}
+  #appShell>header .brand small{font-size:6px;letter-spacing:.55px}
+  #appShell>header .header-auth{gap:4px}
+  #appShell>header .header-auth .btn{font-size:10px;padding:7px 7px}
+  #appShell nav#nav{top:68px}
+}
+/* Movimiento visible y constante de los escudos, sin alterar sus archivos */
+#appShell .brand-crest-img{animation:nplCrestFloat 3.8s ease-in-out infinite!important;transform-origin:50% 50%;will-change:transform}
+#appShell .home-crest{animation:nexusFloat 4.6s ease-in-out infinite,nexusGold 4s ease-in-out infinite!important;will-change:transform,filter}
+#appShell .module-crest,#appShell .teamlogo{animation:nplCrestFloat 4.2s ease-in-out infinite;transform-origin:50% 50%;will-change:transform}
+@media(prefers-reduced-motion:reduce){
+ #appShell .brand-crest-img,#appShell .home-crest,#appShell .module-crest,#appShell .teamlogo{animation:none!important;will-change:auto}
+}
+
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
 <div id="loginGate" style="display:none">
