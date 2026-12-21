@@ -34,11 +34,34 @@ async function handle(req,env){
  if(p==="/api/matches"&&req.method==="POST"){const b=await body(req);if(!b?.home_team_id||!b?.away_team_id||b.home_team_id===b.away_team_id)return json({error:"Indica dos equipos distintos."},400);if(!await isDt(env,user.id,b.home_team_id)&&!await isDt(env,user.id,b.away_team_id))return json({error:"Debes ser DT de uno de los equipos."},403);const mid=id();await env.DB.prepare("INSERT INTO matches(id,season_id,home_team_id,away_team_id,played_at,status,reported_by_user_id) VALUES(?,?,?,?,?,'scheduled',?)").bind(mid,b.season_id||null,b.home_team_id,b.away_team_id,b.played_at||null,user.id).run();return json({match_id:mid},201)}
  const mr=p.match(/^\/api\/matches\/([^/]+)\/(report|confirm)$/);
  if(mr&&req.method==="POST"){const mid=mr[1],m=await env.DB.prepare("SELECT * FROM matches WHERE id=?").bind(mid).first();if(!m)return json({error:"Partido no encontrado."},404);const b=await body(req);
-  if(mr[2]==="report"){const teamId=b?.team_id;if(![m.home_team_id,m.away_team_id].includes(teamId)||!await isDt(env,user.id,teamId))return json({error:"Solo el DT de uno de los equipos puede reportar el resultado."},403);const hs=Number(b.home_score),as=Number(b.away_score);if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0)return json({error:"Marcador inválido."},400);const events=Array.isArray(b.events)?b.events:[];const goals=events.filter(e=>e.type==="goal");if(events.length&&(goals.filter(e=>e.team_id===m.home_team_id).length!==hs||goals.filter(e=>e.team_id===m.away_team_id).length!==as))return json({error:"Los goles registrados deben coincidir con el marcador."},400);
-   await env.DB.prepare("DELETE FROM match_events WHERE match_id=?").bind(mid).run();for(const e of events){if(!["goal","assist","yellow_card","red_card"].includes(e.type)||![m.home_team_id,m.away_team_id].includes(e.team_id)||!e.member_id)return json({error:"Evento de partido inválido."},400);await env.DB.prepare("INSERT INTO match_events(id,match_id,team_id,member_id,event_type,minute,related_member_id) VALUES(?,?,?,?,?,?,?)").bind(id(),mid,e.team_id,e.member_id,e.type,e.minute??null,e.related_member_id||null).run()}
-   await env.DB.prepare("UPDATE matches SET home_score=?,away_score=?,status='pending_confirmation',reported_by_user_id=? WHERE id=?").bind(hs,as,user.id,mid).run();return json({ok:true,status:"pending_confirmation"})
+  if(mr[2]==="report"){
+   const teamId=b?.team_id;
+   if(![m.home_team_id,m.away_team_id].includes(teamId)||!await isDt(env,user.id,teamId))return json({error:"Solo el DT de uno de los equipos puede reportar el resultado."},403);
+   if(m.status==="confirmed")return json({error:"El resultado ya fue confirmado y no puede modificarse."},409);
+   const hs=Number(b.home_score),as=Number(b.away_score);
+   if(!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0||hs>99||as>99)return json({error:"Marcador inválido."},400);
+   const events=Array.isArray(b.events)?b.events:[];
+   const goals=events.filter(e=>e.type==="goal");
+   if(events.length&&(goals.filter(e=>e.team_id===m.home_team_id).length!==hs||goals.filter(e=>e.team_id===m.away_team_id).length!==as))return json({error:"Los goles registrados deben coincidir con el marcador."},400);
+   for(const e of events){
+    if(!["goal","assist","yellow_card","red_card"].includes(e.type)||![m.home_team_id,m.away_team_id].includes(e.team_id)||!e.member_id)return json({error:"Evento de partido inválido."},400);
+    if(e.minute!==undefined&&e.minute!==null&&(!Number.isInteger(Number(e.minute))||Number(e.minute)<0||Number(e.minute)>130))return json({error:"Minuto de evento inválido."},400);
+    const member=await env.DB.prepare("SELECT id FROM team_members WHERE id=? AND team_id=? AND active=1").bind(e.member_id,e.team_id).first();
+    if(!member)return json({error:"El jugador del evento no pertenece al equipo indicado."},400);
+    if(e.related_member_id){const related=await env.DB.prepare("SELECT id FROM team_members WHERE id=? AND team_id=? AND active=1").bind(e.related_member_id,e.team_id).first();if(!related)return json({error:"El jugador relacionado no pertenece al equipo indicado."},400)}
+   }
+   await env.DB.prepare("DELETE FROM match_events WHERE match_id=?").bind(mid).run();
+   if(events.length)await env.DB.batch(events.map(e=>env.DB.prepare("INSERT INTO match_events(id,match_id,team_id,member_id,event_type,minute,related_member_id) VALUES(?,?,?,?,?,?,?)").bind(id(),mid,e.team_id,e.member_id,e.type,e.minute??null,e.related_member_id||null)));
+   await env.DB.prepare("UPDATE matches SET home_score=?,away_score=?,status='pending_confirmation',reported_by_user_id=?,reported_team_id=? WHERE id=?").bind(hs,as,user.id,teamId,mid).run();
+   return json({ok:true,status:"pending_confirmation"})
   }
-  if(mr[2]==="confirm"){const reporterTeam=await env.DB.prepare("SELECT team_id FROM team_members WHERE user_id=? AND team_id IN (?,?) AND team_role IN ('dt','co_dt') AND active=1 LIMIT 1").bind(m.reported_by_user_id,m.home_team_id,m.away_team_id).first();const opposingTeam=reporterTeam?.team_id===m.home_team_id?m.away_team_id:m.home_team_id;if(!reporterTeam||!await isDt(env,user.id,opposingTeam)||m.reported_by_user_id===user.id)return json({error:"La confirmación debe realizarla el DT del equipo contrario."},403);if(m.status!=="pending_confirmation")return json({error:"El partido no está pendiente de confirmación."},409);await env.DB.prepare("UPDATE matches SET status='confirmed',confirmed_by_user_id=? WHERE id=?").bind(user.id,mid).run();return json({ok:true,status:"confirmed",clean_sheets:{home:m.away_score===0,away:m.home_score===0}})}
+  if(mr[2]==="confirm"){
+   if(m.status!=="pending_confirmation")return json({error:"El partido no está pendiente de confirmación."},409);
+   const opposingTeam=m.reported_team_id===m.home_team_id?m.away_team_id:m.home_team_id;
+   if(!m.reported_team_id||m.reported_by_user_id===user.id||!await isDt(env,user.id,opposingTeam))return json({error:"La confirmación debe realizarla el DT del equipo contrario."},403);
+   await env.DB.prepare("UPDATE matches SET status='confirmed',confirmed_by_user_id=? WHERE id=?").bind(user.id,mid).run();
+   return json({ok:true,status:"confirmed",clean_sheets:{home:m.away_score===0,away:m.home_score===0}})
+  }
  }
  if(p==="/api/matches"&&req.method==="GET"){const rows=await env.DB.prepare("SELECT m.*,h.name AS home_team_name,a.name AS away_team_name FROM matches m JOIN teams h ON h.id=m.home_team_id JOIN teams a ON a.id=m.away_team_id ORDER BY COALESCE(m.played_at,m.created_at) DESC").all();return json({matches:rows.results||[]})}
  if(p.startsWith("/api/teams/")&&req.method==="GET"){const teamId=p.slice("/api/teams/".length);if(teamId.includes("/"))return json({error:"Ruta no encontrada."},404);const team=await env.DB.prepare("SELECT t.*,u.gamertag AS owner_gamertag FROM teams t JOIN users u ON u.id=t.owner_user_id WHERE t.id=?").bind(teamId).first();if(!team)return json({error:"Club no encontrado."},404);const members=await env.DB.prepare("SELECT tm.id,tm.user_id,tm.team_role,tm.shirt_number,tm.primary_position,tm.active,u.gamertag FROM team_members tm JOIN users u ON u.id=tm.user_id WHERE tm.team_id=? AND tm.active=1 ORDER BY tm.shirt_number,u.gamertag").bind(teamId).all();return json({team,members:members.results||[]})}
