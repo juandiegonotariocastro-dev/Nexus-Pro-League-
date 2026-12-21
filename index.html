@@ -701,7 +701,7 @@ let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
 function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[],logo:row.badge_url||'',eaClubId:row.ea_club_id||'',eaPlatform:row.ea_platform||'common-gen5',createdBy:row.created_by||null,approvalStatus:row.approval_status||'approved',extraSlots:0,order:index+1,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}
-function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',rating:'—',team:null,status:'available',membership:'free',source:'supabase'};}
+function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',rating:'—',team:null,status:'available',membership:'free',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||'',redCardSource:row.red_card_source||'',redCardMatchId:row.red_card_match_id||'',source:'supabase'};}
 async function nexusLoadPublicData(){
   try{
     const [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes]=await Promise.all([
@@ -905,7 +905,7 @@ async function rejectDT(id){
 }
 function playerIsSuspended(p){return Number(p?.redCardBan||0)>0;}
 function suspensionLabel(p){return playerIsSuspended(p)?`<span class=\"pill danger\">SANCIONADO · ${Number(p.redCardBan)} partido(s)</span>`:'';}
-function clearPlayerSuspension(playerId){const p=db.players.find(x=>x.id===playerId);if(!p)return;if(session?.role==='dt'&&p.team!==session.team)return alert('Solo puedes gestionar sanciones de tu equipo.');p.redCardBan=0;p.redCardReason='';p.redCardDate='';log('Sanción cumplida: '+p.name);save();renderMyTeam();renderAll();}
+async function clearPlayerSuspension(playerId){const p=db.players.find(x=>x.id===playerId);if(!p)return;if(!['admin','dt'].includes(session?.role))return alert('Inicia sesión para gestionar sanciones.');if(session?.role==='dt'&&p.team!==session.team)return alert('Solo puedes gestionar sanciones de tu equipo.');try{const {error}=await nexusSupabase.rpc('nexus_clear_player_suspension',{p_player_id:playerId});if(error)throw error;p.redCardBan=0;p.redCardReason='';p.redCardDate='';p.redCardSource='';p.redCardMatchId='';log('Sanción cumplida: '+p.name);save();renderMyTeam();renderAll();}catch(e){alert('No se pudo actualizar la sanción: '+(e.message||e));}}
 function renderMyTeam(){let t=db.teams.find(x=>x.id===session?.team);if(!t){$('myTeamPanel').innerHTML='<div class="empty">Equipo no encontrado.</div>';return;}const roster=db.players.filter(p=>p.team===t.id);$('myTeamPanel').innerHTML=`<div class="card"><div class="teamhead">${t.logo?`<img class="teamlogo" src="${t.logo}" alt="Escudo ${esc(t.name)}">`:''}<div><h2>${esc(t.name)}</h2><b>${esc(t.coach)}</b> <span class="role-dt">DT PRINCIPAL</span><div class="team-meta">${(t.coDts||[]).map(c=>`<span class="role-codt">${esc(c)} · CO-DT</span>`).join('')||'<small class="muted">Sin co-DT registrados</small>'}</div></div></div><h2 style="margin-top:18px">Plantilla · ${teamRosterCount(t.id)} / ${teamCapacity(t)}</h2><div class="notice">NEXUS EXTRA SLOTS: ${t.extraSlotSeason===db.settings.currentSeason?Math.min(3,Number(t.extraSlots)||0):0} de 3 plazas activas en ${esc(db.settings.currentSeason)} · $49 MXN por plaza. Las plazas duran esta temporada.</div><button class="btn gold" onclick="buyExtraSlots()">Comprar plazas adicionales</button>${roster.map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · #${p.num}</small>${suspensionLabel(p)}${playerIsSuspended(p)?`<small class="muted">No puede jugar hasta cumplir la sanción. ${esc(p.redCardReason||'Expulsión por tarjeta roja')}</small>`:''}</div>${playerIsSuspended(p)?`<button class="btn small gold" onclick="clearPlayerSuspension('${p.id}')">Marcar sanción cumplida</button>`:''}</div>`).join('')||'<div class="empty">Tu plantilla todavía está vacía.</div>'}</div><div class="card"><h2>Reporte de rendimiento · ${esc(t.name)}</h2><p class="muted">Cada DT registra las estadísticas de sus propios jugadores. Los datos se suman para calcular goleadores, asistencias, MVP y el Equipo de la Semana automáticamente.</p><div class="formgrid"><div><label>Jornada</label><input id="dtStatRound" placeholder="Jornada 1"></div><div><label>Temporada</label><input id="dtStatSeason" value="Temporada 1"></div><div><label>Jugador</label><select id="dtStatPlayer">${roster.map(p=>`<option value="${p.id}" ${playerIsSuspended(p)?'disabled':''}>${esc(p.name)} · ${p.pos}${playerIsSuspended(p)?' · SANCIONADO':''}</option>`).join('')}</select></div><div><label>Goles</label><input id="dtStatGoals" type="number" min="0" value="0"></div><div><label>Asistencias</label><input id="dtStatAssists" type="number" min="0" value="0"></div><div class="wide"><label><input id="dtStatMvp" type="checkbox" style="width:auto"> Marcar como MVP del partido</label></div><div class="wide"><label><input id="dtStatRedCard" type="checkbox" style="width:auto"> Expulsado en este partido (tarjeta roja): sancionar 1 partido</label></div><div class="wide"><button class="btn gold" onclick="submitDTStats()">Guardar estadísticas</button></div></div><div id="dtStatsStatus" class="muted" style="margin-top:10px"></div></div><div class="card"><h2>Estado del draft</h2><p>${current()?.id===t.id?'¡Es tu turno!':'Turno actual: '+esc(current()?.name||'Sin definir')}</p></div>`;}
 function submitDTStats(){if(session?.role!=='dt')return alert('Solo un DT puede usar este formulario.');const round=$('dtStatRound').value.trim(),season=$('dtStatSeason').value.trim()||'Temporada 1',playerId=$('dtStatPlayer').value,p=db.players.find(x=>x.id===playerId);if(!round||!p)return alert('Indica la jornada y selecciona un jugador.');if(p.team!==session.team)return alert('Solo puedes reportar jugadores de tu equipo.');if(playerIsSuspended(p))return alert('Este jugador está sancionado y no puede ser reportado como participante de este partido.');const redCard=!!$('dtStatRedCard')?.checked;const st={id:crypto.randomUUID(),round,season,playerId,goals:Number($('dtStatGoals').value)||0,assists:Number($('dtStatAssists').value)||0,mvp:$('dtStatMvp').checked,redCard,date:new Date().toISOString(),reportedBy:session.user};const idx=db.matchStats.findIndex(x=>x.round===round&&x.season===season&&x.playerId===playerId);if(idx>=0)db.matchStats[idx]={...db.matchStats[idx],...st};else db.matchStats.push(st);if(redCard){p.redCardBan=Math.max(1,Number(p.redCardBan)||0);p.redCardReason='Expulsión por tarjeta roja en '+round;p.redCardDate=new Date().toISOString();}refreshTeamOfWeek(round,season);save();renderMyTeam();$('dtStatsStatus').textContent=redCard?'Estadísticas guardadas. El jugador queda sancionado y no podrá ser reportado para jugar el siguiente partido hasta cumplir su sanción.':'Estadísticas guardadas. Se recalculó el Equipo de la Semana.';alert(redCard?'Reporte guardado. El jugador recibió una sanción de 1 partido.':'Estadísticas guardadas correctamente.');}
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
@@ -1130,7 +1130,7 @@ function renderMarket(){const status=$('marketStatus');if(status)status.textCont
 async function movePlayer(){if(!['admin','dt'].includes(session?.role))return alert('No tienes permiso para realizar fichajes.');const p=db.players.find(x=>x.id===$('movePlayer').value),team=db.teams.find(x=>x.id===$('moveTeam').value),type=$('moveType').value;if(!p)return alert('Selecciona un jugador.');if(team&&p.team===team.id)return alert('El jugador ya pertenece a ese equipo.');if(team&&!isMidMarketOpen()&&p.membership!=='premium')return alert('El mercado está cerrado. NEXUS FREE solo puede ser fichado durante el mercado oficial de mitad de temporada.');if(team&&!isMidMarketOpen()&&p.membership==='premium'&&p.status!=='free')return alert('Fuera del mercado solo pueden ficharse jugadores Premium que ya estén como agentes libres.');if(team&&teamRosterCount(team.id)>=teamCapacity(team))return alert('Este equipo alcanzó su límite de '+teamCapacity(team)+' jugadores.');if(!team&&type!=='Regreso a agentes libres')return alert('Selecciona el equipo destino.');if(!team&&p.membership!=='premium'&&!isMidMarketOpen())return alert('NEXUS FREE solo puede salir durante el mercado oficial de mitad de temporada.');try{const {data:userRes,error:userErr}=await nexusSupabase.auth.getUser();if(userErr)throw userErr;if(!userRes.user)throw new Error('La sesión no está autenticada.');const seasonId=await nexusGetActiveSeasonId();if(!seasonId)throw new Error('No existe temporada activa.');const payload={season_id:seasonId,player_id:p.id,from_team_id:p.team||null,to_team_id:team?.id||null,movement_type:type,requested_by:userRes.user.id,status:'pending'};const {data,error}=await nexusSupabase.from('league_transfers').insert(payload).select('id').single();if(error)throw error;if(session?.role==='admin'){const processed=await nexusSupabase.rpc('nexus_process_transfer',{p_transfer_id:data.id,p_approve:true});if(processed.error)throw processed.error;await nexusLoadAdminData();}else{alert('Solicitud de movimiento enviada a administración para aprobación.');}db.moves.unshift({player:p.name,team:team?.name||'Agentes libres',type,status:session.role==='admin'?'approved':'pending',date:new Date().toLocaleString()});log('Solicitud de movimiento: '+p.name);save();renderTransferRequests();}catch(e){alert('No se pudo registrar el movimiento: '+(e.message||e));}}
 async function renderTransferRequests(){const el=$('transferRequests');if(!el)return;try{let q=nexusSupabase.from('league_transfers').select('*').order('created_at',{ascending:false}).limit(30);if(session?.role!=='admin')q=q.eq('requested_by',(await nexusSupabase.auth.getUser()).data.user?.id||'00000000-0000-0000-0000-000000000000');const {data,error}=await q;if(error)throw error;const names=new Map(db.players.map(p=>[p.id,p.name]));el.innerHTML=(data||[]).map(x=>`<div class="player"><div><b>${esc(names.get(x.player_id)||'Jugador')}</b><small>${esc(db.teams.find(t=>t.id===x.from_team_id)?.name||'Agente libre')} → ${esc(db.teams.find(t=>t.id===x.to_team_id)?.name||'Agentes libres')} · ${esc(x.status)}</small></div>${session?.role==='admin'&&x.status==='pending'?`<div class="actions"><button class="btn small primary" onclick="resolveTransfer('${x.id}',true)">Aprobar</button><button class="btn small danger" onclick="resolveTransfer('${x.id}',false)">Rechazar</button></div>`:''}</div>`).join('')||'<div class="empty">Sin movimientos pendientes.</div>';}catch(e){el.textContent='No se pudieron cargar movimientos: '+(e.message||e);}}
 async function resolveTransfer(id,approve){if(session?.role!=='admin')return alert('Solo administración puede resolver movimientos.');try{const {data,error}=await nexusSupabase.rpc('nexus_process_transfer',{p_transfer_id:id,p_approve:approve});if(error)throw error;await nexusLoadAdminData();renderTransferRequests();alert(data||'Movimiento actualizado.');}catch(e){alert('No se pudo resolver el movimiento: '+(e.message||e));}}
-async function nexusLoadLeagueExtras(){try{const [stats,awards,weeks,seasons]=await Promise.all([nexusSupabase.from('player_match_stats').select('id,season_id,round_label,player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def,source'),nexusSupabase.from('awards').select('*').order('created_at',{ascending:false}),nexusSupabase.from('team_of_week_selections').select('*').order('week_start',{ascending:false}),nexusSupabase.from('seasons').select('id,name')]);for(const r of [stats,awards,weeks,seasons])if(r.error)throw r.error;const seasonNames=new Map((seasons.data||[]).map(x=>[x.id,x.name]));db.matchStats=(stats.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId).map(x=>({id:x.id,seasonId:x.season_id,round:x.round_label||'Jornada',season:seasonNames.get(x.season_id)||db.settings.currentSeason,playerId:x.player_id,goals:x.goals||0,assists:x.assists||0,mvp:!!x.mvp,cleanSheets:(x.clean_sheets_gk||0)+(x.clean_sheets_def||0),source:x.source}));db.leagueAwards=(awards.data||[]).map(x=>({id:x.id,type:db.players.some(p=>p.id===x.profile_id)?'player':'dt',personId:x.profile_id,person:db.players.find(p=>p.id===x.profile_id)?.name||x.title,name:x.title,award:x.award_type,season:x.season_label||seasonNames.get(x.season_id)||'Temporada',detail:x.detail||'',date:x.created_at}));const groups=new Map();for(const x of weeks.data||[]){const k=x.season_id+'|'+x.week_start;const w=groups.get(k)||{id:k,round:x.round_label||'Semana',season:seasonNames.get(x.season_id)||'Temporada',players:[],statCount:0,date:x.week_start,automatic:true};const p=db.players.find(y=>y.id===x.profile_id);w.players.push({playerId:x.profile_id,name:p?.name||'Jugador',pos:x.position,team:db.teams.find(t=>t.id===x.team_id)?.name||'Sin equipo'});groups.set(k,w);}db.teamOfWeeks=[...groups.values()];}catch(e){console.warn('NEXUS league extras:',e.message||e);}}
+async function nexusLoadLeagueExtras(){try{const [stats,awards,weeks,seasons]=await Promise.all([nexusSupabase.from('player_match_stats').select('id,season_id,round_label,player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def,red_cards,rating,match_played_at,source'),nexusSupabase.from('awards').select('*').order('created_at',{ascending:false}),nexusSupabase.from('team_of_week_selections').select('*').order('week_start',{ascending:false}),nexusSupabase.from('seasons').select('id,name')]);for(const r of [stats,awards,weeks,seasons])if(r.error)throw r.error;const seasonNames=new Map((seasons.data||[]).map(x=>[x.id,x.name]));db.matchStats=(stats.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId).map(x=>({id:x.id,seasonId:x.season_id,round:x.round_label||'Jornada',season:seasonNames.get(x.season_id)||db.settings.currentSeason,playerId:x.player_id,goals:x.goals||0,assists:x.assists||0,mvp:!!x.mvp,cleanSheets:(x.clean_sheets_gk||0)+(x.clean_sheets_def||0),redCard:Number(x.red_cards)||0,ratingBonus:Math.max(0,(Number(x.rating)||0)-7)*2,date:x.match_played_at||null,source:x.source}));db.leagueAwards=(awards.data||[]).map(x=>({id:x.id,type:db.players.some(p=>p.id===x.profile_id)?'player':'dt',personId:x.profile_id,person:db.players.find(p=>p.id===x.profile_id)?.name||x.title,name:x.title,award:x.award_type,season:x.season_label||seasonNames.get(x.season_id)||'Temporada',detail:x.detail||'',date:x.created_at}));const groups=new Map();for(const x of weeks.data||[]){const k=x.season_id+'|'+x.week_start;const w=groups.get(k)||{id:k,round:x.round_label||'Semana',season:seasonNames.get(x.season_id)||'Temporada',players:[],statCount:0,date:x.week_start,automatic:true};const p=db.players.find(y=>y.id===x.profile_id);w.players.push({playerId:x.profile_id,name:p?.name||'Jugador',pos:x.position,team:db.teams.find(t=>t.id===x.team_id)?.name||'Sin equipo'});groups.set(k,w);}db.teamOfWeeks=[...groups.values()];}catch(e){console.warn('NEXUS league extras:',e.message||e);}}
 function renderLeagueHonors(){
  const awards=$('hallOfFame'); if(!awards)return;
  $('leagueAdminTools').style.display=session?.role==='admin'?'':'none';
@@ -1151,90 +1151,93 @@ function saveEAIntegration(){if(session?.role!=='admin')return alert('Solo el ad
 async function syncEAStats(){
   if(session?.role!=='admin')return alert('Solo el administrador puede iniciar la sincronización global.');
   const base=(db.settings.eaSyncUrl||$('eaSyncUrl')?.value||'').trim()||(location.origin+'/api/fc27/sync');
-  const clubs=db.teams.filter(t=>t.eaClubId||t.name);
-  if(!clubs.length)return alert('No hay equipos registrados para consultar en EA.');
+  const clubs=db.teams.filter(t=>/^\d{1,20}$/.test(String(t.eaClubId||'').trim()));
+  const missingClubIds=db.teams.length-clubs.length;
+  if(!clubs.length)return alert('No hay equipos con ID numérico de club EA. Cada DT debe añadir el ID de su club para sincronizar sus estadísticas.');
   const status=$('eaSyncStatus');
   status.textContent='Consultando clubes de FC 27…';
   let imported=0,unmatched=0;
+  const failedTeams=[],sanctionFailures=[];
   try{
     const seasonId=await nexusGetActiveSeasonId();
     if(!seasonId)throw new Error('No existe una temporada activa.');
     const seasonLabel=db.settings.currentSeason||'Temporada 1';
-    const persistRows=new Map();
-    for(const team of clubs){
-      const url=new URL(base);
-      if(team.eaClubId)url.searchParams.set('clubId',team.eaClubId);
-      else url.searchParams.set('clubName',team.name);
-      url.searchParams.set('platform',team.eaPlatform||'common-gen5');
-      const response=await fetch(url.toString(),{headers:{'Accept':'application/json'}});
-      if(!response.ok)throw new Error('El servicio respondió '+response.status+' para '+team.name);
-      const payload=await response.json();
-      if(!Array.isArray(payload.matches))throw new Error('Respuesta no válida: se esperaba matches[] del servicio backend.');
-      for(const match of payload.matches){
-        const round=String(match.round||match.matchday||'FC27-'+(match.matchId||match.id||'match'));
-        for(const row of (match.players||[])){
-          const gt=String(row.gamertag||row.name||'').trim().toLowerCase();
-          const player=db.players.find(p=>p.team===team.id&&String(p.name).trim().toLowerCase()===gt);
-          if(!player){unmatched++;continue;}
-          const group=positionGroup(player.pos);
-          const gk=Number(row.cleanSheetsGK??(match.cleanSheet?1:0))||0;
-          const def=Number(row.cleanSheetsDef??(match.cleanSheet?1:0))||0;
-          const stat={
-            id:'ea-'+team.id+'-'+String(match.matchId||match.id||round)+'-'+player.id,
-            round:round,
-            season:seasonLabel,
-            playerId:player.id,
-            goals:Number(row.goals)||0,
-            assists:Number(row.assists)||0,
-            mvp:!!(row.mvp||row.manOfTheMatch),
-            redCard:!!(row.redCard||row.sentOff||Number(row.redCards)>0||row.disciplinary?.redCard||row.events?.some(e=>String(e.type||e.event||'').toLowerCase().includes('red card')||String(e.type||e.event||'').toLowerCase().includes('red_card'))),
-            cleanSheets:group==='GK'?gk:group==='DEF'?def:0,
-            ratingBonus:Math.max(0,(Number(row.rating)||0)-7)*2,
-            source:'EA FC 27',
-            date:match.timestamp?new Date(Number(match.timestamp)*1000).toISOString():new Date().toISOString()
-          };
-          persistRows.set(String(match.matchId||match.id||round)+'|'+player.id,{
-            season_id:seasonId,
-            ea_match_id:String(match.matchId||match.id||round),
-            round_label:round,
-            player_id:player.id,
-            goals:stat.goals,
-            assists:stat.assists,
-            mvp:stat.mvp,
-            clean_sheets_gk:group==='GK'?gk:0,
-            clean_sheets_def:group==='DEF'?def:0,
-            source:'EA FC 27'
-          });
-          const idx=db.matchStats.findIndex(x=>x.id===stat.id);
-          if(idx>=0)db.matchStats[idx]=stat;else db.matchStats.push(stat);
-          if(stat.redCard){
-            player.redCardBan=Math.max(1,Number(player.redCardBan)||0);
-            player.redCardReason='Expulsión detectada automáticamente por EA SPORTS FC 27 · '+round;
-            player.redCardDate=stat.date;
-            player.redCardSource='EA FC 27';
-            player.redCardMatchId=String(match.matchId||match.id||round);
-            log('EA FC 27 detectó tarjeta roja: '+player.name+' · '+round);
+    const persistRows=new Map(),profileUpdates=new Map();
+    for(let teamIndex=0;teamIndex<clubs.length;teamIndex++){
+      const team=clubs[teamIndex];
+      if(teamIndex>0)await new Promise(resolve=>setTimeout(resolve,1800));
+      try{
+        const url=new URL(base);
+        url.searchParams.set('clubId',String(team.eaClubId).trim());
+        url.searchParams.set('platform',team.eaPlatform||'common-gen5');
+        const response=await fetch(url.toString(),{headers:{'Accept':'application/json'}});
+        if(!response.ok)throw new Error('HTTP '+response.status);
+        const payload=await response.json();
+        if(!payload.ok||!Array.isArray(payload.matches))throw new Error('Respuesta no válida del servicio EA.');
+        for(const match of payload.matches){
+          const round=String(match.round||match.matchday||'FC27-'+(match.matchId||match.id||'match'));
+          for(const row of (match.players||[])){
+            const gt=String(row.gamertag||row.name||'').trim().toLowerCase();
+            const player=db.players.find(p=>p.team===team.id&&String(p.name).trim().toLowerCase()===gt);
+            if(!player){unmatched++;continue;}
+            const group=positionGroup(player.pos);
+            const matchCleanSheet=!!match.cleanSheet;
+            const gk=Math.max(Number(row.cleanSheetsGK)||0,group==='GK'&&matchCleanSheet?1:0);
+            const def=Math.max(Number(row.cleanSheetsDef)||0,group==='DEF'&&matchCleanSheet?1:0);
+            const matchId=String(match.matchId||match.id||round);
+            const playedAt=match.timestamp?new Date(Number(match.timestamp)*1000).toISOString():new Date().toISOString();
+            const redCard=!!(row.redCard||row.sentOff||Number(row.redCards)>0||row.disciplinary?.redCard||row.events?.some(e=>String(e.type||e.event||'').toLowerCase().includes('red card')||String(e.type||e.event||'').toLowerCase().includes('red_card')));
+            const rating=Number(row.rating)||0;
+            const stat={
+              id:'ea-'+team.id+'-'+matchId+'-'+player.id,
+              round,season:seasonLabel,playerId:player.id,
+              goals:Number(row.goals)||0,assists:Number(row.assists)||0,
+              mvp:!!(row.mvp||row.manOfTheMatch),redCard,
+              cleanSheets:group==='GK'?gk:group==='DEF'?def:0,
+              ratingBonus:Math.max(0,rating-7)*2,
+              source:'EA FC 27',date:playedAt
+            };
+            persistRows.set(matchId+'|'+player.id,{
+              season_id:seasonId,ea_match_id:matchId,round_label:round,player_id:player.id,
+              goals:stat.goals,assists:stat.assists,mvp:stat.mvp,
+              clean_sheets_gk:group==='GK'?gk:0,clean_sheets_def:group==='DEF'?def:0,
+              red_cards:redCard?1:0,rating:rating||null,match_played_at:playedAt,source:'EA FC 27'
+            });
+            const idx=db.matchStats.findIndex(x=>x.id===stat.id);
+            if(idx>=0)db.matchStats[idx]=stat;else db.matchStats.push(stat);
+            if(redCard){
+              player.redCardBan=Math.max(1,Number(player.redCardBan)||0);
+              player.redCardReason='Expulsión detectada automáticamente por EA SPORTS FC 27 · '+round;
+              player.redCardDate=playedAt;player.redCardSource='EA FC 27';player.redCardMatchId=matchId;
+              profileUpdates.set(player.id,{red_card_ban:player.redCardBan,red_card_reason:player.redCardReason,red_card_date:playedAt,red_card_source:'EA FC 27',red_card_match_id:matchId});
+              log('EA FC 27 detectó tarjeta roja: '+player.name+' · '+round);
+            }
+            imported++;
           }
-          imported++;
+          const old=db.teamOfWeeks.find(w=>w.round===round&&w.season===seasonLabel);
+          const players=buildAutomaticTeam(round,seasonLabel);
+          if(players.length>=11){
+            const week={id:old?.id||crypto.randomUUID(),round,season:seasonLabel,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===seasonLabel).length,date:new Date().toISOString(),automatic:true,source:'EA FC 27'};
+            if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);
+          }
         }
-        const old=db.teamOfWeeks.find(w=>w.round===round&&w.season===seasonLabel);
-        const players=buildAutomaticTeam(round,seasonLabel);
-        if(players.length>=11){
-          const week={id:old?.id||crypto.randomUUID(),round:round,season:seasonLabel,players:players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===seasonLabel).length,date:new Date().toISOString(),automatic:true,source:'EA FC 27'};
-          if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);
-        }
-      }
+      }catch(teamError){failedTeams.push(team.name+': '+(teamError.message||teamError));}
     }
     if(persistRows.size){
       const saved=await nexusSupabase.from('player_match_stats').upsert([...persistRows.values()],{onConflict:'season_id,ea_match_id,player_id'});
       if(saved.error)throw saved.error;
     }
+    for(const [playerId,fields] of profileUpdates){
+      const result=await nexusSupabase.from('profiles').update(fields).eq('id',playerId);
+      if(result.error)sanctionFailures.push(playerId+': '+result.error.message);
+    }
     save();
     const suspended=db.players.filter(p=>p.redCardSource==='EA FC 27'&&playerIsSuspended(p)).length;
-    status.textContent='Sincronización completada: '+imported+' registros guardados en Supabase; '+unmatched+' jugadores sin coincidencia por gamertag; '+suspended+' jugador(es) marcados localmente por expulsión. Las sanciones automáticas aún no se sincronizan entre dispositivos.';
-    log('Sincronización EA FC 27: '+imported+' estadísticas guardadas; '+suspended+' sanciones locales.');
+    status.textContent='Sincronización: '+imported+' estadísticas guardadas; '+unmatched+' gamertags sin coincidencia; '+suspended+' sanciones activas. Equipos sin ID EA: '+missingClubIds+'. Equipos con error: '+failedTeams.length+'. Errores al guardar sanciones: '+sanctionFailures.length+'.';
+    if(failedTeams.length||sanctionFailures.length)console.warn('NEXUS EA sync issues',{failedTeams,sanctionFailures});
+    log('Sincronización EA FC 27: '+imported+' estadísticas; '+suspended+' sanciones activas.');
   }catch(err){
-    status.textContent='No se pudo completar la sincronización: '+err.message+'. Verifica el servicio backend y su respuesta.';
+    status.textContent='No se pudo completar la sincronización: '+err.message+'.';
   }
 }
 async function renderRelampagos(){
