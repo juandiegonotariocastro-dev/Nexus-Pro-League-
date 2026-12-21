@@ -315,6 +315,35 @@ header .header-auth .btn{white-space:nowrap}
   #appShell .tournament-card:after{animation:none!important}
   #appShell *{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+/* NEXUS PRO LEAGUE — MOTION POLISH */
+@keyframes nplHeaderDrop{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes nplLogoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes nplNavEnter{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes nplActionIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes nplFocusRing{0%,100%{box-shadow:0 0 0 0 rgba(56,166,255,0)}50%{box-shadow:0 0 0 4px rgba(56,166,255,.12)}}
+#appShell>header{animation:nplHeaderDrop .65s cubic-bezier(.2,.7,.2,1) both}
+#appShell .brand-crest-img,#appShell .module-crest{animation:nplLogoFloat 5s ease-in-out infinite}
+#appShell>header .header-auth .btn{animation:nplActionIn .5s ease both}
+#appShell>header .header-auth .btn:nth-child(2){animation-delay:.09s}
+#appShell>nav#nav{animation:nplNavEnter .55s .08s ease both}
+#appShell>nav#nav button{position:relative;overflow:hidden}
+#appShell>nav#nav button:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.12) 50%,transparent 75%);transform:translateX(-130%);transition:transform .55s ease}
+#appShell>nav#nav button:hover:after,#appShell>nav#nav button:focus-visible:after{transform:translateX(130%)}
+#appShell .btn:active,#appShell button:active{transform:translateY(1px) scale(.98)}
+#appShell button:focus-visible,#appShell a:focus-visible{outline:2px solid rgba(72,170,255,.9);outline-offset:3px;animation:nplFocusRing 1.3s ease-in-out infinite}
+#appShell .view.active .panel,#appShell .view.active .section-title{animation:nplReveal .55s cubic-bezier(.2,.7,.2,1) both}
+@media(max-width:850px){
+ #appShell>header{animation:nplHeaderDrop .45s ease both}
+ #appShell .brand-crest-img,#appShell .module-crest{animation:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #appShell>header,#appShell>nav#nav,#appShell>header .header-auth .btn,
+ #appShell .brand-crest-img,#appShell .module-crest,
+ #appShell .view.active .panel,#appShell .view.active .section-title{animation:none!important}
+ #appShell>nav#nav button:after{display:none!important}
+}
+
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
