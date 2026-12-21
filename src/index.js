@@ -2,25 +2,24 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/fc27/health") {
-      return Response.json({ ok: true, service: "NEXUS PRO LEAGUE FC 27 connector" }, { headers: cors(request) });
+      return Response.json({ ok: true, service: "NEXUS PRO LEAGUE FC 27 connector", provider: "EA public Pro Clubs API via read-only relay" }, { headers: cors(request) });
     }
     if (url.pathname === "/api/fc27/sync") {
       if (request.method === "OPTIONS") return new Response(null, { headers: cors(request) });
       if (request.method !== "GET") return Response.json({ error: "Method not allowed" }, { status: 405, headers: cors(request) });
       try {
-        const platform = url.searchParams.get("platform") || "common-gen5";
+        const platform = (url.searchParams.get("platform") || "common-gen5").trim();
         const clubName = (url.searchParams.get("clubName") || "").trim();
         let clubId = (url.searchParams.get("clubId") || "").trim();
         if (!clubId && !clubName) return Response.json({ error: "Falta clubId o clubName" }, { status: 400, headers: cors(request) });
-        const headers = { "Accept": "application/json, text/plain, */*", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Origin": "https://www.ea.com", "Referer": "https://www.ea.com/" };
+        if (clubId && !/^\\d{1,20}$/.test(clubId)) return Response.json({ error: "clubId no válido" }, { status: 400, headers: cors(request) });
+        const headers = { "Accept": "text/plain, application/json", "User-Agent": "NEXUS-PRO-LEAGUE/1.0" };
         if (!clubId) {
           const search = new URL("https://proclubs.ea.com/api/fc/allTimeLeaderboard/search");
           search.searchParams.set("platform", platform);
           search.searchParams.set("clubName", clubName);
-          const sr = await fetch(search, { headers });
-          if (!sr.ok) throw new Error("EA búsqueda respondió HTTP " + sr.status);
-          const results = await sr.json();
-          const match = Array.isArray(results) ? results.find(x => String(x.clubName || x.clubInfo?.name || "").trim().toLowerCase() === clubName.trim().toLowerCase()) : null;
+          const results = await fetchEA(search, headers);
+          const match = Array.isArray(results) ? results.find(x => String(x.clubName || x.clubInfo?.name || "").trim().toLowerCase() === clubName.toLowerCase()) : null;
           clubId = String(match?.clubId || match?.clubInfo?.clubId || "");
           if (!clubId) return Response.json({ error: "No se encontró el club en EA", clubName }, { status: 404, headers: cors(request) });
         }
@@ -29,9 +28,7 @@ export default {
         matchesUrl.searchParams.set("clubIds", clubId);
         matchesUrl.searchParams.set("matchType", "leagueMatch");
         matchesUrl.searchParams.set("maxResultCount", "10");
-        const response = await fetch(matchesUrl, { headers });
-        if (!response.ok) throw new Error("EA partidos respondió HTTP " + response.status);
-        const raw = await response.json();
+        const raw = await fetchEA(matchesUrl, headers);
         const matches = (Array.isArray(raw) ? raw : []).map(m => {
           const club = m.clubs?.[clubId] || {};
           const playerMap = m.players?.[clubId] || {};
@@ -54,7 +51,7 @@ export default {
             players
           };
         });
-        return Response.json({ ok: true, clubId, clubName, matches }, { headers: cors(request) });
+        return Response.json({ ok: true, clubId, clubName, matchCount: matches.length, matches }, { headers: cors(request) });
       } catch (error) {
         return Response.json({ error: error.message || "Error consultando EA" }, { status: 502, headers: cors(request) });
       }
@@ -62,11 +59,31 @@ export default {
     return env.ASSETS.fetch(request);
   }
 };
+
+async function fetchEA(target, headers) {
+  const relay = "https://r.jina.ai/" + target.toString();
+  const response = await fetch(relay, { headers, signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error("El intermediario de lectura respondió HTTP " + response.status);
+  let body = await response.text();
+  const marker = "Markdown Content:";
+  const markerAt = body.indexOf(marker);
+  if (markerAt >= 0) body = body.slice(markerAt + marker.length).trim();
+  body = body.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "").trim();
+  const firstArray = body.indexOf("[");
+  const firstObject = body.indexOf("{");
+  const starts = [firstArray, firstObject].filter(n => n >= 0);
+  if (!starts.length) throw new Error("EA devolvió una respuesta sin JSON reconocible");
+  body = body.slice(Math.min(...starts));
+  try { return JSON.parse(body); }
+  catch { throw new Error("No se pudo interpretar el JSON público de EA"); }
+}
+
 function cors(request) {
   return {
     "Access-Control-Allow-Origin": new URL(request.url).origin,
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Accept, Content-Type",
-    "Cache-Control": "no-store"
+    "Cache-Control": "no-store",
+    "Vary": "Origin"
   };
 }
