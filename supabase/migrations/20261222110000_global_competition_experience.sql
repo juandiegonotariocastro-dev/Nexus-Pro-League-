@@ -161,6 +161,9 @@ begin
   if exists(select 1 from public.matches where competition_id=v_source.id and coalesce(status,'') not in ('finished','cancelled')) then
     raise exception 'No se puede cerrar la tabla: hay partidos sin resultado oficial confirmado.';
   end if;
+  if not exists(select 1 from public.matches where competition_id=v_source.id and status='finished') then
+    raise exception 'No hay partidos oficiales finalizados para calcular la tabla.';
+  end if;
   select count(*) into v_entries from public.competition_entries where competition_id=v_source.id and status='registered';
   if v_entries < v_source.min_teams then raise exception 'No hay suficientes equipos inscritos para calcular movimientos.'; end if;
 
@@ -270,6 +273,9 @@ begin
   select * into v from public.competition_division_movements where id=p_movement_id for update;
   if not found then raise exception 'No existe la propuesta de movimiento.'; end if;
   if v.status<>'pending' then raise exception 'La propuesta ya fue resuelta.'; end if;
+  if exists(select 1 from public.matches where competition_id=v.from_competition_id and coalesce(status,'') not in ('finished','cancelled')) then
+    raise exception 'No se puede aplicar el movimiento: la competición de origen tiene partidos pendientes.';
+  end if;
   if p_approve then
     if not exists(select 1 from public.competition_entries where competition_id=v.from_competition_id and team_id=v.team_id and status='registered') then
       raise exception 'El equipo ya no pertenece a la competición de origen.';
