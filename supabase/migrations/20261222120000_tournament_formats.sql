@@ -57,7 +57,7 @@ begin
   if not found or v_node.winner_team_id is null then return; end if;
   if v_node.next_node_id is null then
     update public.competitions
-      set champion_team_id=v_node.winner_team_id,status='completed'
+      set champion_team_id=v_node.winner_team_id,status='finished'
       where id=v_node.competition_id;
     return;
   end if;
