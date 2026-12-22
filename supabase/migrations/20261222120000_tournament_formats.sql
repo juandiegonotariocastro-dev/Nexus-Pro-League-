@@ -343,12 +343,8 @@ begin
       )
     order by candidate.ord limit 1;
     if v_b is null then
-      select candidate.team_id into v_b
-      from unnest(v_teams) with ordinality candidate(team_id,ord)
-      where candidate.team_id<>v_a and not(candidate.team_id=any(v_paired))
-      order by candidate.ord limit 1;
+      raise exception 'No existe un emparejamiento Swiss válido sin repetir rivales para el club %.',v_a;
     end if;
-    if v_b is null then continue; end if;
     v_match_no:=v_match_no+1;
     insert into public.matches(season_id,home_team_id,away_team_id,status,competition_id,competition_round_id,match_number)
     values(v_comp.season_id,v_a,v_b,'scheduled',p_competition_id,v_round_id,(v_round*1000)+v_match_no)
