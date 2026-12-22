@@ -684,4 +684,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* Retira los emblemas repetidos de las tarjetas de módulos; conserva cabecera y hero. */
 #appShell .section-brand img.module-crest{display:none!important;visibility:hidden!important}
 </style>
+
+<style id="npl-remove-crest-beside-welcome">
+/* La bienvenida conserva su título y descripción, pero no muestra ningún escudo junto al texto. */
+#appShell .home-intro img,
+#appShell .home-intro svg,
+#appShell .home-intro .crest,
+#appShell .home-intro .module-crest,
+#appShell .home-intro .npl-module-crest,
+#appShell .home-intro .npl-brand-crest,
+#appShell .home-intro .npl-card-crest,
+#appShell .home-intro .section-brand{display:none!important;visibility:hidden!important}
+#appShell .home-intro h1:before,#appShell .home-intro h1:after{content:none!important;display:none!important;background:none!important}
+</style>
 </body></html>
