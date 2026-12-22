@@ -1873,6 +1873,86 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
 
+function nexusOpsRenderGlobal(){
+ const el=$('nexusOpsGlobalDirectory');if(!el)return;
+ el.innerHTML=nexusOpsState.competitions.map(c=>{
+  const count=nexusOpsState.entries.filter(e=>e.competition_id===c.id&&e.status==='registered').length;
+  const generate=nexusOpsIsAdmin()&&['league','round_robin','groups'].includes(c.format)&&['registration','upcoming'].includes(c.status);
+  const register=nexusOpsIsDT()&&c.status==='registration'&&!nexusOpsState.entries.some(e=>e.competition_id===c.id&&e.team_id===session.team);
+  return '<article class="card"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(c.competition_scope||'local')+' · '+esc(c.country_code||'País no especificado')+' · '+esc(c.region_code||'Región no especificada')+'</small></div><span class="pill">'+esc(c.status)+'</span></div><p>'+esc(c.competition_type||'Competición')+' · '+esc(c.format)+' · '+esc(c.platform||'crossplay')+' · División '+(c.division_tier||1)+'</p><small class="muted">'+count+' / '+(c.max_teams??'∞')+' clubes inscritos · '+esc(c.registration_mode||'club')+'</small><div class="actions">'+(generate?'<button class="btn small primary" onclick="nexusOpsGenerateGlobalSchedule(\''+c.id+'\')">Generar calendario</button>':'')+(register?'<button class="btn small" onclick="nexusOpsRegisterGlobalCompetition(\''+c.id+'\')">Inscribir mi club</button>':'')+(c.rules_url?'<a class="btn small" href="'+esc(c.rules_url)+'" target="_blank" rel="noopener">Reglamento</a>':'')+'</div></article>';
+ }).join('')||'<div class="empty">Aún no hay competiciones globales registradas.</div>';
+ const teamSelect=$('opsGlobalTeams');if(teamSelect){const selected=new Set(Array.from(teamSelect.selectedOptions).map(o=>o.value));teamSelect.innerHTML=db.teams.filter(t=>(t.approvalStatus||'approved')==='approved').map(t=>'<option value="'+esc(t.id)+'" '+(selected.has(t.id)?'selected':'')+'>'+esc(t.name)+'</option>').join('');}
+ nexusOpsFillSelect('opsRegisterCompetition',nexusOpsState.competitions.filter(c=>c.status==='registration'),'Competición abierta',c=>c.name+' · '+(c.country_code||c.competition_scope));
+ nexusOpsFillSelect('opsDivisionSource',nexusOpsState.competitions.filter(c=>c.promotion_slots>0||c.relegation_slots>0),'División de origen',c=>c.name+' · Nivel '+c.division_tier);
+ nexusOpsFillSelect('opsDivisionPromotion',nexusOpsState.competitions,'Destino de ascenso',c=>c.name+' · Nivel '+c.division_tier);
+ nexusOpsFillSelect('opsDivisionRelegation',nexusOpsState.competitions,'Destino de descenso',c=>c.name+' · Nivel '+c.division_tier);
+}
+async function nexusOpsCreateGlobalCompetition(){
+ if(!nexusOpsIsAdmin())return alert('Solo administración puede crear competiciones.');
+ try{
+  const val=id=>$(id)?.value?.trim()||'';
+  const min=Math.max(2,Number(val('opsGlobalMin'))||2),max=val('opsGlobalMax')?Number(val('opsGlobalMax')):null;
+  const teams=Array.from($('opsGlobalTeams').selectedOptions).map(x=>x.value);
+  if(!val('opsGlobalName'))throw new Error('Escribe el nombre de la competición.');
+  if(teams.length<min)throw new Error('Selecciona al menos '+min+' clubes iniciales.');
+  if(max!==null&&max<min)throw new Error('El máximo no puede ser menor que el mínimo.');
+  const country=val('opsGlobalCountry').toUpperCase()||null;if(country&&!/^[A-Z]{2}$/.test(country))throw new Error('Usa código ISO de país de dos letras, por ejemplo MX.');
+  const rules=val('opsGlobalRules')||null;if(rules&&!/^https:\/\//i.test(rules))throw new Error('El reglamento debe usar HTTPS.');
+  const policy={schedule:{matches_per_pair_per_week:1}};
+  const {data,error}=await supabase.rpc('nexus_create_global_competition_with_policy',{
+   p_name:val('opsGlobalName'),p_competition_type:val('opsGlobalType'),p_game_version:'Clubes Pro',p_format:val('opsGlobalFormat'),
+   p_scope:val('opsGlobalScope'),p_country_code:country,p_region_code:val('opsGlobalRegion').toUpperCase()||null,
+   p_platform:val('opsGlobalPlatform'),p_registration_mode:val('opsGlobalRegistration'),p_rules_url:rules,
+   p_start_date:val('opsGlobalStart')?new Date(val('opsGlobalStart')).toISOString():null,p_season_id:nexusSeasonId||null,
+   p_min_teams:min,p_max_teams:max,p_parent_competition_id:val('opsGlobalParent')||null,
+   p_division_tier:Math.max(1,Math.min(20,Number(val('opsGlobalTier'))||1)),
+   p_promotion_slots:Math.max(0,Math.min(20,Number(val('opsGlobalPromotions'))||0)),
+   p_relegation_slots:Math.max(0,Math.min(20,Number(val('opsGlobalRelegations'))||0)),p_team_ids:teams,p_policy:policy
+  });
+  if(error)throw error;$('opsGlobalName').value='';$('opsGlobalTeams').selectedIndex=-1;
+  await nexusOpsLoad();nexusOpsMsg('Competición creada: '+data);
+ }catch(e){nexusOpsMsg(e.message||e,true);}
+}
+async function nexusOpsGenerateGlobalSchedule(id){
+ if(!nexusOpsIsAdmin())return alert('Solo administración.');
+ const c=nexusOpsState.competitions.find(x=>x.id===id);if(!c)return;
+ if(!['league','round_robin','groups'].includes(c.format))return alert('El generador de este formato todavía no está habilitado. No se crearán partidos parciales.');
+ try{const {data,error}=await supabase.rpc('nexus_generate_global_competition_schedule_with_policy',{p_competition_id:id});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Calendario oficial generado: '+data+' partidos.');}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+async function nexusOpsRegisterGlobalCompetition(id){
+ if(!nexusOpsIsDT()||!session.team)return alert('Inicia sesión como DT de un club.');
+ const compId=id||$('opsRegisterCompetition')?.value;if(!compId)return alert('Selecciona una competición abierta.');
+ try{const {error}=await supabase.rpc('nexus_register_team_for_competition',{p_competition_id:compId,p_team_id:session.team});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Tu club quedó inscrito en la competición.');}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+function nexusOpsRenderHub(){
+ const el=$('nexusOpsHubList');if(!el)return;
+ el.innerHTML=nexusOpsState.hubPosts.map(p=>{
+  const comments=nexusOpsState.hubComments.filter(c=>c.post_id===p.id);
+  return '<article class="card"><div class="row"><b>'+esc(p.title)+'</b><span class="pill">'+esc(p.status)+'</span></div><small class="muted">'+esc(nexusOpsState.competitions.find(c=>c.id===p.competition_id)?.name||'Competición')+' · '+new Date(p.created_at).toLocaleString('es-MX')+'</small><p style="white-space:pre-wrap">'+esc(p.body)+'</p>'+(nexusOpsIsAdmin()&&p.status!=='published'?'<button class="btn small primary" onclick="nexusOpsModerateHubPost(\''+p.id+'\',\'published\')">Publicar</button>':'')+(nexusOpsIsAdmin()&&p.status!=='hidden'?'<button class="btn small danger" onclick="nexusOpsModerateHubPost(\''+p.id+'\',\'hidden\')">Ocultar</button>':'')+'<div class="notice">Comentarios</div>'+comments.map(c=>'<div class="player"><div>'+esc(c.body)+'<small>'+esc(c.status)+' · '+new Date(c.created_at).toLocaleString('es-MX')+'</small></div>'+(nexusOpsIsAdmin()&&c.status!=='published'?'<button class="btn small" onclick="nexusOpsModerateHubComment(\''+c.id+'\',\'published\')">Publicar</button>':'')+(nexusOpsIsAdmin()&&c.status!=='hidden'?'<button class="btn small danger" onclick="nexusOpsModerateHubComment(\''+c.id+'\',\'hidden\')">Ocultar</button>':'')+'</div>').join('')+(p.status==='published'?'<textarea id="opsHubComment_'+p.id+'" rows="2" maxlength="3000" placeholder="Escribe un comentario"></textarea><button class="btn small" onclick="nexusOpsCommentOnPost(\''+p.id+'\')">Comentar</button>':'')+'</article>';
+ }).join('')||'<div class="empty">No hay publicaciones en esta competición.</div>';
+}
+async function nexusOpsCreateHubPost(){
+ try{const u=await nexusOpsNeedUser(),competition=$('opsHubCompetition').value,title=$('opsHubTitle').value.trim(),body=$('opsHubBody').value.trim();if(!competition||title.length<3||body.length<5)throw new Error('Selecciona competición y escribe título y contenido.');const {error}=await supabase.from('competition_hub_posts').insert({competition_id:competition,author_profile_id:u.id,title,body,status:nexusOpsIsAdmin()?'published':'pending'});if(error)throw error;$('opsHubTitle').value='';$('opsHubBody').value='';await nexusOpsLoad();nexusOpsMsg(nexusOpsIsAdmin()?'Publicación visible.':'Publicación enviada a moderación.');}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+async function nexusOpsCommentOnPost(postId){
+ try{const u=await nexusOpsNeedUser(),body=$('opsHubComment_'+postId).value.trim();if(body.length<2)throw new Error('Escribe un comentario.');const {error}=await supabase.from('competition_hub_comments').insert({post_id:postId,author_profile_id:u.id,body,status:nexusOpsIsAdmin()?'published':'pending'});if(error)throw error;await nexusOpsLoad();nexusOpsMsg(nexusOpsIsAdmin()?'Comentario publicado.':'Comentario enviado a moderación.');}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+async function nexusOpsModerateHubPost(id,status){if(!nexusOpsIsAdmin())return;try{const {error}=await supabase.from('competition_hub_posts').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error)throw error;await nexusOpsLoad();}catch(e){nexusOpsMsg(e.message||e,true);}}
+async function nexusOpsModerateHubComment(id,status){if(!nexusOpsIsAdmin())return;try{const {error}=await supabase.from('competition_hub_comments').update({status}).eq('id',id);if(error)throw error;await nexusOpsLoad();}catch(e){nexusOpsMsg(e.message||e,true);}}
+function nexusOpsRenderDivisions(){
+ const el=$('nexusOpsDivisionList');if(!el)return;
+ el.innerHTML=nexusOpsState.divisionMovements.map(m=>'<article class="card"><div class="row"><b>'+esc(db.teams.find(t=>t.id===m.team_id)?.name||'Club')+' · '+esc(m.movement_type)+'</b><span class="pill">'+esc(m.status)+'</span></div><p>'+esc(nexusOpsState.competitions.find(c=>c.id===m.from_competition_id)?.name||'Origen')+' → '+esc(nexusOpsState.competitions.find(c=>c.id===m.to_competition_id)?.name||'Destino')+'</p><small class="muted">Posición '+m.final_position+' · '+m.points+' pts · DG '+m.goal_difference+' · GF '+m.goals_for+'</small>'+(nexusOpsIsAdmin()&&m.status==='pending'?'<div class="actions"><button class="btn small primary" onclick="nexusOpsApplyDivisionMovement(\''+m.id+'\',true)">Aprobar y mover</button><button class="btn small danger" onclick="nexusOpsApplyDivisionMovement(\''+m.id+'\',false)">Rechazar</button></div>':'')+'</article>').join('')||'<div class="empty">No hay movimientos propuestos.</div>';
+}
+async function nexusOpsPrepareDivisionMovements(){
+ if(!nexusOpsIsAdmin())return alert('Solo administración.');
+ try{const {data,error}=await supabase.rpc('nexus_prepare_division_movements',{p_source_competition_id:$('opsDivisionSource').value,p_promotion_target_id:$('opsDivisionPromotion').value||null,p_relegation_target_id:$('opsDivisionRelegation').value||null});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Propuestas calculadas desde la tabla oficial: '+data+'.');}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+async function nexusOpsApplyDivisionMovement(id,approve){
+ if(!nexusOpsIsAdmin())return;
+ try{const {error}=await supabase.rpc('nexus_apply_division_movement',{p_movement_id:id,p_approve:approve});if(error)throw error;await nexusOpsLoad();nexusOpsMsg(approve?'Ascenso/descenso aplicado y registrado.':'Propuesta rechazada.');}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+
+
 </script>
 </div>
 </body></html>
