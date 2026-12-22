@@ -475,7 +475,9 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 <div class="row"><div><div class="eyebrow">RED INTERNACIONAL NEXUS</div><h2>Crear liga o competición</h2></div><span class="pill">Usa el registro oficial existente</span></div>
 <p class="muted">Administra ligas nacionales, regionales e internacionales, copas, clasificatorios y formatos BYOT. Los clubes y jugadores se reutilizan del registro NEXUS; no se crean perfiles duplicados.</p>
 <div id="globalCompetitionAdminForm">
+<div class="notice">Modelos configurables basados en los formatos publicados por Xtreme Broadcasting Leagues (XBL). Son referencias de formato, no una afiliación ni una importación de sus clubes, jugadores o resultados.</div><div id="globalCompetitionPresetNote" class="muted" style="margin:0 0 12px">Elige una plantilla para precargar sus reglas. No se crean eventos externos ni datos ficticios.</div>
 <div class="formgrid">
+<div class="wide"><label>Modelo de competición de referencia</label><select id="globalCompPreset" onchange="applyXblCompetitionPreset()"><option value="">Personalizado · sin plantilla XBL</option><option value="xbl_ascension">Desarrollo · referencia XBL Ascensión</option><option value="xbl_premier">Premier · referencia XBL Premier</option><option value="xbl_masters">Élite · referencia XBL Masters</option><option value="xbl_emx">Temática Liga MX · referencia XBL e-MX</option></select><small class="muted">Al elegir una plantilla se rellenan los parámetros iniciales; puedes revisarlos antes de crear la competición.</small></div>
 <div><label>Nombre oficial</label><input id="globalCompName" maxlength="120" placeholder="Ej. NEXUS LATAM Championship"></div>
 <div><label>Tipo</label><select id="globalCompType"><option value="league">Liga / División</option><option value="cup">Copa</option><option value="byot">BYOT · Bring Your Own Team</option><option value="draft">Draft competitivo</option><option value="qualifier">Clasificatorio</option></select></div>
 <div><label>Ámbito</label><select id="globalCompScope"><option value="local">Local</option><option value="national" selected>Nacional</option><option value="regional">Regional</option><option value="international">Internacional</option></select></div>
@@ -1191,7 +1193,7 @@ async function renderGlobalCompetitions(){
  if(picker)picker.innerHTML=db.teams.filter(t=>(t.approvalStatus||'approved')==='approved').map(t=>'<label class="player"><input class="global-comp-team" type="checkbox" value="'+esc(t.id)+'" style="width:auto"> '+esc(t.name)+'</label>').join('')||'<div class="empty">No hay clubes aprobados registrados.</div>';
  list.innerHTML='<div class="muted">Consultando competiciones guardadas…</div>';
  try{
-  const {data,error}=await supabase.from('competitions').select('id,name,competition_type,game_version,format,status,start_date,season_id,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots').order('created_at',{ascending:false});
+  const {data,error}=await supabase.from('competitions').select('id,name,competition_type,game_version,format,status,start_date,season_id,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots,competition_policy').order('created_at',{ascending:false});
   if(error)throw error;
   const comps=data||[],ids=comps.map(c=>c.id),parentIds=comps.map(c=>c.parent_competition_id).filter(Boolean);
   const [entriesRes,parentsRes,matchesRes,roundsRes]=await Promise.all([
@@ -1221,9 +1223,45 @@ async function renderGlobalCompetitions(){
    const clubs=entries.map(e=>teamNames.get(e.team_id)||'Club registrado').join(' · ');
    const matchHtml=compMatches.slice(0,16).map(m=>'<small>'+esc(roundNames.get(m.competition_round_id)||('Partido '+(m.match_number||'')))+' · '+esc(teamNames.get(m.home_team_id)||'Equipo')+' '+(m.status==='finished'?Number(m.home_goals)+' - '+Number(m.away_goals):'vs')+' '+esc(teamNames.get(m.away_team_id)||'Equipo')+'</small>').join('');
    const unsupportedSchedule=['single_elimination','double_elimination','swiss'].includes(c.format)&&!hasSchedule;
-   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">Generar calendario oficial</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+'</div>':'')+'</div>';
+   const policy=c.competition_policy||{};
+   const schedule=policy.schedule||{};
+   const fee=policy.entry_fee||{};
+   const prize=policy.prize_pool||{};
+   const policyBits=[];
+   if(policy.template_label)policyBits.push('Modelo: '+esc(policy.template_label));
+   if(schedule.matchdays_per_week)policyBits.push(esc(schedule.matchdays_per_week)+' jornadas por semana');
+   if(schedule.matches_per_pair_per_week)policyBits.push(esc(schedule.matches_per_pair_per_week)+' partidos por enfrentamiento semanal');
+   if(schedule.window_start&&schedule.window_end)policyBits.push(esc(schedule.window_start)+'–'+esc(schedule.window_end)+' · '+esc(schedule.timezone||''));
+   if(schedule.days)policyBits.push(esc(schedule.days));
+   if(fee.amount!==undefined)policyBits.push('Inscripción de referencia: '+esc(fee.amount)+' '+esc(fee.currency||''));
+   if(prize.champion)policyBits.push('Premio de referencia: '+esc(prize.champion.amount)+' '+esc(prize.champion.currency||'')+(prize.conditional?' · sujeto a mínimo de '+esc(prize.minimum_teams)+' clubes':''));
+   if(policy.platform_policy?.mode==='console_only')policyBits.push('Solo consolas · PC no permitido');
+   if(policy.eligibility?.max_players_active_or_registered_in_other_competitive_leagues)policyBits.push('Máximo '+esc(policy.eligibility.max_players_active_or_registered_in_other_competitive_leagues)+' jugadores activos/registrados en otras ligas');
+   const policyHtml=policyBits.length?'<div class="notice" style="margin-top:9px">'+policyBits.join(' · ')+(policy.source_url&&policy.source_url.startsWith('https://')?' · <a href="'+esc(policy.source_url)+'" target="_blank" rel="noopener noreferrer">Fuente XBL</a>':'')+'</div>':'';
+   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+policyHtml+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">Generar calendario oficial</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+'</div>':'')+'</div>';
   }).join('');
  }catch(e){list.innerHTML='<div class="empty">No se pudieron cargar las competiciones: '+esc(e.message||e)+'</div>';}
+}
+function nexusXblPresetPolicy(key){
+ const base={source_organization:'Xtreme Broadcasting Leagues (XBL)',source_url:'https://xolobal.net/Contacto',relationship:'reference_only'};
+ const schedule={matchdays_per_week:2,legs_per_matchday:2,matches_per_pair_per_week:4,days:'Monday-Friday',window_start:'21:00',window_end:'23:00',timezone:'America/Mexico_City',weekend_makeups:true};
+ if(key==='xbl_ascension')return {...base,template_key:key,template_label:'Desarrollo · referencia XBL Ascensión',eligibility:{max_players_active_or_registered_in_other_competitive_leagues:3,roster_registered_before_season:true,official_rules_acceptance:true},schedule,platform_policy:{mode:'crossplay',allowed_platforms:['PlayStation','Xbox','PC']},entry_fee:{amount:0,currency:'USD'},activity_commitment:true};
+ if(key==='xbl_premier')return {...base,template_key:key,template_label:'Premier · referencia XBL Premier',eligibility:{roster_registered_before_season:true,official_rules_acceptance:true,season_long_activity_commitment:true},schedule,platform_policy:{mode:'crossplay',allowed_platforms:['PlayStation','Xbox','PC']},entry_fee:{amount:0,currency:'USD'}};
+ if(key==='xbl_masters')return {...base,template_key:key,template_label:'Élite · referencia XBL Masters',eligibility:{roster_registered_before_season:true,official_rules_acceptance:true,competitive_integrity_policy:true},schedule,platform_policy:{mode:'console_only',allowed_platforms:['PlayStation','Xbox'],pc_allowed:false},entry_fee:{amount:15,currency:'USD'},prize_pool:{champion:{amount:300,currency:'USD'},minimum_teams:20,conditional:true,individual_awards:['Bota de Oro','Mejor asistidor','Guante de Oro','Muralla Definitiva']}};
+ if(key==='xbl_emx')return {...base,template_key:key,template_label:'Temática Liga MX · referencia XBL e-MX',eligibility:{use_liga_mx_teams:true,official_rules_acceptance:true},schedule:{matchdays_per_week:2,days:'Tuesday and Thursday',kickoff_times:['22:00','22:30','23:00'],timezone:'America/Mexico_City',regular_season_matches_per_pair:1},platform_policy:{mode:'crossplay',allowed_platforms:['PlayStation','Xbox','PC']},entry_fee:{amount:0,currency:'USD'},regular_season:{format:'single_fixture'},qualification:{direct_to_quarterfinals:{positions:[1,2,3,4]},repechage:{positions:[5,6,7,8,9,10,11,12],format:'single_fixture'},eliminated_positions:[13,14]},quarterfinals_onward:{legs:2},postseason_automation:'pending_bracket_engine'};
+ return {};
+}
+function applyXblCompetitionPreset(){
+ const key=$('globalCompPreset')?.value;if(!key)return;
+ const values={
+  xbl_ascension:{name:'NEXUS · División de Desarrollo',min:2,max:'',platform:'crossplay',format:'league'},
+  xbl_premier:{name:'NEXUS · Premier',min:2,max:'',platform:'crossplay',format:'league'},
+  xbl_masters:{name:'NEXUS · Masters',min:2,max:'',platform:'multi-platform',format:'league'},
+  xbl_emx:{name:'NEXUS · e-MX',min:14,max:14,platform:'crossplay',format:'league'}
+ }[key];
+ $('globalCompName').value=values.name;$('globalCompType').value='league';$('globalCompScope').value='national';$('globalCompCountry').value='MX';$('globalCompRegion').value='LATAM_N';$('globalCompPlatform').value=values.platform;$('globalCompMode').value='club';$('globalCompFormat').value=values.format;$('globalCompMin').value=values.min;$('globalCompMax').value=values.max;$('globalCompPromotion').value=0;$('globalCompRelegation').value=0;$('globalCompRules').value='https://xolobal.net/Contacto';
+ const note=key==='xbl_masters'?'Cuota y premio son parámetros de referencia publicados por XBL; no se cobra ni se promete ningún premio desde NEXUS. El premio de referencia depende de alcanzar 20 clubes.':key==='xbl_emx'?'La fase de repechaje y las eliminatorias a ida y vuelta quedan documentadas como reglas; el motor de llaves globales aún no está habilitado.':key==='xbl_ascension'?'La plantilla contempla un máximo de 3 jugadores con actividad o registro en otras ligas competitivas.':'Plantilla gratuita con crossplay, plantilla registrada antes de temporada y compromiso de actividad.';
+ const box=$('globalCompetitionPresetNote');if(box)box.textContent=note;
 }
 async function createGlobalCompetition(){
  if(session?.role!=='admin')return alert('Solo administración puede crear competiciones.');
@@ -1246,10 +1284,11 @@ async function createGlobalCompetition(){
   p_parent_competition_id:$('globalCompParent').value||null,
   p_division_tier:Number($('globalCompTier').value||1),
   p_promotion_slots:Number($('globalCompPromotion').value||0),
-  p_relegation_slots:Number($('globalCompRelegation').value||0),p_team_ids:teamIds
+  p_relegation_slots:Number($('globalCompRelegation').value||0),p_team_ids:teamIds,
+  p_policy:nexusXblPresetPolicy($('globalCompPreset')?.value||'')
  };
  try{
-  const {data,error}=await supabase.rpc('nexus_create_global_competition',args);
+  const {data,error}=await supabase.rpc('nexus_create_global_competition_with_policy',args);
   if(error)throw error;
   $('globalCompName').value='';$('globalCompRules').value='';document.querySelectorAll('.global-comp-team').forEach(x=>x.checked=false);
   await renderGlobalCompetitions();
@@ -1260,7 +1299,7 @@ async function generateGlobalCompetitionSchedule(competitionId){
  if(session?.role!=='admin')return alert('Solo administración puede generar calendarios.');
  if(!confirm('Se generará y guardará el calendario oficial con los clubes inscritos. Esta operación no se puede repetir. ¿Continuar?'))return;
  try{
-  const {data,error}=await supabase.rpc('nexus_generate_global_competition_schedule',{p_competition_id:competitionId});
+  const {data,error}=await supabase.rpc('nexus_generate_global_competition_schedule_with_policy',{p_competition_id:competitionId});
   if(error)throw error;
   await renderGlobalCompetitions();
   alert('Calendario generado y guardado en Supabase: '+data+' partidos.');
