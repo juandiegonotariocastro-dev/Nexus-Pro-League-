@@ -37,10 +37,33 @@
     const items=announcements.concat(articles).sort((a,b)=>new Date(b.date)-new Date(a.date));
     list.innerHTML=items.map(x=>card(x.title,x.meta,'<p>'+eh(x.body||'')+'</p><small class="muted">'+dateLabel(x.date)+'</small>',x.url?'<p><a class="btn small" href="'+eh(safeUrl(x.url))+'" target="_blank" rel="noopener noreferrer">Leer noticia · '+eh(providerLabel(x.provider))+'</a></p>':'')).join('')||'<div class="empty">Aún no hay noticias ni comunicados publicados.</div>';
   }
+  function embedUrl(provider,value){
+    const raw=safeUrl(value);if(!raw)return'';
+    try{
+      const u=new URL(raw);
+      if(provider==='youtube'){
+        let id=u.searchParams.get('v')||'';
+        if(u.hostname==='youtu.be')id=u.pathname.split('/').filter(Boolean)[0]||'';
+        if(!id&&['/live/','/embed/','/shorts/'].some(p=>u.pathname.includes(p)))id=u.pathname.split('/').filter(Boolean).pop()||'';
+        return /^[A-Za-z0-9_-]{6,20}$/.test(id)?'https://www.youtube-nocookie.com/embed/'+id:'';
+      }
+      if(provider==='twitch'){
+        const channel=u.pathname.split('/').filter(Boolean)[0]||'';
+        if(!/^[A-Za-z0-9_]{3,30}$/.test(channel)||channel==='videos'||channel==='directory')return'';
+        return 'https://player.twitch.tv/?channel='+encodeURIComponent(channel)+'&parent='+encodeURIComponent(location.hostname)+'&muted=true';
+      }
+      if(provider==='kick'){
+        const channel=u.pathname.split('/').filter(Boolean)[0]||'';
+        return /^[A-Za-z0-9_-]{2,40}$/.test(channel)?'https://player.kick.com/'+encodeURIComponent(channel):'';
+      }
+    }catch(_){}
+    return'';
+  }
   function renderMedia(type,target,empty){
     const list=$(target);if(!list)return;
     list.innerHTML=state.media.filter(x=>x.media_type===type).map(x=>{
-      const url=safeUrl(x.url),scheduled=x.scheduled_at?'<p class="muted">Programado: '+dateLabel(x.scheduled_at)+'</p>':'';
+      const url=safeUrl(x.url),embed=type==='live_stream'||type==='press_release'||type==='highlight'?embedUrl(x.provider,x.url):'',scheduled=x.scheduled_at?'<p class="muted">Programado: '+dateLabel(x.scheduled_at)+'</p>':'';
+      const player=embed?'<div class="npl-media-embed"><iframe src="'+escapeHtml(embed)+'" title="'+escapeHtml(x.title)+'" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>':'';
       const link=url?'<a class="btn primary small" href="'+eh(url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live_stream'?'Ver transmisión':'Abrir contenido')+' · '+eh(providerLabel(x.provider))+'</a>':'';
       return card(x.title,competitionName(x.competition_id)+' · '+providerLabel(x.provider),'<p>'+eh(x.description||'')+'</p><small class="muted">'+dateLabel(x.created_at)+'</small>'+scheduled,link);
     }).join('')||'<div class="empty">'+empty+'</div>';
