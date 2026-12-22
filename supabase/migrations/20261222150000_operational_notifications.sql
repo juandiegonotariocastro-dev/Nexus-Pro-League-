@@ -54,10 +54,10 @@ security definer
 set search_path=public,private,pg_temp
 as $$
 begin
-  if new.status is distinct from old.status and new.status in ('approved','rejected') then
+  if new.status is distinct from old.status and new.status in ('approved','rejected','completed') then
     insert into public.notifications(profile_id,notification_type,title,body,reference_id,href)
     select distinct recipient.profile_id,'player_loan_status',
-      case when new.status='approved' then 'Cesión aprobada' else 'Cesión rechazada' end,
+      case when new.status='approved' then 'Cesión aprobada' when new.status='completed' then 'Cesión finalizada' else 'Cesión rechazada' end,
       coalesce(new.terms,'La solicitud de cesión fue resuelta.'),new.id,'/operations'
     from (values(new.player_id),(new.requested_by)) as recipient(profile_id)
     where recipient.profile_id is not null
