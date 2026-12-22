@@ -288,7 +288,7 @@ begin
     end if;
     if exists(select 1 from public.matches where competition_id=v.from_competition_id and coalesce(status,'') not in ('finished','cancelled')) then
       raise exception 'No se puede aplicar el movimiento: la competición de origen tiene partidos pendientes.';
-    end if
+    end if;
     if not exists(select 1 from public.competition_entries where competition_id=v.from_competition_id and team_id=v.team_id and status='registered') then
       raise exception 'El equipo ya no pertenece a la competición de origen.';
     end if;
