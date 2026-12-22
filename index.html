@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://phokjrbkdtmkpwqxrjte.supabase.co" crossorigin><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230b1420%27/%3E%3Ctext x=%2732%27 y=%2745%27 font-size=%2742%27 text-anchor=%27middle%27 fill=%27%23d8b66d%27 font-family=%27Georgia%27%3EN%3C/text%3E%3C/svg%3E">
 <title>NEXUS PRO LEAGUE</title>
 <style>
 :root{--bg:#080d18;--panel:#111a2b;--panel2:#172238;--line:#263650;--text:#eef4ff;--muted:#91a2bd;--cyan:#43d6c5;--gold:#f5c45e;--red:#ff687d}
@@ -316,7 +316,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 #appShell .home-crest{animation:nexusFloat 4.6s ease-in-out infinite,nexusGold 4s ease-in-out infinite!important;transform-origin:50% 50%!important;will-change:transform,filter}
 #appShell .module-crest,#appShell .teamlogo{animation:nplCrestFloat 4.2s ease-in-out infinite!important;transform-origin:50% 50%!important;will-change:transform}
 
-</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
+</style></head>
 <body>
 
 <div id="loginGate" style="display:none">
@@ -535,6 +535,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 </section>
 
 </main><footer>NEXUS PRO LEAGUE · COMPITE · DEMUESTRA · HAZ HISTORIA</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id);
 let db=JSON.parse(localStorage.getItem('draftpro_v1')||'null')||{teams:[],players:[],picks:[],moves:[],results:[],turn:0,round:1,started:false,settings:{duration:60,rounds:1,mode:'snake',timeout:'skip'},activity:[]};
