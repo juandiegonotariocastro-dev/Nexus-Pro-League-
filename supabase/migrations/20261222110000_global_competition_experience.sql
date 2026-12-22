@@ -1,28 +1,30 @@
 -- NEXUS global competition experience: media, moderated hubs and auditable division movement.
 -- Additive only. No existing match, team, player or competition record is rewritten.
 
-create table if not exists public.competition_media_links (
+-- Reuse the media module already wired into the application UI.
+create table if not exists public.competition_media (
   id uuid primary key default gen_random_uuid(),
   competition_id uuid not null references public.competitions(id) on delete cascade,
   created_by uuid not null references public.profiles(id),
-  title text not null check (length(trim(title)) between 3 and 180),
-  media_type text not null check (media_type in ('live','vod','press','external')),
-  provider text,
+  media_type text not null check (media_type in ('live_stream','article','highlight','press_release')),
+  provider text not null check (provider in ('twitch','youtube','kick','website','other')),
+  title text not null check (length(trim(title)) between 3 and 160),
+  description text check (description is null or length(description)<=3000),
   url text not null check (url ~ '^https://'),
   scheduled_at timestamptz,
   published boolean not null default false,
   created_at timestamptz not null default now()
 );
 create index if not exists competition_media_public_idx
-  on public.competition_media_links(competition_id,published,scheduled_at desc,created_at desc);
-alter table public.competition_media_links enable row level security;
-grant select on public.competition_media_links to anon,authenticated;
-grant insert,update,delete on public.competition_media_links to authenticated;
-drop policy if exists competition_media_public_read on public.competition_media_links;
-create policy competition_media_public_read on public.competition_media_links
+  on public.competition_media(competition_id,published,scheduled_at desc,created_at desc);
+alter table public.competition_media enable row level security;
+grant select on public.competition_media to anon,authenticated;
+grant insert,update,delete on public.competition_media to authenticated;
+drop policy if exists competition_media_public_read on public.competition_media;
+create policy competition_media_public_read on public.competition_media
   for select to anon,authenticated using (published or (select private.is_nexus_admin()));
-drop policy if exists competition_media_admin_write on public.competition_media_links;
-create policy competition_media_admin_write on public.competition_media_links
+drop policy if exists competition_media_admin_write on public.competition_media;
+create policy competition_media_admin_write on public.competition_media
   for all to authenticated using ((select private.is_nexus_admin()))
   with check ((select private.is_nexus_admin()));
 
