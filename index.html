@@ -1500,7 +1500,7 @@ async function nexusFetchEspn(path){
 }
 function nexusExtractEvents(payload,leagueKey){
  const list=Array.isArray(payload?.events)?payload.events:[];
- return list.map(e=>nexusEventParts(e,leagueKey)).filter(x=>x.date);
+ return list.map(e=>{const item=nexusEventParts(e,leagueKey);item.season=item.season||payload?.season||payload?.leagues?.[0]?.season||null;return item;}).filter(x=>x.date);
 }
 async function nexusLoadSpecialEventThemes(force=false){
  if(nexusSpecialEventsLoading||(!force&&Date.now()-nexusSpecialEventsCheckedAt<NEXUS_SPECIAL_THEME_REFRESH))return;
@@ -1524,7 +1524,11 @@ async function nexusLoadSpecialEventThemes(force=false){
    ...mexicoEvents.map(x=>({...x,kind:'mexico'})),
    ...championsEvents.filter(x=>nexusIsFinalEvent(x,'champions')).map(x=>({...x,kind:'champions-final'})),
    ...ligaEvents.filter(x=>nexusIsFinalEvent(x,'ligamx')).map(x=>({...x,kind:'ligamx-final'})),
-   ...worldEvents.map(x=>({...x,kind:'worldcup-match'}))
+   ...worldEvents.map(x=>({...x,kind:'worldcup-match'})),
+   /* Fechas de finales 2027 confirmadas por UEFA y Liga MX; la API toma el relevo cuando publique los eventos. */
+   {kind:'champions-final',date:new Date('2027-06-05T12:00:00-06:00'),state:'pre',round:'UEFA Champions League Final',names:[]},
+   {kind:'ligamx-final',date:new Date('2027-05-27T12:00:00-06:00'),state:'pre',round:'Liga MX Clausura Final - ida',names:[]},
+   {kind:'ligamx-final',date:new Date('2027-05-30T12:00:00-06:00'),state:'pre',round:'Liga MX Clausura Final - vuelta',names:[]}
   ];
   nexusSpecialEventsCheckedAt=Date.now();
   nexusApplySpecialEventTheme();
