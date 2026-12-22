@@ -25,7 +25,7 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 - Comunicados oficiales asociados a una competición.
 - Expedientes disciplinarios, evidencia, resolución administrativa y apelaciones.
 - Scouting voluntario del jugador e invitaciones a pruebas de clubes.
-- Solicitudes de cesión temporal con límite de partidos y revisión administrativa.
+- Solicitudes de cesión temporal con límite de partidos, validación contra actas oficiales, consumo automático al confirmarse el partido y cierre al alcanzar el límite.
 - Bandeja de notificaciones por cuenta.
 - Realtime para las nuevas tablas operativas.
 - Políticas RLS activadas; los usuarios solo acceden a los datos que les corresponden.
@@ -66,7 +66,7 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 
 ## Estado de publicación
 
-Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosystem` y en el PR #3. Las migraciones operativas, de comunidad/divisiones, formatos de torneo, penales, campeón suizo y notificaciones se probaron dentro de transacciones; los esquemas, triggers, políticas RLS y RPC quedaron aplicados al proyecto Supabase. También se ejecutaron pruebas transaccionales con datos ficticios y rollback para eliminación directa, byes, avance, penales, dos rondas suizas, ascenso y descenso. La página pública no se ha desplegado con estos cambios y el PR no se ha fusionado.
+Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosystem` y en el PR #3. Las migraciones operativas, de comunidad/divisiones, formatos de torneo, penales, campeón suizo, notificaciones y control de límites de cesión se probaron dentro de transacciones; los esquemas, triggers, políticas RLS y RPC quedaron aplicados al proyecto Supabase. También se ejecutaron pruebas transaccionales con datos ficticios y rollback para eliminación directa, byes, avance, penales, dos rondas suizas, ascenso y descenso; consumo y bloqueo de límites de cesión a partir de actas confirmadas. La página pública no se ha desplegado con estos cambios y el PR no se ha fusionado.
 
 
 ## Actualización de implementación — 22 de diciembre de 2026
