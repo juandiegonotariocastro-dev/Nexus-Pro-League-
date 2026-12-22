@@ -26,13 +26,15 @@ Fecha: 2026-12-22 (UTC)
 - Export SQL generado por Cloudflare: 26c9d9c5-d1db-45fd-886d-9796eb1d83f5-00000016-00000000-00005149-3524e233e6b6623051ff8b5634ea23c0.sql
 - Bookmark del export: 00000016-00000000-00005149-3524e233e6b6623051ff8b5634ea23c0
 - Estado del export: complete
-- Nota: el archivo SQL está alojado temporalmente en Cloudflare R2 mediante URL firmada; descargarlo localmente sigue pendiente. La consulta de inventario de D1 devolvió num_tables=0, dato que debe aclararse antes de considerar verificado el respaldo de datos.
+- Inventario en vivo de sqlite_master: 13 tablas de aplicación (más índices y objetos internos); la metadata resumida de la API reportó num_tables=0, pero la consulta directa confirmó las tablas.
+- Estado del export SQL: complete (Cloudflare confirmó que terminó y generó el archivo). El archivo descargable está disponible mediante URL firmada temporal de Cloudflare (vigencia de una hora desde su generación).
 
 ## Supabase
 - Proyecto: Nexus Pro League
 - Project ref: phokjrbkdtmkpwqxrjte
 - Estado observado: ACTIVE_HEALTHY
-- El esquema public tiene migraciones registradas en el proyecto y los archivos de migración están incluidos en el snapshot Git.
+- 37 migraciones registradas en el proyecto; los archivos de migración están incluidos en el snapshot Git.
+- El proyecto tiene 30 tablas en el esquema public, con RLS activo según la inspección previa.
 - No se generó un dump completo de PostgreSQL ni de Auth/Storage; el respaldo integral de Supabase queda pendiente.
 
 ## Alcance
