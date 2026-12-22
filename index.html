@@ -883,4 +883,32 @@ body.npl-theme-christmas #appShell>header .brand .crest{border-color:#e1c17b!imp
 #appShell .npl-hero .npl-xmas-logo-wrap:before{left:21%!important;top:18%!important}
 #appShell .npl-hero .npl-xmas-logo-wrap:after{right:8%!important;bottom:10%!important}
 </style>
+<style id="npl-xmas-logo-refinement">
+/* Christmas ornaments sit on the logo edges, not outside the artwork. */
+.npl-xmas-logo-wrap{position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important}
+.npl-xmas-logo-wrap:before{content:""!important;position:absolute!important;z-index:40!important;left:4%!important;top:1%!important;width:20px!important;height:19px!important;background:
+ radial-gradient(circle at 88% 13%,#fff 0 15%,transparent 17%),
+ linear-gradient(to bottom,transparent 0 70%,#fff4e8 71% 87%,#d7d0c6 88% 100%),
+ linear-gradient(135deg,#f23b50 0%,#c8102e 72%)!important;
+ clip-path:polygon(0 100%,13% 72%,29% 49%,50% 27%,70% 9%,82% 0,84% 28%,100% 56%,100% 100%)!important;
+ filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))!important;transform:rotate(-12deg)!important;pointer-events:none!important}
+.npl-xmas-logo-wrap:after{content:""!important;position:absolute!important;z-index:40!important;right:3%!important;bottom:2%!important;width:20px!important;height:19px!important;
+ background:
+ radial-gradient(circle at 70% 72%,#f02b43 0 12%,transparent 14%),
+ radial-gradient(circle at 88% 48%,#d20d2b 0 12%,transparent 14%),
+ radial-gradient(ellipse at 26% 62%,#25864a 0 29%,transparent 31%),
+ radial-gradient(ellipse at 54% 22%,#36a85d 0 29%,transparent 31%),
+ radial-gradient(ellipse at 77% 78%,#176b3b 0 25%,transparent 27%)!important;
+ filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))!important;transform:rotate(-8deg)!important;pointer-events:none!important}
+.npl-xmas-logo-wrap.npl-xmas-hero:before{left:4%!important;top:2%!important;width:22px!important;height:20px!important}
+.npl-xmas-logo-wrap.npl-xmas-hero:after{right:3%!important;bottom:2%!important;width:20px!important;height:19px!important}
+#appShell>header .brand .crest .npl-xmas-logo-wrap:before{left:0!important;top:0!important;width:13px!important;height:12px!important}
+#appShell>header .brand .crest .npl-xmas-logo-wrap:after{right:0!important;bottom:0!important;width:13px!important;height:12px!important}
+#appShell .npl-hero .npl-xmas-logo-wrap{width:auto!important;height:auto!important}
+#appShell .npl-hero .npl-xmas-logo-wrap>img{width:130px!important;height:105px!important;object-fit:contain!important}
+@media(max-width:520px){
+.npl-xmas-logo-wrap.npl-xmas-hero:before{width:19px!important;height:18px!important}
+.npl-xmas-logo-wrap.npl-xmas-hero:after{width:18px!important;height:17px!important}
+}
+</style>
 </body></html>
