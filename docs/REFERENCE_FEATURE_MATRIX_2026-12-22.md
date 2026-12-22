@@ -35,7 +35,7 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 - País ISO, región, plataforma, modalidad de inscripción, división y jerarquía.
 - Creación de competición desde el Centro competitivo, con equipos existentes y aprobados.
 - Inscripción de clubes por su DT mediante RPC validada en servidor.
-- Generadores habilitados: liga, grupos, eliminación directa con byes y avance automático, desempate por penales y sistema suizo por rondas con prevención de rematches.
+- Generadores habilitados: liga, grupos, eliminación directa con byes y avance automático, desempate por penales y sistema suizo por rondas con prevención de rematches. El torneo suizo ya permite declarar campeón desde la tabla oficial o registrar un desempate manual justificado.
 
 ### Comunidad y medios
 - Publicaciones y comentarios por competición con moderación previa.
@@ -52,10 +52,9 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 
 1. Motor de doble eliminación con cuadro superior/inferior, ruta de perdedores y final/reset.
 2. Cierre de temporada de liga/división, publicación final de tabla y campeón con acta verificable.
-3. Finalización del torneo suizo y resolución auditada de empates de clasificación.
-4. Ranking global persistente: definir y publicar fórmula, ponderaciones, elegibilidad y tratamiento de resultados entre países/plataformas antes de asignar puntos.
-5. Integración de estadísticas asistidas por IA/OCR solo como borrador que los DT confirman; nunca autopublicación.
-6. Integración automática de calendarios o retransmisiones externos solo cuando exista fuente oficial estable y validada.
+3. Ranking global persistente: definir y publicar fórmula, ponderaciones, elegibilidad y tratamiento de resultados entre países/plataformas antes de asignar puntos.
+4. Integración de estadísticas asistidas por IA/OCR solo como borrador que los DT confirman; nunca autopublicación.
+5. Integración automática de calendarios o retransmisiones externos solo cuando exista fuente oficial estable y validada.
 
 ## Capacidades deliberadamente no copiadas
 
