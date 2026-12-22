@@ -1460,7 +1460,7 @@ function renderNexusPlayerComparison(){
 let nexusChampionHistoryCache=[],nexusChampionHistoryLoadedAt=0,nexusChampionHistoryLoading=false;
 function nexusRenderChampionHistoryRows(panel){
  const teamNames=new Map((db.teams||[]).map(t=>[t.id,t.name]));
- panel.innerHTML='<div class="eyebrow">PALMARÉS OFICIAL</div><h2>Historial de campeones</h2><p class="muted">Campeones de competiciones cerradas y validadas en NEXUS. Solo se muestran títulos guardados en el registro oficial.</p>'+(nexusChampionHistoryCache.length?nexusChampionHistoryCache.map(c=>{const type={league:'Liga / División',cup:'Copa',byot:'BYOT',draft:'Draft',qualifier:'Clasificatorio',night_session:'Night Session',midnight_session:'Midnight Session'}[c.competition_type]||c.competition_type||'Competición';const season=c.season_name||'Temporada sin indicar';const date=c.finished_at?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium'}).format(new Date(c.finished_at)):'Fecha no registrada';return '<div class="player"><div><b>🏆 '+esc(teamNames.get(c.champion_team_id)||'Club no disponible')+'</b><small>'+esc(c.name)+' · '+esc(type)+' · '+esc(season)+'</small><small>'+esc(date)+'</small></div><span class="pill gold">CAMPEÓN</span></div>';}).join(''):'<div class="empty">Aún no hay campeones oficiales registrados. Los títulos aparecerán cuando una competición se cierre correctamente.</div>');
+ panel.innerHTML='<div class="eyebrow">PALMARÉS OFICIAL</div><h2>Historial de campeones</h2><p class="muted">Campeones de competiciones cerradas y validadas en NEXUS. Solo se muestran títulos guardados en el registro oficial.</p>'+(nexusChampionHistoryCache.length?nexusChampionHistoryCache.map(c=>{const type={league:'Liga / División',cup:'Copa',byot:'BYOT',draft:'Draft',qualifier:'Clasificatorio',night_session:'Night Session',midnight_session:'Midnight Session'}[c.competition_type]||c.competition_type||'Competición';const season=c.season_name||'Temporada sin indicar';const date=c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium'}).format(new Date(c.start_date)):'No registrada';return '<div class="player"><div><b>🏆 '+esc(teamNames.get(c.champion_team_id)||'Club no disponible')+'</b><small>'+esc(c.name)+' · '+esc(type)+' · '+esc(season)+'</small><small>'+esc(date)+'</small></div><span class="pill gold">CAMPEÓN</span></div>';}).join(''):'<div class="empty">Aún no hay campeones oficiales registrados. Los títulos aparecerán cuando una competición se cierre correctamente.</div>');
 }
 async function nexusRenderChampionHistory(force=false){
  const awards=$('hallOfFame');if(!awards)return;
@@ -1470,7 +1470,7 @@ async function nexusRenderChampionHistory(force=false){
  if(!force&&Date.now()-nexusChampionHistoryLoadedAt<60000){nexusRenderChampionHistoryRows(panel);return;}
  nexusChampionHistoryLoading=true;panel.innerHTML='<div class="muted">Consultando el palmarés oficial…</div>';
  try{
-  const {data,error}=await supabase.from('competitions').select('id,name,season_id,champion_team_id,finished_at,status,competition_type').eq('status','finished').not('champion_team_id','is',null).order('finished_at',{ascending:false,nullsFirst:false}).limit(100);
+  const {data,error}=await supabase.from('competitions').select('id,name,season_id,champion_team_id,start_date,status,competition_type').eq('status','finished').not('champion_team_id','is',null).order('start_date',{ascending:false,nullsFirst:false}).limit(100);
   if(error)throw error;
   const rows=data||[],seasonIds=[...new Set(rows.map(x=>x.season_id).filter(Boolean))];
   const seasonsRes=seasonIds.length?await supabase.from('seasons').select('id,name').in('id',seasonIds):{data:[],error:null};
@@ -1770,7 +1770,7 @@ async function nexusLoadLiveCenter(force=false){
  nexusLiveCenterLoading=true;el.innerHTML='<div class="muted">Consultando partidos oficiales…</div>';
  try{
   const [matchesRes,compsRes,roundsRes]=await Promise.all([
-   supabase.from('matches').select('id,competition_id,home_team_id,away_team_id,status,home_goals,away_goals,home_penalties,away_penalties,match_date,created_at,match_number,competition_round_id').order('match_date',{ascending:false,nullsFirst:false}).limit(200),
+   supabase.from('matches').select('id,competition_id,home_team_id,away_team_id,status,home_goals,away_goals,home_penalties,away_penalties,match_date,match_number,competition_round_id').order('match_date',{ascending:false,nullsFirst:false}).limit(200),
    supabase.from('competitions').select('id,name'),
    supabase.from('competition_rounds').select('id,competition_id,round_name')
   ]);
@@ -1781,7 +1781,7 @@ async function nexusLoadLiveCenter(force=false){
   const now=Date.now();
   nexusLiveCenterCache=(matchesRes.data||[]).filter(m=>teamNames.has(m.home_team_id)&&teamNames.has(m.away_team_id)).map(m=>{
    const raw=String(m.status||'scheduled').toLowerCase(),live=['live','in_progress','in-progress','playing'].includes(raw),finished=raw==='finished',cancelled=raw==='cancelled';
-   const date=m.match_date||m.created_at||'',time=date?new Date(date).getTime():NaN;
+   const date=m.match_date||'',time=date?new Date(date).getTime():NaN;
    const state=live?'live':finished?'finished':cancelled?'cancelled':'upcoming';
    const statusLabel=live?'EN VIVO':finished?'FINAL':cancelled?'CANCELADO':Number.isFinite(time)&&time<now?'PENDIENTE':'PROGRAMADO';
    const dateLabel=date&&!Number.isNaN(time)?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium',timeStyle:'short'}).format(new Date(date)):'Fecha por confirmar';
