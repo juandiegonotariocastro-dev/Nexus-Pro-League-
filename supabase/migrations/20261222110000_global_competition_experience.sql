@@ -85,13 +85,15 @@ create policy competition_hub_comments_read on public.competition_hub_comments
 drop policy if exists competition_hub_comments_member_insert on public.competition_hub_comments;
 create policy competition_hub_comments_member_insert on public.competition_hub_comments
   for insert to authenticated with check (
-    author_profile_id=(select auth.uid()) and exists (
-      select 1 from public.competition_hub_posts p
-      join public.competition_entries ce on ce.competition_id=p.competition_id
-      join public.team_members tm on tm.team_id=ce.team_id
-      where p.id=post_id and p.status='published' and ce.status='registered'
-        and tm.profile_id=(select auth.uid())
-    ) or (select private.is_nexus_admin())
+    author_profile_id=(select auth.uid()) and (
+      (select private.is_nexus_admin()) or exists (
+        select 1 from public.competition_hub_posts p
+        join public.competition_entries ce on ce.competition_id=p.competition_id
+        join public.team_members tm on tm.team_id=ce.team_id
+        where p.id=competition_hub_comments.post_id and p.status='published' and ce.status='registered'
+          and tm.profile_id=(select auth.uid())
+      )
+    )
   );
 drop policy if exists competition_hub_comments_admin_update on public.competition_hub_comments;
 create policy competition_hub_comments_admin_update on public.competition_hub_comments
