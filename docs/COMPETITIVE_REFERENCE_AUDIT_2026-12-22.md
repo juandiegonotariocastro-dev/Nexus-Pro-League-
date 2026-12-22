@@ -145,8 +145,8 @@ La cesión se resuelve mediante una función que autoriza al DT del club recepto
 
 - El JavaScript completo de la página servida por el Worker pasó validación sintáctica.
 - src/index.js e index.html quedaron sincronizados en la rama para que el Worker entregue la misma interfaz.
-- Las dos migraciones nuevas se ejecutaron en una transacción de prueba con ROLLBACK; se verificó después que las tablas nuevas no existen en la base de producción. Por tanto, las funciones de base de datos todavía no están activas en producción.
-- No se fusionó ni desplegó la rama.
+- La comprobación de estado de Supabase detectó que las tablas de operaciones (reglamentos, disciplina, scouting, cesiones, comunidad, prensa y movimientos de división) ya existen con RLS activo. Sin embargo, sus versiones nuevas no aparecen registradas en supabase_migrations.schema_migrations; hay que reconciliar ese historial antes de futuros despliegues. El RPC de revisión de cesiones y la sincronización de sanciones con profiles están aún en la migración adicional de la rama.
+- No se fusionó ni desplegó la página; la presencia de tablas en Supabase no significa que la interfaz nueva esté publicada.
 - Se implementó en la rama el motor de eliminación directa con byes, avance automático de ganadores, validación de penales en empates y registro de campeón; su SQL pasó prueba transaccional, pero aún necesita pruebas funcionales con fixtures controlados. Siguen pendientes doble eliminación, emparejamientos Swiss, cierre de temporada y ascensos/descensos automáticos, feed social moderado y pruebas integrales de cada flujo. No se presentan como terminados.
 
 ### Motor de eliminación directa
