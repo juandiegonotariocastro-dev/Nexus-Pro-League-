@@ -1537,7 +1537,7 @@ async function renderGlobalCompetitions(){
   const [entriesRes,parentsRes,matchesRes,roundsRes]=await Promise.all([
    ids.length?supabase.from('competition_entries').select('competition_id,team_id,status').in('competition_id',ids):Promise.resolve({data:[],error:null}),
    parentIds.length?supabase.from('competitions').select('id,name').in('id',parentIds):Promise.resolve({data:[],error:null}),
-   ids.length?supabase.from('matches').select('competition_id,home_team_id,away_team_id,status,home_goals,away_goals,match_number,competition_round_id').in('competition_id',ids).order('match_number',{ascending:true}):Promise.resolve({data:[],error:null}),
+   ids.length?supabase.from('matches').select('id,competition_id,home_team_id,away_team_id,status,home_goals,away_goals,home_penalties,away_penalties,winner_team_id,match_number,competition_round_id').in('competition_id',ids).order('match_number',{ascending:true}):Promise.resolve({data:[],error:null}),
    ids.length?supabase.from('competition_rounds').select('id,competition_id,round_name').in('competition_id',ids):Promise.resolve({data:[],error:null})
   ]);
   for(const r of [entriesRes,parentsRes,matchesRes,roundsRes])if(r.error)throw r.error;
@@ -1553,14 +1553,20 @@ async function renderGlobalCompetitions(){
    const myEntry=teamId&&entries.some(e=>e.team_id===teamId);
    const compMatches=(matchesRes.data||[]).filter(m=>m.competition_id===c.id),hasSchedule=compMatches.length>0;
    const canJoin=teamId&&['club','byot'].includes(c.registration_mode)&&['registration','upcoming'].includes(c.status)&&!myEntry&&(c.max_teams==null||entries.length<Number(c.max_teams));
-   const canGenerate=session?.role==='admin'&&!hasSchedule&&['league','round_robin','groups'].includes(c.format)&&entries.length>=Number(c.min_teams||2)&&['registration','upcoming'].includes(c.status);
+   const canGenerate=session?.role==='admin'&&!hasSchedule&&['league','round_robin','groups','single_elimination'].includes(c.format)&&entries.length>=Number(c.min_teams||2)&&['registration','upcoming'].includes(c.status);
    const scope={local:'Local',national:'Nacional',regional:'Regional',international:'Internacional'}[c.competition_scope]||'Local';
    const format={league:'Liga',round_robin:'Todos contra todos',groups:'Fase de grupos',single_elimination:'Eliminación directa',double_elimination:'Doble eliminación',swiss:'Sistema suizo'}[c.format]||c.format;
    const type={league:'Liga / División',cup:'Copa',byot:'BYOT',draft:'Draft',qualifier:'Clasificatorio',night_session:'Night Session',midnight_session:'Midnight Session'}[c.competition_type]||c.competition_type;
    const date=c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha por anunciar';
    const clubs=entries.map(e=>teamNames.get(e.team_id)||'Club registrado').join(' · ');
-   const matchHtml=compMatches.slice(0,16).map(m=>'<small>'+esc(roundNames.get(m.competition_round_id)||('Partido '+(m.match_number||'')))+' · '+esc(teamNames.get(m.home_team_id)||'Equipo')+' '+(m.status==='finished'?Number(m.home_goals)+' - '+Number(m.away_goals):'vs')+' '+esc(teamNames.get(m.away_team_id)||'Equipo')+'</small>').join('');
-   const unsupportedSchedule=['single_elimination','double_elimination','swiss'].includes(c.format)&&!hasSchedule;
+   const matchHtml=compMatches.slice(0,32).map(m=>{
+    const label=esc(roundNames.get(m.competition_round_id)||('Partido '+(m.match_number||'')));
+    const score=m.status==='finished'?Number(m.home_goals)+' - '+Number(m.away_goals):'vs';
+    const pens=m.home_penalties!==null&&m.home_penalties!==undefined?' (pen. '+m.home_penalties+' - '+m.away_penalties+')':'';
+    const decide=session?.role==='admin'&&c.format==='single_elimination'&&m.status==='finished'&&m.home_team_id&&m.away_team_id&&m.home_goals===m.away_goals&&!m.winner_team_id?'<button class="btn small" onclick="nexusResolveKnockoutPenalties(\''+m.id+'\',\''+m.home_team_id+'\',\''+m.away_team_id+'\')">Resolver penales</button>':'';
+    return '<div><small>'+label+' · '+esc(teamNames.get(m.home_team_id)||'Pendiente')+' '+score+' '+esc(teamNames.get(m.away_team_id)||'Pendiente')+pens+'</small>'+decide+'</div>';
+   }).join('');
+   const unsupportedSchedule=['double_elimination','swiss'].includes(c.format)&&!hasSchedule;
    const policy=c.competition_policy||{};
    const schedule=policy.schedule||{};
    const fee=policy.entry_fee||{};
@@ -1637,11 +1643,23 @@ async function generateGlobalCompetitionSchedule(competitionId){
  if(session?.role!=='admin')return alert('Solo administración puede generar calendarios.');
  if(!confirm('Se generará y guardará el calendario oficial con los clubes inscritos. Esta operación no se puede repetir. ¿Continuar?'))return;
  try{
-  const {data,error}=await supabase.rpc('nexus_generate_global_competition_schedule_with_policy',{p_competition_id:competitionId});
+  const {data:competition,error:lookupError}=await supabase.from('competitions').select('format').eq('id',competitionId).single();
+  if(lookupError)throw lookupError;
+  const rpcName=competition.format==='single_elimination'?'nexus_generate_single_elimination_bracket':'nexus_generate_global_competition_schedule_with_policy';
+  const {data,error}=await supabase.rpc(rpcName,{p_competition_id:competitionId});
   if(error)throw error;
   await renderGlobalCompetitions();
   alert('Calendario generado y guardado en Supabase: '+data+' partidos.');
  }catch(e){console.error('NEXUS competition schedule:',e);alert('No se pudo generar el calendario: '+(e.message||e));}
+}
+async function nexusResolveKnockoutPenalties(matchId,homeTeamId,awayTeamId){
+ if(session?.role!=='admin')return alert('Solo administración puede validar penales.');
+ const home=Number(prompt('Goles de '+(db.teams.find(t=>t.id===homeTeamId)?.name||'local')+' en penales:'));
+ const away=Number(prompt('Goles de '+(db.teams.find(t=>t.id===awayTeamId)?.name||'visitante')+' en penales:'));
+ if(!Number.isInteger(home)||!Number.isInteger(away)||home<0||away<0||home===away)return alert('La tanda debe tener marcadores enteros distintos.');
+ const winner=home>away?homeTeamId:awayTeamId;
+ try{const {data,error}=await supabase.rpc('nexus_set_competition_match_winner',{p_match_id:matchId,p_winner_team_id:winner,p_home_penalties:home,p_away_penalties:away});if(error)throw error;await renderGlobalCompetitions();alert(data||'Ganador validado.');}
+ catch(e){alert('No se pudo validar el ganador: '+(e.message||e));}
 }
 async function registerTeamGlobalCompetition(competitionId){
  if(session?.role!=='dt'||!session.team)return alert('Inicia sesión como DT para inscribir tu club.');
