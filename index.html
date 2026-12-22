@@ -735,6 +735,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #appShell .section-brand img.module-crest{display:none!important;visibility:hidden!important}
 </style>
 
+<style id="npl-home-single-crest-fix">
+/* Inicio: el escudo navideño central es el único emblema; evita marcas repetidas superpuestas. */
+#appShell .npl-hero:before,#appShell .npl-hero:after{content:none!important;display:none!important;background:none!important;background-image:none!important}
+#appShell .npl-hero img:not(.home-crest),
+#appShell .npl-hero svg,
+#appShell .npl-hero .crest,
+#appShell .npl-hero .module-crest,
+#appShell .npl-hero .npl-brand-crest,
+#appShell .npl-hero .npl-module-crest,
+#appShell .npl-hero .npl-card-crest{display:none!important;visibility:hidden!important}
+#appShell .npl-hero img.home-crest{display:block!important;visibility:visible!important}
+</style>
+
 <style id="npl-remove-crest-beside-welcome">
 /* La bienvenida conserva su título y descripción, pero no muestra ningún escudo junto al texto. */
 #appShell .home-intro img,
