@@ -355,6 +355,9 @@ body[data-nexus-season="mexico"]::before{background-image:linear-gradient(115deg
 body[data-nexus-season="muertos"]::before{background-image:radial-gradient(ellipse at 12% 15%,rgba(238,153,72,.17),transparent 34%),radial-gradient(ellipse at 90% 85%,rgba(153,77,180,.18),transparent 40%)}
 body[data-nexus-season="new-year"]::before{background-image:radial-gradient(ellipse at 50% 0%,rgba(104,167,242,.2),transparent 45%),radial-gradient(ellipse at 100% 100%,rgba(219,190,112,.1),transparent 40%)}
 @keyframes nexusSeasonGlow{from{background-position:0 0;filter:brightness(.9)}to{background-position:0 12px;filter:brightness(1.12)}}
+/* Keep the seasonal overlay behind interactive app content */
+#appShell{position:relative;z-index:1}
+#loginGate{z-index:20}
 body[data-nexus-season] header{border-bottom-color:var(--nexus-season-line);box-shadow:0 4px 24px var(--nexus-season-glow)}
 body[data-nexus-season] nav{border-bottom-color:var(--nexus-season-line)}
 body[data-nexus-season] nav button.active,body[data-nexus-season] .btn.primary{background:var(--nexus-season-accent);border-color:var(--nexus-season-accent);color:#07131b}
