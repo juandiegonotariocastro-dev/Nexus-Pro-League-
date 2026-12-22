@@ -22,7 +22,7 @@
     const form=$('nexusScoutingForm');if(form)form.style.display=state.userId&&['player','dt'].includes(session?.role)?'':'none';
     if(state.ownProfile){
       $('nexusScoutPosition').value=state.ownProfile.position||'MC';$('nexusScoutPlatform').value=state.ownProfile.platform||'crossplay';$('nexusScoutAvailability').value=state.ownProfile.availability||'available';$('nexusScoutLevel').value=state.ownProfile.level_note||'';$('nexusScoutBio').value=state.ownProfile.bio||'';
-      $('nexusScoutStatus').textContent='Tu ficha está publicada. Puedes actualizarla o pausarla.';
+      $('nexusScoutStatus').textContent='Tu ficha está publicada. Puedes actualizarla o pausarla cuando quieras.';
     }else if($('nexusScoutStatus'))$('nexusScoutStatus').textContent='Completa tu ficha para aparecer en el directorio de scouting.';
     const requests=$('nexusScoutRequests');if(requests){
       const own=state.requests.filter(r=>r.scouting_profile_id===state.ownProfile?.id);
@@ -84,6 +84,13 @@
     if(result.error)return alert('No se pudo guardar tu ficha: '+result.error.message);
     await load();alert('Tu ficha de scouting está actualizada.');
   }
+  async function pauseProfile(){
+    if(!state.userId||!state.ownProfile)return;
+    if(!confirm('¿Quieres pausar tu ficha? Dejará de aparecer en el directorio de scouting.'))return;
+    const result=await supabase.from('scouting_profiles').update({status:'paused',updated_at:new Date().toISOString()}).eq('profile_id',state.userId);
+    if(result.error)return alert('No se pudo pausar tu ficha: '+result.error.message);
+    await load();alert('Tu ficha quedó pausada. Puedes volver a publicarla guardándola de nuevo.');
+  }
   async function requestTryout(profileId){
     if(session?.role!=='dt'||!session.team||!state.userId)return alert('Solo un DT con equipo puede solicitar una prueba.');
     const message=prompt('Escribe un mensaje breve para invitar al jugador a una prueba:');
@@ -120,7 +127,7 @@
   if(typeof originalRender==='function')window.renderAll=function(){originalRender();render();};
   const originalPermissions=window.applyPermissions;
   if(typeof originalPermissions==='function')window.applyPermissions=function(){originalPermissions();document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view))b.style.display='';});if(typeof nexusRefreshNavGroups==='function')nexusRefreshNavGroups();};
-  window.nexusCommunitySaveProfile=saveProfile;window.nexusCommunityRequestTryout=requestTryout;window.nexusCommunityRespond=respond;window.nexusCommunityPublishMedia=publishMedia;window.nexusCommunityLoad=load;
+  window.nexusCommunitySaveProfile=saveProfile;window.nexusCommunityPauseProfile=pauseProfile;window.nexusCommunityRequestTryout=requestTryout;window.nexusCommunityRespond=respond;window.nexusCommunityPublishMedia=publishMedia;window.nexusCommunityLoad=load;
   document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view)){const use=b.querySelector('use');if(use)use.setAttribute('href','#npl-icon-'+({scouting:'players',noticias:'league',transmisiones:'cup',prensa:'league'}[b.dataset.view]));}});
   load();
 })();
