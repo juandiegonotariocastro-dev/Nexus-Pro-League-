@@ -48,6 +48,7 @@ footer{padding:22px;text-align:center;color:#65758f;font-size:11px}
 .trophy-copy small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 
 
+.profile-avatar-area{display:flex;align-items:center;gap:16px;padding:14px 0 18px;margin-bottom:16px;border-bottom:1px solid var(--line);flex-wrap:wrap}.profile-avatar{width:92px;height:92px;border-radius:50%;object-fit:cover;border:2px solid #c8a45b;background:#142235}.profile-avatar[src=""]{display:none}.profile-avatar-area>div{min-width:220px;flex:1}
 /* NEXUS PRO LEAGUE identity */
 .npl-logo{object-fit:contain;display:block;filter:drop-shadow(0 4px 12px #0009)}
 .crest{width:52px;height:52px;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;overflow:hidden}
@@ -539,7 +540,7 @@ let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
 function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[],logo:row.badge_url||'',createdBy:row.created_by||null,approvalStatus:row.approval_status||'approved',extraSlots:0,order:index+1,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}
-function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',rating:'—',team:null,status:'available',membership:'free',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
+function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',rating:'—',team:null,status:'available',membership:'free',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
 async function nexusLoadPublicData(){
   try{
     const [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes]=await Promise.all([
@@ -919,7 +920,7 @@ function renderPlayerProfile(){
   const honors=(db.leagueAwards||[]).filter(a=>(a.type==='player')&&(a.personId===p.id||(!a.personId&&String(a.person||a.name).toLowerCase()===p.name.toLowerCase())));
   const trophyMarkup=honors.length?honors.slice().reverse().map(a=>`<div class="trophy-item"><div class="trophy-icon">🏆</div><div class="trophy-copy"><b>${esc(a.award)}</b><small>${esc(a.season||'Temporada sin indicar')}${a.detail?' · '+esc(a.detail):''}</small>${a.teamName?`<small>${esc(a.teamName)}</small>`:''}</div></div>`).join(''):'<div class="empty">Aún no hay trofeos ni premios registrados para este jugador.</div>';
   const premium=p.membership==='premium';
-  panel.innerHTML=`<div class="row"><div><div class="eyebrow">Mi cuenta</div><h2>${esc(p.name)} ${premium?'<span class="pill gold">NEXUS PREMIUM</span>':'<span class="pill">NEXUS FREE</span>'}</h2><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible para el draft'}</span></div><button class="btn" onclick="playerLogout()">Cerrar sesión</button></div>
+  panel.innerHTML=`<div class="profile-avatar-area"><img class="profile-avatar" src="${esc(p.avatarUrl||'')}" alt="Foto de perfil" onerror="this.style.display='none'"><div><div class="eyebrow">Foto de perfil</div><label for="playerAvatarFile">Elige tu foto (PNG, JPG o WEBP · máximo 3 MB)</label><input id="playerAvatarFile" type="file" accept="image/png,image/jpeg,image/webp"><button class="btn small" type="button" onclick="uploadPlayerAvatar()">Guardar foto</button></div></div><div class="row"><div><div class="eyebrow">Mi cuenta</div><h2>${esc(p.name)} ${premium?'<span class="pill gold">NEXUS PREMIUM</span>':'<span class="pill">NEXUS FREE</span>'}</h2><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible para el draft'}</span></div><button class="btn" onclick="playerLogout()">Cerrar sesión</button></div>
   <div class="formgrid">
     <div><label>Gamertag</label><input id="myPlayerName" value="${esc(p.name)}"></div>
     <div><label>ID de jugador / PSN (opcional)</label><input id="myPlayerId" value="${esc(p.psn||'')}"></div>
@@ -933,6 +934,23 @@ function renderPlayerProfile(){
   <div class="card" style="margin-top:12px"><h3>Tu membresía</h3><p>${premium?'Tienes NEXUS PREMIUM activo. Puedes solicitar salir de tu equipo en cualquier momento y quedar disponible para fichaje inmediato.':'Tienes NEXUS FREE. Puedes solicitar salir de tu equipo durante el mercado oficial de mitad de temporada.'}</p>${premium?'<button class="btn" onclick="cancelPremiumMembership()">Cancelar Premium</button>':'<button class="btn primary" onclick="requestPremiumMembership()">Pasar a Premium · $99 MXN/mes</button>'}${p.status==='picked'?` <button class="btn danger" onclick="requestTeamExit()">Solicitar salida del equipo</button>`:''}</div>
   <section class="player-trophy-wall"><div class="trophy-heading"><div><div class="eyebrow">PALMARÉS PERSONAL</div><h3>Vitrina de trofeos</h3></div><span class="trophy-count">${honors.length} ${honors.length===1?'reconocimiento':'reconocimientos'}</span></div><div class="trophy-strip">${trophyMarkup}</div></section>
   ${p.status==='picked'?'<div class="notice">Ya fuiste fichado. Para solicitar una baja, debes contactar con administración.</div>':''}`;
+}
+async function uploadPlayerAvatar(){
+  const p=db.players.find(x=>x.id===playerSessionId),file=$('playerAvatarFile')?.files?.[0];
+  if(!p||!file)return alert('Selecciona primero una imagen.');
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type))return alert('Usa una imagen PNG, JPG o WEBP.');
+  if(file.size>3*1024*1024)return alert('La foto debe pesar máximo 3 MB.');
+  const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+  const path=playerSessionId+'/'+crypto.randomUUID()+'.'+ext;
+  try{
+    const up=await supabase.storage.from('player-avatars').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
+    if(up.error)throw up.error;
+    const url=supabase.storage.from('player-avatars').getPublicUrl(path).data.publicUrl;
+    const saved=await supabase.from('profiles').update({avatar_url:url}).eq('id',playerSessionId).select('avatar_url').single();
+    if(saved.error)throw saved.error;
+    p.avatarUrl=saved.data.avatar_url;renderPlayerProfile();
+    alert('Foto de perfil actualizada.');
+  }catch(e){console.error('NEXUS avatar:',e);alert('No se pudo guardar la foto: '+(e.message||e));}
 }
 function savePlayerProfile(){
   const p=db.players.find(x=>x.id===playerSessionId);if(!p)return;
