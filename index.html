@@ -867,7 +867,7 @@ var supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 if(db&&Object.prototype.hasOwnProperty.call(db,'accounts'))db.accounts=[];
 let nexusRealtimeChannel=null,nexusRefreshTimer=null;
 function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer);nexusRefreshTimer=setTimeout(async()=>{try{if(session?.role==='admin')await nexusLoadAdminData();else{await nexusLoadPublicData();if(session?.role==='dt')await nexusLoadMyTeamData();if(session?.role==='player'&&playerSessionId){const p=db.players.find(x=>x.id===playerSessionId);if(p){await nexusSyncPlayerMembership(playerSessionId,p);renderAll();}}if($('operations')?.classList.contains('active'))await nexusOpsLoad();if($('liga')?.classList.contains('active'))await renderGlobalCompetitions();}}catch(e){console.warn('NEXUS realtime refresh:',e.message||e);}},300);}
-function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','draft_picks','draft_team_order','draft_registrations','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','player_memberships','team_extra_slots','coach_applications','competition_rules','competition_rule_acceptances','competition_announcements','disciplinary_cases','disciplinary_appeals','scouting_profiles','scouting_requests','player_loans','notifications','competition_media','competition_hub_posts','competition_hub_comments','competition_division_movements','competition_bracket_nodes','competition_swiss_byes'];let ch=supabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
+function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','draft_picks','draft_team_order','draft_registrations','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','player_memberships','team_extra_slots','coach_applications','competition_rules','competition_rule_acceptances','competition_announcements','disciplinary_cases','disciplinary_appeals','scouting_profiles','scouting_requests','player_loans','notifications','competition_media','competition_hub_posts','competition_hub_comments','competition_division_movements','competition_bracket_nodes','competition_swiss_byes','competition_swiss_decisions'];let ch=supabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
 nexusStartRealtime();
 db.teams.forEach(t=>{t.extraSlots=Math.min(3,Number(t.extraSlots)||0)});db.players.forEach(p=>{p.membership=p.membership||'free'});db.accounts=db.accounts||[];db.playerAccounts=db.playerAccounts||[];db.dtRequests=db.dtRequests||[];db.withdrawals=db.withdrawals||[];db.leagueAwards=db.leagueAwards||[];db.teamOfWeeks=db.teamOfWeeks||[];db.matchStats=db.matchStats||[];db.settings.withdrawHours=db.settings.withdrawHours??24;db.settings.draftStartAt=db.settings.draftStartAt||'';db.settings.seasonStart=db.settings.seasonStart||'';db.settings.seasonEnd=db.settings.seasonEnd||'';db.settings.currentSeason=db.settings.currentSeason||'Temporada 1';db.subscriptions=db.subscriptions||[];db.slotPurchases=db.slotPurchases||[];
 let nexusSeasonId=null;
@@ -1537,7 +1537,7 @@ async function renderGlobalCompetitions(){
  if(picker)picker.innerHTML=db.teams.filter(t=>(t.approvalStatus||'approved')==='approved').map(t=>'<label class="player"><input class="global-comp-team" type="checkbox" value="'+esc(t.id)+'" style="width:auto"> '+esc(t.name)+'</label>').join('')||'<div class="empty">No hay clubes aprobados registrados.</div>';
  list.innerHTML='<div class="muted">Consultando competiciones guardadas…</div>';
  try{
-  const {data,error}=await supabase.from('competitions').select('id,name,competition_type,game_version,format,status,start_date,season_id,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots,competition_policy').order('created_at',{ascending:false});
+  const {data,error}=await supabase.from('competitions').select('id,name,competition_type,game_version,format,status,start_date,season_id,champion_team_id,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots,competition_policy').order('created_at',{ascending:false});
   if(error)throw error;
   const comps=data||[],ids=comps.map(c=>c.id),parentIds=comps.map(c=>c.parent_competition_id).filter(Boolean);
   const [entriesRes,parentsRes,matchesRes,roundsRes,byesRes,bracketsRes]=await Promise.all([
@@ -1565,6 +1565,7 @@ async function renderGlobalCompetitions(){
    const incompleteMatches=compMatches.some(m=>!['finished','cancelled'].includes(m.status));
    const swissRounds=(roundsRes.data||[]).filter(r=>r.competition_id===c.id&&r.round_stage==='swiss').length;
    const swissMax=Number(c.competition_policy?.swiss_rounds)||Math.max(1,Math.ceil(Math.log2(Math.max(2,entries.length))));
+   const canFinalizeSwiss=session?.role==='admin'&&c.format==='swiss'&&swissRounds>=swissMax&&!incompleteMatches&&c.status!=='finished';
    const canGenerate=session?.role==='admin'&&entries.length>=Number(c.min_teams||2)&&(
     (['league','round_robin','groups','single_elimination'].includes(c.format)&&!hasSchedule&&['registration','upcoming'].includes(c.status))||
     (c.format==='swiss'&&swissRounds<swissMax&&!incompleteMatches&&['registration','upcoming','active'].includes(c.status))
@@ -1614,7 +1615,7 @@ async function renderGlobalCompetitions(){
    if(policy.platform_policy?.mode==='console_only')policyBits.push('Solo consolas · PC no permitido');
    if(policy.eligibility?.max_players_active_or_registered_in_other_competitive_leagues)policyBits.push('Máximo '+esc(policy.eligibility.max_players_active_or_registered_in_other_competitive_leagues)+' jugadores activos/registrados en otras ligas');
    const policyHtml=policyBits.length?'<div class="notice" style="margin-top:9px">'+policyBits.join(' · ')+(policy.source_url&&policy.source_url.startsWith('https://')?' · <a href="'+esc(policy.source_url)+'" target="_blank" rel="noopener noreferrer">Fuente XBL</a>':'')+'</div>':'';
-   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+policyHtml+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">'+(c.format==='swiss'&&hasSchedule?'Generar siguiente ronda Swiss':c.format==='single_elimination'?'Generar bracket oficial':'Generar calendario oficial')+'</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+byeHtml+bracketByeHtml+swissHtml+'</div>':'')+'</div>';
+   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+policyHtml+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.champion_team_id?'<small><b>Campeón oficial:</b> '+esc(teamNames.get(c.champion_team_id)||'Club')+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">'+(c.format==='swiss'&&hasSchedule?'Generar siguiente ronda Swiss':c.format==='single_elimination'?'Generar bracket oficial':'Generar calendario oficial')+'</button></div>':'')+(canFinalizeSwiss?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="nexusFinalizeSwissCompetition(\''+esc(c.id)+'\')">Finalizar y declarar campeón</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+byeHtml+bracketByeHtml+swissHtml+'</div>':'')+'</div>';
   }).join('');
  }catch(e){list.innerHTML='<div class="empty">No se pudieron cargar las competiciones: '+esc(e.message||e)+'</div>';}
 }
@@ -1955,6 +1956,30 @@ async function nexusOpsModerateHubPost(id,status){
 async function nexusOpsModerateHubComment(id,status){
  if(!nexusOpsIsAdmin()||!['published','hidden'].includes(status))return;
  try{const {error}=await supabase.from('competition_hub_comments').update({status}).eq('id',id);if(error)throw error;await nexusOpsLoad();}catch(e){nexusOpsMsg(e.message||e,true);}
+}
+
+
+async function nexusFinalizeSwissCompetition(competitionId){
+ if(session?.role!=='admin')return alert('Solo administración puede finalizar un torneo suizo.');
+ try{
+  let {data,error}=await supabase.rpc('nexus_finalize_swiss_competition',{p_competition_id:competitionId,p_manual_winner_id:null,p_reason:null});
+  if(error&&String(error.message||error).includes('Empate')){
+   const {data:entries,error:entriesError}=await supabase.from('competition_entries').select('team_id').eq('competition_id',competitionId).eq('status','registered');
+   if(entriesError)throw entriesError;
+   const names=(entries||[]).map(e=>db.teams.find(t=>t.id===e.team_id)?.name||e.team_id);
+   const chosenName=prompt('La tabla terminó empatada en los criterios publicados. Escribe exactamente el nombre del club que administración declara campeón tras revisar el desempate:\n'+names.join('\n'));
+   if(!chosenName)return;
+   const chosen=(entries||[]).find(e=>(db.teams.find(t=>t.id===e.team_id)?.name||'').toLowerCase()===chosenName.trim().toLowerCase());
+   if(!chosen)throw new Error('El nombre no coincide con un club inscrito.');
+   const reason=prompt('Escribe el fundamento del desempate administrativo (mínimo 10 caracteres):');
+   if(!reason||reason.trim().length<10)throw new Error('El fundamento del desempate es obligatorio.');
+   ({data,error}=await supabase.rpc('nexus_finalize_swiss_competition',{p_competition_id:competitionId,p_manual_winner_id:chosen.team_id,p_reason:reason.trim()}));
+  }
+  if(error)throw error;
+  const winner=db.teams.find(t=>t.id===data);
+  await renderGlobalCompetitions();
+  alert('Torneo finalizado. Campeón oficial: '+(winner?.name||'Club registrado')+'.');
+ }catch(e){alert('No se pudo finalizar el torneo suizo: '+(e.message||e));}
 }
 
 
