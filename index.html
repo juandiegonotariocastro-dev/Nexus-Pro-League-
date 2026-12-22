@@ -1961,7 +1961,17 @@ function nexusOpsRenderDivisions(){
 }
 async function nexusOpsFinalizeCompetition(){
  if(!nexusOpsIsAdmin())return alert('Solo administración.');
- try{const id=$('opsFinalizeCompetition').value;if(!id)throw new Error('Selecciona una competición.');const {data,error}=await supabase.rpc('nexus_finalize_global_competition',{p_competition_id:id});if(error)throw error;const name=db.teams.find(t=>t.id===data)?.name||data;await nexusOpsLoad();nexusOpsMsg('Competición cerrada. Campeón oficial: '+name+'.');}catch(e){nexusOpsMsg(e.message||e,true);}
+ try{
+  const id=$('opsFinalizeCompetition').value;if(!id)throw new Error('Selecciona una competición.');
+  const competition=nexusOpsState.competitions.find(c=>c.id===id);
+  if(competition?.format==='swiss'){
+   await nexusFinalizeSwissCompetition(id);
+   await nexusOpsLoad();
+   return;
+  }
+  const {data,error}=await supabase.rpc('nexus_finalize_global_competition',{p_competition_id:id});
+  if(error)throw error;const name=db.teams.find(t=>t.id===data)?.name||data;await nexusOpsLoad();nexusOpsMsg('Competición cerrada. Campeón oficial: '+name+'.');
+ }catch(e){nexusOpsMsg(e.message||e,true);}
 }
 async function nexusOpsPrepareDivisionMovements(){
  if(!nexusOpsIsAdmin())return alert('Solo administración.');
