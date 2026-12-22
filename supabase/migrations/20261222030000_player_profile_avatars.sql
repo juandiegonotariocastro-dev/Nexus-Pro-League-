@@ -63,7 +63,7 @@ as $$
 declare v_id uuid := auth.uid(); v_url text;
 begin
  if v_id is null then raise exception 'Debes iniciar sesión.'; end if;
- if p_avatar_url is null or p_avatar_url !~ '^https://[a-z0-9-]+\\.supabase\\.co/storage/v1/object/public/player-avatars/' then
+ if p_avatar_url is null or p_avatar_url !~ '^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/player-avatars/' then
    raise exception 'La URL de la foto no es válida.';
  end if;
  update public.profiles set avatar_url=p_avatar_url where id=v_id and role='player' returning avatar_url into v_url;
