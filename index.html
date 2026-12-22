@@ -1395,21 +1395,26 @@ function snakeOrder(){db.settings.mode='snake';$('draftMode').value='snake';save
 function marketWindow(){const a=db.settings.seasonStart?new Date(db.settings.seasonStart).getTime():NaN,b=db.settings.seasonEnd?new Date(db.settings.seasonEnd).getTime():NaN;if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return null;const open=a+(b-a)/2;return{open,close:open+5*24*60*60*1000};}
 function isMidMarketOpen(){const w=marketWindow();return !!w&&Date.now()>=w.open&&Date.now()<w.close;}
 function marketStatusText(){const w=marketWindow();if(!w)return 'Configura las fechas de inicio y fin de temporada. El sistema calculará la apertura automáticamente.';const dates='Apertura: '+new Date(w.open).toLocaleString()+' · Cierre: '+new Date(w.close).toLocaleString();return isMidMarketOpen()?'MERCADO ABIERTO · '+dates:'MERCADO CERRADO · '+dates+'. Los agentes libres Premium pueden ser fichados inmediatamente.';}
+let nexusTransferHistoryCache=[],nexusTransferHistorySearch='',nexusTransferHistoryStatus='all',nexusTransferHistoryType='all';
+function nexusRenderTransferHistory(){
+ const el=$('marketHistory');if(!el)return;
+ const players=new Map((db.players||[]).map(p=>[p.id,p.name]));
+ const teams=new Map((db.teams||[]).map(t=>[t.id,t.name]));
+ const types=[...new Set(nexusTransferHistoryCache.map(x=>x.movement_type).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'es'));
+ const needle=nexusTransferHistorySearch.trim().toLocaleLowerCase('es');
+ const rows=nexusTransferHistoryCache.filter(x=>{const from=teams.get(x.from_team_id)||'Agentes libres',to=teams.get(x.to_team_id)||'Agentes libres',player=players.get(x.player_id)||'Jugador';const hay=[player,from,to,x.movement_type||'',x.status||''].join(' ').toLocaleLowerCase('es');return(!needle||hay.includes(needle))&&(nexusTransferHistoryStatus==='all'||x.status===nexusTransferHistoryStatus)&&(nexusTransferHistoryType==='all'||x.movement_type===nexusTransferHistoryType);});
+ const statusOptions=[['all','Todos'],['pending','Pendientes'],['approved','Aprobados'],['rejected','Rechazados']].map(x=>'<option value="'+x[0]+'" '+(nexusTransferHistoryStatus===x[0]?'selected':'')+'>'+x[1]+'</option>').join('');
+ const typeOptions='<option value="all">Todos los movimientos</option>'+types.map(x=>'<option value="'+esc(x)+'" '+(nexusTransferHistoryType===x?'selected':'')+'>'+esc(x)+'</option>').join('');
+ el.innerHTML='<div class="formgrid"><div><label for="marketHistorySearch">Buscar jugador o club</label><input id="marketHistorySearch" value="'+esc(nexusTransferHistorySearch)+'" placeholder="Nombre de jugador o equipo" oninput="nexusTransferHistorySearch=this.value;nexusRenderTransferHistory()"></div><div><label for="marketHistoryStatus">Estado</label><select id="marketHistoryStatus" onchange="nexusTransferHistoryStatus=this.value;nexusRenderTransferHistory()">'+statusOptions+'</select></div><div><label for="marketHistoryType">Tipo de movimiento</label><select id="marketHistoryType" onchange="nexusTransferHistoryType=this.value;nexusRenderTransferHistory()">'+typeOptions+'</select></div></div><small class="muted">Mostrando '+rows.length+' de '+nexusTransferHistoryCache.length+' movimientos recientes.</small>'+(rows.length?rows.map(x=>{const from=teams.get(x.from_team_id)||'Agentes libres',to=teams.get(x.to_team_id)||'Agentes libres',player=players.get(x.player_id)||'Jugador',date=x.created_at?new Date(x.created_at).toLocaleString('es-MX'):'Fecha no disponible',status={approved:'Aprobado',pending:'Pendiente',rejected:'Rechazado'}[x.status]||x.status||'Registrado';return '<div class="player"><div><b>'+esc(player)+'</b><small>'+esc(x.movement_type||'Movimiento')+' · '+esc(from)+' → '+esc(to)+' · '+esc(status)+'</small></div><small>'+esc(date)+'</small></div>';}).join(''):'<div class="empty">No hay movimientos que coincidan con los filtros.</div>');
+}
 async function renderPersistentMarketHistory(){
  const el=$('marketHistory');if(!el)return;
+ el.innerHTML='<div class="muted">Consultando historial de movimientos…</div>';
  try{
-  const {data,error}=await supabase.from('league_transfers').select('id,player_id,from_team_id,to_team_id,movement_type,status,created_at').order('created_at',{ascending:false}).limit(50);
+  const {data,error}=await supabase.from('league_transfers').select('id,player_id,from_team_id,to_team_id,movement_type,status,created_at').order('created_at',{ascending:false}).limit(100);
   if(error)throw error;
-  const players=new Map(db.players.map(p=>[p.id,p.name]));
-  const teams=new Map(db.teams.map(t=>[t.id,t.name]));
-  const labels={approved:'Aprobado',pending:'Pendiente',rejected:'Rechazado'};
-  el.innerHTML=(data||[]).map(x=>{
-   const from=teams.get(x.from_team_id)||'Agentes libres';
-   const to=teams.get(x.to_team_id)||'Agentes libres';
-   const date=x.created_at?new Date(x.created_at).toLocaleString('es-MX'):'Fecha no disponible';
-   const status=labels[x.status]||x.status||'Registrado';
-   return `<div class="player"><div><b>${esc(players.get(x.player_id)||'Jugador')}</b><small>${esc(x.movement_type||'Movimiento')} · ${esc(from)} → ${esc(to)} · ${esc(status)}</small></div><small>${esc(date)}</small></div>`;
-  }).join('')||'<div class="empty">Aún no hay movimientos registrados.</div>';
+  nexusTransferHistoryCache=data||[];
+  nexusRenderTransferHistory();
  }catch(error){
   console.warn('NEXUS transfer history:',error);
   el.innerHTML='<div class="empty">No se pudo cargar el historial desde Supabase.</div>';
