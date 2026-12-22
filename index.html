@@ -966,9 +966,9 @@ async function uploadPlayerAvatar(){
     const up=await supabase.storage.from('player-avatars').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
     if(up.error)throw up.error;
     const url=supabase.storage.from('player-avatars').getPublicUrl(path).data.publicUrl;
-    const saved=await supabase.from('profiles').update({avatar_url:url}).eq('id',playerSessionId).select('avatar_url').single();
+    const saved=await supabase.rpc('set_player_avatar_url',{p_avatar_url:url});
     if(saved.error)throw saved.error;
-    p.avatarUrl=saved.data.avatar_url;renderPlayerProfile();
+    p.avatarUrl=saved.data;renderPlayerProfile();
     alert('Foto de perfil actualizada.');
   }catch(e){console.error('NEXUS avatar:',e);alert('No se pudo guardar la foto: '+(e.message||e));}
 }
