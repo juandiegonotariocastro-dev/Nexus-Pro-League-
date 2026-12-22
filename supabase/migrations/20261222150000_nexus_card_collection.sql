@@ -254,7 +254,7 @@ declare v_user uuid:=auth.uid();v_listing uuid;
 begin
   if v_user is null then raise exception 'Debes iniciar sesión.';end if;
   if p_price<1 or p_price>100000000 then raise exception 'Precio fuera del rango permitido.';end if;
-  if not exists(select 1 from public.nexus_card_inventory where id=p_inventory_id and owner_profile_id=v_user) then raise exception 'Esta carta no te pertenece.';end if;
+  if not exists(select 1 from public.nexus_card_inventory where id=p_inventory_id and owner_profile_id=v_user and status='owned') then raise exception 'Esta carta no te pertenece o ya fue intercambiada.';end if;
   if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_inventory_id and status='active') then raise exception 'La carta ya está publicada.';end if;
   insert into public.nexus_card_market_listings(inventory_id,seller_profile_id,price_credits) values(p_inventory_id,v_user,p_price) returning id into v_listing;
   return v_listing;
@@ -277,7 +277,7 @@ begin
   select * into v_listing from public.nexus_card_market_listings where id=p_listing_id and status='active' for update;
   if not found then raise exception 'Esta publicación ya no está disponible.';end if;
   if v_listing.seller_profile_id=v_user then raise exception 'No puedes comprar tu propia carta.';end if;
-  if not exists(select 1 from public.nexus_card_inventory where id=v_listing.inventory_id and owner_profile_id=v_listing.seller_profile_id) then raise exception 'La carta ya no pertenece al vendedor.';end if;
+  if not exists(select 1 from public.nexus_card_inventory where id=v_listing.inventory_id and owner_profile_id=v_listing.seller_profile_id and status='owned') then raise exception 'La carta ya no pertenece al vendedor.';end if;
   insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0),(v_listing.seller_profile_id,0) on conflict(profile_id) do nothing;
   perform 1 from public.nexus_card_wallets where profile_id in (v_user,v_listing.seller_profile_id) order by profile_id for update;
   select balance into v_buyer_balance from public.nexus_card_wallets where profile_id=v_user;
