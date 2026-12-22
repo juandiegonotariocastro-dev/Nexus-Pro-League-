@@ -789,6 +789,7 @@ body[class*="npl-theme-"] #appShell>header,body[class*="npl-theme-"] .npl-hero,b
   return "npl-theme-road-to-glory";
  }
  function apply(){
+  if(document.documentElement.dataset.nplThemeSource==="event")return;
   const d=new Date(),theme=themeFor(d);
   document.body.classList.remove(...names,"npl-theme-road-to-glory","npl-theme-finals","npl-theme-road-to-finals","npl-theme-mexico","npl-theme-independence","npl-theme-mexico-match","npl-theme-world-cup","npl-theme-champions-final","npl-theme-liga-mx-final","npl-theme-rivalry","npl-theme-legends");
   document.body.classList.add(theme);
@@ -796,6 +797,7 @@ body[class*="npl-theme-"] #appShell>header,body[class*="npl-theme-"] .npl-hero,b
   document.documentElement.dataset.nplSeasonalDate=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
  }
  apply();
+ setInterval(apply,60*1000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)apply()});
 })();
 </script>
