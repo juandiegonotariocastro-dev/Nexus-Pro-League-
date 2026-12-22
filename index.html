@@ -1395,7 +1395,7 @@ async function nexusLoadScoreTicker(force=false){
   const unique=new Map();
   [...rows,...legacy].forEach(x=>{const k=[x.home,x.away,x.hg,x.ag,x.competition].join('|');if(!unique.has(k))unique.set(k,x);});
   nexusScoreTickerCache=[...unique.values()].sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
-  nexusScoreTickerLoadedAt=Date.now();
+  nexusScoreTickerLoadedAt=teamNames.size?Date.now():0;
   nexusRenderScoreTicker();
  }catch(e){console.warn('NEXUS score ticker:',e.message||e);const track=$('nexusScoreTickerTrack');if(track&&!nexusScoreTickerCache.length)track.innerHTML='<div class="nexus-score-empty">Los resultados estarán disponibles cuando se puedan consultar los registros oficiales.</div>';}
  finally{nexusScoreTickerLoading=false;}
