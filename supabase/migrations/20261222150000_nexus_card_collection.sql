@@ -171,14 +171,14 @@ begin
   insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0) on conflict(profile_id) do nothing;
   select balance into v_wallet from public.nexus_card_wallets where profile_id=v_user for update;
   if v_wallet<v_pack.price_credits then raise exception 'No tienes créditos suficientes.'; end if;
-  select sum(value::numeric) into v_total from jsonb_each_text(v_pack.rarity_weights) where value::numeric>0;
+  select coalesce(sum(w.value::numeric),0) into v_total from jsonb_each_text(v_pack.rarity_weights) w where w.value::numeric>0 and exists(select 1 from public.nexus_player_cards c where c.edition_id=v_pack.edition_id and c.rarity=w.key and c.is_active);
   if coalesce(v_total,0)<=0 then raise exception 'Las probabilidades de este sobre no están configuradas.'; end if;
   update public.nexus_card_wallets set balance=balance-v_pack.price_credits,updated_at=now() where profile_id=v_user;
   insert into public.nexus_card_pack_openings(profile_id,pack_id,total_cost,cards_awarded) values(v_user,p_pack_id,v_pack.price_credits,v_pack.cards_per_pack) returning id into v_opening;
   if v_pack.price_credits>0 then insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id) values(v_user,-v_pack.price_credits,'Apertura de sobre: '||v_pack.name,v_user); end if;
   for v_i in 1..v_pack.cards_per_pack loop
     v_roll:=random()*v_total;v_selected:=null;
-    for v_weight in select key,value::numeric as weight from jsonb_each_text(v_pack.rarity_weights) where value::numeric>0 loop
+    for v_weight in select w.key,w.value::numeric as weight from jsonb_each_text(v_pack.rarity_weights) w where w.value::numeric>0 and exists(select 1 from public.nexus_player_cards c where c.edition_id=v_pack.edition_id and c.rarity=w.key and c.is_active) loop
       v_roll:=v_roll-v_weight.weight;
       if v_roll<=0 then v_selected:=v_weight.key;exit;end if;
     end loop;
