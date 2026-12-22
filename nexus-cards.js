@@ -20,7 +20,7 @@
     const editions=$('nexusCardsEditionFilter');if(editions){const value=editions.value;editions.innerHTML='<option value="">Todas las ediciones</option>'+state.editions.map(e=>'<option value="'+escCard(e.id)+'">'+escCard(e.title)+'</option>').join('');editions.value=value;}
     const gallery=$('nexusCardsGallery');if(gallery){
       const filter=$('nexusCardsRarityFilter')?.value||'',editionFilter=editions?.value||'',query=($('nexusCardsSearch')?.value||'').toLowerCase();
-      const rows=state.inventory.map(i=>({i,c:state.cardById.get(i.player_card_id)})).filter(x=>x.c).filter(x=>(!filter||x.c.rarity===filter)&&(!editionFilter||x.c.edition_id===editionFilter));
+      const rows=state.inventory.filter(i=>i.owner_profile_id===state.userId&&i.status==='owned').map(i=>({i,c:state.cardById.get(i.player_card_id)})).filter(x=>x.c).filter(x=>(!filter||x.c.rarity===filter)&&(!editionFilter||x.c.edition_id===editionFilter));
       const html=rows.filter(x=>{const p=state.players.find(y=>y.id===x.c.profile_id);return !query||String(p?.gamertag||'').toLowerCase().includes(query)||x.c.card_code.toLowerCase().includes(query);}).map(x=>cardMarkup(x.c,x.i.id)).join('');
       gallery.innerHTML=html||'<div class="empty">Tu galería está vacía. Abre tu primer sobre o consigue cartas en el mercado.</div>';
       const count=$('nexusCardsCount');if(count)count.textContent=state.inventory.length+' cartas · '+new Set(state.inventory.map(i=>i.player_card_id)).size+' distintas';
