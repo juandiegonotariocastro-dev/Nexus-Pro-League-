@@ -23,8 +23,8 @@ Fecha: 2026-12-22 (UTC)
 ## Cloudflare D1
 - Base: nexus-pro-league-db
 - Database ID: 26c9d9c5-d1db-45fd-886d-9796eb1d83f5
-- Export SQL generado por Cloudflare: 26c9d9c5-d1db-45fd-886d-9796eb1d83f5-00000016-00000000-00005149-3524e233e6b6623051ff8b5634ea23c0.sql
-- Bookmark del export: 00000016-00000000-00005149-3524e233e6b6623051ff8b5634ea23c0
+- Export SQL generado por Cloudflare: 26c9d9c5-d1db-45fd-886d-9796eb1d83f5-00000017-00000000-00005149-e0201b817c61c3c8ff3d3fdc0922bb31.sql
+- Bookmark del export: 00000017-00000000-00005149-e0201b817c61c3c8ff3d3fdc0922bb31
 - Estado del export: complete
 - Inventario en vivo de sqlite_master: 13 tablas de aplicación (más índices y objetos internos); la metadata resumida de la API reportó num_tables=0, pero la consulta directa confirmó las tablas.
 - Estado del export SQL: complete (Cloudflare confirmó que terminó y generó el archivo). El archivo descargable está disponible mediante URL firmada temporal de Cloudflare (vigencia de una hora desde su generación).
