@@ -388,17 +388,17 @@ body[data-nexus-event-theme] .npl-hero{border-color:var(--nexus-season-line);box
 
 .ops-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.ops-panel{min-width:0}.ops-panel .card{margin-top:12px}.ops-panel article.card{border:1px solid var(--line);background:linear-gradient(145deg,#121e31,#0e1727)}#operations .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#operations .grid3 .card{margin:0}#operations .notice.danger{border-color:#7b3344;color:#ff9bab;background:#321b29}@media(max-width:700px){#operations .grid3{grid-template-columns:1fr}.ops-tabs{overflow-x:auto;flex-wrap:nowrap}.ops-tabs .btn{white-space:nowrap}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">/* NEXUS COMPETITION OPERATIONS HUB */
-const nexusOpsState={competitions:[],rules:[],announcements:[],media:[],cases:[],appeals:[],scouting:[],scoutingRequests:[],loans:[],notifications:[],user:null,activeTab:'overview',errors:[]};
+const nexusOpsState={competitions:[],rules:[],announcements:[],media:[],cases:[],appeals:[],scouting:[],scoutingRequests:[],loans:[],notifications:[],hubPosts:[],hubComments:[],divisionMovements:[],entries:[],user:null,activeTab:'overview',errors:[]};
 function nexusOpsIsAdmin(){return session?.role==='admin';}
 function nexusOpsIsDT(){return session?.role==='dt'&&!!session?.team;}
 function nexusOpsMsg(message,isError=false){const el=$('nexusOpsStatus');if(el){el.textContent=message;el.className=isError?'notice danger':'notice';}}
 function nexusOpsTab(tab){
   nexusOpsState.activeTab=tab;
   document.querySelectorAll('.ops-panel').forEach(x=>x.style.display='none');
-  const map={overview:'nexusOpsOverview',rules:'nexusOpsRules',announcements:'nexusOpsAnnouncements',media:'nexusOpsMedia',discipline:'nexusOpsDiscipline',scouting:'nexusOpsScouting',loans:'nexusOpsLoans',inbox:'nexusOpsInbox'};
+  const map={overview:'nexusOpsOverview',rules:'nexusOpsRules',announcements:'nexusOpsAnnouncements',media:'nexusOpsMedia',discipline:'nexusOpsDiscipline',scouting:'nexusOpsScouting',loans:'nexusOpsLoans',inbox:'nexusOpsInbox',global:'nexusOpsGlobal',hub:'nexusOpsHub',divisions:'nexusOpsDivisions'};
   const panel=$(map[tab]||map.overview);if(panel)panel.style.display='';
   document.querySelectorAll('[data-op-tab]').forEach(b=>b.classList.toggle('primary',b.dataset.opTab===tab));
-  if(tab==='inbox'||tab==='media')nexusOpsLoad();
+  if(tab==='inbox'||tab==='media'||tab==='global'||tab==='hub'||tab==='divisions')nexusOpsLoad();
 }
 function nexusOpsFillSelect(id,rows,placeholder,labelFn){
   const el=$(id);if(!el)return;const prior=el.value;
@@ -409,23 +409,27 @@ async function nexusOpsLoad(){
   if(nexusOpsState.loading)return; nexusOpsState.loading=true;
   const status=$('nexusOpsStatus');if(!status)return;
   try{
-    const [userRes,compRes,rulesRes,annRes,scoutRes,mediaRes]=await Promise.all([
+    const [userRes,compRes,rulesRes,annRes,scoutRes,mediaRes,hubRes,commentsRes,movementRes,entriesRes]=await Promise.all([
       supabase.auth.getUser(),
-      supabase.from('competitions').select('id,name,format,status').order('created_at',{ascending:false}).limit(100),
+      supabase.from('competitions').select('id,name,competition_type,game_version,format,status,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots,season_id,competition_policy,start_date').order('created_at',{ascending:false}).limit(200),
       supabase.from('competition_rules').select('id,competition_id,version,title,body,effective_at,published,created_at').eq('published',true).order('version',{ascending:false}).limit(100),
       supabase.from('competition_announcements').select('id,competition_id,author_profile_id,title,body,announcement_type,pinned,published,created_at').eq('published',true).order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(100),
       supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,level_note,bio,status,updated_at').eq('status','active').order('updated_at',{ascending:false}).limit(100),
-      supabase.from('competition_media').select('id,competition_id,created_by,media_type,provider,title,description,url,scheduled_at,published,created_at').eq('published',true).order('scheduled_at',{ascending:false}).limit(100)
+      supabase.from('competition_media').select('id,competition_id,created_by,media_type,provider,title,description,url,scheduled_at,published,created_at').eq('published',true).order('scheduled_at',{ascending:false}).limit(100),
+      supabase.from('competition_hub_posts').select('*').order('created_at',{ascending:false}).limit(100),
+      supabase.from('competition_hub_comments').select('*').order('created_at',{ascending:true}).limit(300),
+      supabase.from('competition_division_movements').select('*').order('created_at',{ascending:false}).limit(100),
+      supabase.from('competition_entries').select('competition_id,team_id,status').limit(1000)
     ]);
     nexusOpsState.errors=[];
-    for(const [name,r] of [['competiciones',compRes],['reglamentos',rulesRes],['comunicados',annRes],['scouting',scoutRes],['prensa y directos',mediaRes]])if(r.error)nexusOpsState.errors.push(name+': '+r.error.message);
+    for(const [name,r] of [['competiciones',compRes],['reglamentos',rulesRes],['comunicados',annRes],['scouting',scoutRes],['prensa y directos',mediaRes],['comunidad',hubRes],['comentarios',commentsRes],['ascensos/descensos',movementRes],['inscripciones',entriesRes]])if(r.error)nexusOpsState.errors.push(name+': '+r.error.message);
     nexusOpsState.user=userRes.data?.user||null;
     nexusOpsState.competitions=compRes.data||[];
     nexusOpsState.rules=rulesRes.data||[];
     nexusOpsState.announcements=annRes.data||[];
-    nexusOpsState.scouting=scoutRes.data||[];nexusOpsState.media=mediaRes.data||[];
+    nexusOpsState.scouting=scoutRes.data||[];nexusOpsState.media=mediaRes.data||[];nexusOpsState.hubPosts=hubRes.data||[];nexusOpsState.hubComments=commentsRes.data||[];nexusOpsState.divisionMovements=movementRes.data||[];nexusOpsState.entries=entriesRes.data||[];
     const compRows=nexusOpsState.competitions;
-    for(const id of ['nexusOpsCompetition','opsRuleCompetition','opsAnnouncementCompetition','opsMediaCompetition','opsCaseCompetition','opsLoanCompetition'])nexusOpsFillSelect(id,compRows,'Seleccionar competición',x=>x.name);
+    for(const id of ['nexusOpsCompetition','opsRuleCompetition','opsAnnouncementCompetition','opsMediaCompetition','opsCaseCompetition','opsLoanCompetition','opsGlobalParent','opsRegisterCompetition','opsHubCompetition','opsDivisionSource','opsDivisionPromotion','opsDivisionRelegation'])nexusOpsFillSelect(id,compRows,'Seleccionar competición',x=>x.name);
     nexusOpsFillSelect('opsCasePlayer',db.players.filter(p=>p.id), 'Seleccionar jugador',x=>x.name);
     const mine=nexusOpsState.user;
     const privateLoads=mine?await Promise.all([
@@ -449,13 +453,13 @@ async function nexusOpsLoad(){
     $('nexusOpsAnnouncementCreate').style.display=nexusOpsIsAdmin()?'':'none';$('nexusOpsMediaCreate').style.display=nexusOpsIsAdmin()?'':'none';
     $('nexusOpsCaseCreate').style.display=nexusOpsIsDT()?'':'none';
     $('nexusOpsScoutingProfile').style.display=mine?'':'none';
-    $('nexusOpsLoanCreate').style.display=nexusOpsIsDT()?'':'none';
+    $('nexusOpsLoanCreate').style.display=nexusOpsIsDT()?'':'none';$('nexusOpsGlobalCreate').style.display=nexusOpsIsAdmin()?'':'none';$('nexusOpsDivisionCreate').style.display=nexusOpsIsAdmin()?'':'none';
     const roster=db.players.filter(p=>p.team===session?.team);
     nexusOpsFillSelect('opsLoanPlayer',roster,'Selecciona jugador',p=>p.name+' · '+p.pos);
     nexusOpsFillSelect('opsLoanTeam',db.teams.filter(t=>t.id!==session?.team),'Club receptor',t=>t.name);
     nexusOpsFillSelect('opsAppealCase',nexusOpsState.cases.filter(c=>c.profile_id===mine?.id),'Selecciona tu expediente',c=>c.category+' · '+c.status);
     nexusOpsFillSelect('opsCasePlayer',db.players.filter(p=>p.id),'Jugador involucrado',p=>p.name);
-    nexusOpsRender();
+    nexusOpsRender();nexusOpsRenderGlobal();nexusOpsRenderHub();nexusOpsRenderDivisions();
     nexusOpsMsg(nexusOpsState.errors.length?'Se cargó parcialmente. '+nexusOpsState.errors.join(' · '):'Información competitiva sincronizada desde Supabase.');
   }catch(e){nexusOpsMsg('No se pudo cargar el centro competitivo: '+(e.message||e),true);console.error('NEXUS operations hub:',e);}finally{nexusOpsState.loading=false;}
 }
