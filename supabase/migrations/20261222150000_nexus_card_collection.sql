@@ -606,13 +606,14 @@ begin
   get diagnostics v_count=row_count;
   return v_count;
 end;$$;
+create unique index if not exists nexus_card_welcome_bonus_once_idx on public.nexus_card_credit_ledger(profile_id) where reason='Bono inicial de bienvenida a NEXUS Card Collection';
 insert into public.nexus_card_wallets(profile_id,balance)
 select id,250 from public.profiles
 on conflict(profile_id) do nothing;
 insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id)
 select p.id,250,'Bono inicial de bienvenida a NEXUS Card Collection',null
 from public.profiles p
-where not exists(select 1 from public.nexus_card_credit_ledger l where l.profile_id=p.id and l.reason='Bono inicial de bienvenida a NEXUS Card Collection');
+on conflict do nothing;
 
 create or replace function public.nexus_create_base_card_for_new_profile()
 returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
