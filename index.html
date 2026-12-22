@@ -697,4 +697,58 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #appShell .home-intro .section-brand{display:none!important;visibility:hidden!important}
 #appShell .home-intro h1:before,#appShell .home-intro h1:after{content:none!important;display:none!important;background:none!important}
 </style>
+
+<div id="nexusSeasonalAtmosphere" aria-hidden="true"></div>
+<style id="npl-full-seasonal-skin">
+/* Temática integral: se aplica a todas las vistas y componentes de la plataforma. */
+body.npl-theme-christmas{--bg:#07130f;--panel:#10251c;--panel2:#173326;--line:#315744;--text:#f5f8f3;--muted:#b5c9bb;--cyan:#70c99a;--gold:#e8c875;--red:#d95a65;--npl-event-accent:#d95a65;--npl-event-glow:rgba(40,166,101,.22);background:radial-gradient(ellipse at 50% -15%,rgba(35,130,78,.28),transparent 55%),linear-gradient(145deg,#06110d,#0b1b14 55%,#101b16)!important;color:var(--text)}
+body.npl-theme-christmas #appShell{background:transparent!important}
+body.npl-theme-christmas #appShell>header{background:linear-gradient(105deg,rgba(9,31,22,.97),rgba(26,43,31,.96),rgba(49,20,25,.96))!important;border-bottom:2px solid #b94755!important;box-shadow:0 5px 28px rgba(30,145,79,.2),0 2px 0 rgba(230,193,112,.35)!important}
+body.npl-theme-christmas #appShell>header:after{content:"";display:block;position:absolute;left:0;right:0;bottom:-3px;height:3px;background:repeating-linear-gradient(90deg,#c94c58 0 18px,#e4c16c 18px 36px,#2f9b62 36px 54px);opacity:.85}
+body.npl-theme-christmas .npl-hero,body.npl-theme-christmas .card,body.npl-theme-christmas .loginbox,body.npl-theme-christmas .notice,body.npl-theme-christmas .home-feature,body.npl-theme-christmas .tournament-card{background:linear-gradient(145deg,rgba(20,49,35,.96),rgba(13, thirty, 24,.97))!important;background:linear-gradient(145deg,rgba(20,49,35,.96),rgba(13,30,24,.97))!important;border-color:rgba(190,73,84,.52)!important;box-shadow:0 8px 26px rgba(0,0,0,.22),inset 0 1px rgba(232,200,117,.08)!important}
+body.npl-theme-christmas main .view h1,body.npl-theme-christmas main .view h2,body.npl-theme-christmas main .view h3,body.npl-theme-christmas .brand h1{color:#f2d58e!important;text-shadow:0 1px 14px rgba(207,68,79,.18)}
+body.npl-theme-christmas .btn,body.npl-theme-christmas button{border-color:rgba(219,177,103,.55)!important}
+body.npl-theme-christmas .btn.primary,body.npl-theme-christmas button.primary{background:linear-gradient(135deg,#a83243,#24764a)!important;color:#fff!important;border-color:#d6b36c!important}
+body.npl-theme-christmas .btn.gold,body.npl-theme-christmas button.gold{background:linear-gradient(135deg,#b58b3e,#e1c477)!important;color:#17251b!important}
+body.npl-theme-christmas input,body.npl-theme-christmas select,body.npl-theme-christmas textarea{background:#0b1c14!important;border-color:#42644d!important;color:#f5f8f3!important}
+body.npl-theme-christmas .nav button,body.npl-theme-christmas nav button,body.npl-theme-christmas .tab,body.npl-theme-christmas .bottom-nav button{border-color:rgba(196,83,91,.32)!important}
+body.npl-theme-christmas .nav button.active,body.npl-theme-christmas nav button.active,body.npl-theme-christmas .tab.active,body.npl-theme-christmas .bottom-nav button.active{background:linear-gradient(135deg,rgba(169,53,68,.28),rgba(36,125,76,.28))!important;color:#f4d58d!important;box-shadow:inset 0 -2px #d4b36b!important}
+body.npl-theme-christmas table th{background:#193b2a!important;color:#f2d58e!important}
+body.npl-theme-christmas table td{border-color:rgba(137,174,143,.2)!important}
+body.npl-theme-christmas footer{border-top:1px solid rgba(204,83,91,.45)!important;color:#d8c69b!important}
+body.npl-theme-christmas #nexusSeasonalAtmosphere{opacity:.28}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,#fff 1.3px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 2px);background-size:78px 78px,127px 127px;background-position:0 0,38px 31px}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:after{background-image:linear-gradient(115deg,transparent 48%,rgba(190,47,63,.35) 49%,transparent 50%),linear-gradient(65deg,transparent 48%,rgba(32,145,91,.34) 49%,transparent 50%);background-size:170px 190px,210px 230px}
+body.npl-theme-newyear{--bg:#081321;--panel:#14253b;--panel2:#1d3450;--line:#435d7d;--gold:#f0ce78;--cyan:#7bc9ff;--npl-event-accent:#e4bd62;background:radial-gradient(ellipse at 50% -15%,rgba(56,111,170,.28),transparent 60%),#081321!important}
+body.npl-theme-newyear .card,body.npl-theme-newyear .npl-hero{background:linear-gradient(145deg,#172b44,#102036)!important;border-color:#9c834f!important}
+body.npl-theme-newyear main .view h1,body.npl-theme-newyear main .view h2{color:#f0ce78!important}
+body.npl-theme-winter{--bg:#081522;--panel:#12283a;--panel2:#1b354b;--line:#36566d;--cyan:#83cce8;background:radial-gradient(ellipse at 50% -15%,rgba(94,165,207,.24),transparent 60%),#081522!important}
+body[class*="npl-theme-"] #appShell>header,body[class*="npl-theme-"] .npl-hero,body[class*="npl-theme-"] .card,body[class*="npl-theme-"] .tournament-card{transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
+#nexusSeasonalAtmosphere{z-index:0}
+#appShell{position:relative;z-index:1}
+@media(prefers-reduced-motion:reduce){#nexusSeasonalAtmosphere:before,#nexusSeasonalAtmosphere:after{animation:none!important}}
+</style>
+<script id="npl-full-seasonal-skin">
+(function(){
+ const names=["npl-theme-christmas","npl-theme-newyear","npl-theme-winter","npl-theme-spring","npl-theme-summer-cup","npl-theme-new-season"];
+ function themeFor(d){
+  const m=d.getMonth()+1,day=d.getDate();
+  if((m===12&&day>=1)||(m===1&&day<=2))return m===12?"npl-theme-christmas":"npl-theme-newyear";
+  if(m===1||m===2)return "npl-theme-winter";
+  if(m>=3&&m<=5)return "npl-theme-spring";
+  if(m>=6&&m<=8)return "npl-theme-summer-cup";
+  if(m===9)return "npl-theme-new-season";
+  return "npl-theme-road-to-glory";
+ }
+ function apply(){
+  const d=new Date(),theme=themeFor(d);
+  document.body.classList.remove(...names,"npl-theme-road-to-glory","npl-theme-finals","npl-theme-road-to-finals","npl-theme-mexico","npl-theme-independence","npl-theme-mexico-match","npl-theme-world-cup","npl-theme-champions-final","npl-theme-liga-mx-final","npl-theme-rivalry","npl-theme-legends");
+  document.body.classList.add(theme);
+  document.documentElement.dataset.nplSeasonalTheme=theme.replace("npl-theme-","");
+  document.documentElement.dataset.nplSeasonalDate=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+ }
+ apply();
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)apply()});
+})();
+</script>
 </body></html>
