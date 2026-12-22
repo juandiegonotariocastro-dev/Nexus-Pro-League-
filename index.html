@@ -388,6 +388,8 @@ body.npl-theme-mexico #nexusSeasonalAtmosphere:after,body.npl-theme-independence
 body.npl-theme-mexico-match{--npl-event-accent:#168f5b;--npl-event-glow:rgba(255,255,255,.12)}
 body.npl-theme-mexico-match #nexusSeasonalAtmosphere:before{background-image:linear-gradient(90deg,rgba(0,116,67,.34),transparent 33% 66%,rgba(204,39,53,.34));background-size:100% 100%}
 body.npl-theme-world-cup{--npl-event-accent:#d5ae4e;--npl-event-glow:rgba(28,157,125,.2)}
+body.npl-theme-womens-world-cup{--npl-event-accent:#e27bb4;--npl-event-glow:rgba(226,123,180,.22)}
+body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,rgba(255,225,241,.72) 1.2px,transparent 2px),linear-gradient(125deg,transparent 38%,rgba(185,83,145,.28) 50%,transparent 62%);background-size:82px 82px,100% 100%}
 body.npl-theme-world-cup #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,rgba(225,188,93,.6) 1.3px,transparent 2px),linear-gradient(125deg,transparent 40%,rgba(26,151,123,.25) 50%,transparent 60%);background-size:91px 91px,100% 100%}
 body.npl-theme-champions-final{--npl-event-accent:#6c8ff0;--npl-event-glow:rgba(88,119,230,.2)}
 body.npl-theme-champions-final #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,rgba(176,195,255,.7) 1px,transparent 2px),linear-gradient(120deg,transparent 45%,rgba(74,104,211,.3) 50%,transparent 55%);background-size:76px 76px,100% 100%}
@@ -782,8 +784,8 @@ body[class*="npl-theme-"] #appShell>header,body[class*="npl-theme-"] .npl-hero,b
   const m=d.getMonth()+1;
   const monthly={
    1:"npl-theme-winter",2:"npl-theme-valentines",3:"npl-theme-spring",
-   4:"npl-theme-champions-road",5:"npl-theme-champions-final",6:"npl-theme-world-cup",
-   7:"npl-theme-world-cup",8:"npl-theme-summer-cup",9:"npl-theme-new-season",
+   4:"npl-theme-champions-road",5:"npl-theme-champions-final",6:"npl-theme-summer-cup",
+   7:"npl-theme-summer-cup",8:"npl-theme-summer-cup",9:"npl-theme-new-season",
    10:"npl-theme-halloween",11:"npl-theme-legends",12:"npl-theme-christmas"
   };
   return monthly[m]||"npl-theme-road-to-glory";
