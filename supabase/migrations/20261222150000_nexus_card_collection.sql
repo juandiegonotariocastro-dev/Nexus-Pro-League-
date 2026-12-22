@@ -202,7 +202,7 @@ declare
 begin
   if v_user is null then raise exception 'Debes iniciar sesión para abrir sobres.'; end if;
   select * into v_pack from public.nexus_card_packs where id=p_pack_id and is_active
-    and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now()) for update;
+    and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now());
   if not found then raise exception 'Este sobre no está disponible.'; end if;
   insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0) on conflict(profile_id) do nothing;
   select balance into v_wallet from public.nexus_card_wallets where profile_id=v_user for update;
