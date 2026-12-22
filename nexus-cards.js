@@ -1,0 +1,126 @@
+/* NEXUS CARD COLLECTION — themed player cards, packs, album and peer market. */
+(function(){
+  const $=id=>document.getElementById(id);
+  const state={userId:null,wallet:0,editions:[],packs:[],cards:[],inventory:[],listings:[],players:[],editionById:new Map(),cardById:new Map(),busy:false};
+  const escCard=s=>typeof esc==='function'?esc(String(s??'')):String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt=n=>new Intl.NumberFormat('es-MX').format(Number(n)||0);
+  const rarityLabel={normal:'Normal',silver:'Plata',gold:'Oro',elite:'Élite',totw:'Equipo de la semana',mvp:'MVP',legend:'Leyenda',champion:'Campeón',event:'Especial de evento'};
+  const rarityClass={normal:'normal',silver:'silver',gold:'gold',elite:'elite',totw:'totw',mvp:'mvp',legend:'legend',champion:'champion',event:'event'};
+  const edition=id=>state.editionById.get(id)||{};
+  const cardMarkup=(c,inventoryId)=>{
+    const e=edition(c.edition_id),player=state.players.find(p=>p.id===c.profile_id)||{};
+    const visual=e.visual_config||{},theme=String(e.theme_key||'').toLowerCase().replace(/[^a-z0-9_-]/g,'');
+    const stats=c.stats&&typeof c.stats==='object'?Object.entries(c.stats).slice(0,4):[];
+    return '<article class="npl-collect-card rarity-'+(rarityClass[c.rarity]||'normal')+' theme-'+theme+'"><div class="npl-card-top"><span>'+escCard(e.title||'NEXUS EDITION')+'</span><b>'+escCard(c.overall)+'</b></div><div class="npl-card-player"><div class="npl-card-position">'+escCard(c.position)+'</div><div class="npl-card-avatar">'+(player.avatar_url?'<img src="'+escCard(player.avatar_url)+'" alt="">':'<span>✦</span>')+'</div><strong>'+escCard(player.gamertag||'Jugador NEXUS')+'</strong><small>'+escCard(rarityLabel[c.rarity]||c.rarity)+'</small></div><div class="npl-card-stats">'+stats.map(([k,v])=>'<span><b>'+escCard(v)+'</b><small>'+escCard(k)+'</small></span>').join('')+'</div><div class="npl-card-foot"><span>'+escCard(c.card_code)+'</span><span>'+escCard(e.theme_key||'NEXUS')+'</span></div>'+(inventoryId?'<button class="btn small" onclick="nexusCardsList(\''+inventoryId+'\')">Poner en mercado</button>':'')+'</article>';
+  };
+  function render(){
+    const wallet=$('nexusCardsWallet');if(wallet)wallet.textContent=fmt(state.wallet)+' créditos';
+    const editions=$('nexusCardsEditionFilter');if(editions){const value=editions.value;editions.innerHTML='<option value="">Todas las ediciones</option>'+state.editions.map(e=>'<option value="'+escCard(e.id)+'">'+escCard(e.title)+'</option>').join('');editions.value=value;}
+    const gallery=$('nexusCardsGallery');if(gallery){
+      const filter=$('nexusCardsRarityFilter')?.value||'',editionFilter=editions?.value||'',query=($('nexusCardsSearch')?.value||'').toLowerCase();
+      const rows=state.inventory.map(i=>({i,c:state.cardById.get(i.player_card_id)})).filter(x=>x.c).filter(x=>(!filter||x.c.rarity===filter)&&(!editionFilter||x.c.edition_id===editionFilter));
+      const html=rows.filter(x=>{const p=state.players.find(y=>y.id===x.c.profile_id);return !query||String(p?.gamertag||'').toLowerCase().includes(query)||x.c.card_code.toLowerCase().includes(query);}).map(x=>cardMarkup(x.c,x.i.id)).join('');
+      gallery.innerHTML=html||'<div class="empty">Tu galería está vacía. Abre tu primer sobre o consigue cartas en el mercado.</div>';
+      const count=$('nexusCardsCount');if(count)count.textContent=state.inventory.length+' cartas · '+new Set(state.inventory.map(i=>i.player_card_id)).size+' distintas';
+    }
+    const packs=$('nexusCardsPacks');if(packs)packs.innerHTML=state.packs.map(p=>{const e=edition(p.edition_id),weights=p.rarity_weights||{};return '<article class="card npl-pack"><div class="eyebrow">'+escCard(e.title||'EDICIÓN NEXUS')+'</div><h3>'+escCard(p.name)+'</h3><p>'+escCard(p.description||'Sobre de '+p.cards_per_pack+' cartas.')+'</p><p><b>'+fmt(p.price_credits)+' créditos</b> · '+p.cards_per_pack+' cartas</p><details><summary>Probabilidades por rareza</summary><ul>'+Object.entries(weights).map(([k,v])=>'<li>'+escCard(rarityLabel[k]||k)+': '+escCard(v)+' puntos de peso</li>').join('')+'</ul><small>La probabilidad efectiva se calcula sobre la suma de los pesos y las cartas disponibles.</small></details><button class="btn primary" onclick="nexusCardsOpenPack(\''+p.id+'\')">Abrir sobre</button></article>';}).join('')||'<div class="empty">No hay sobres activos en este momento.</div>';
+    const market=$('nexusCardsMarket');if(market)market.innerHTML=state.listings.map(l=>{const inv=state.inventory.find(i=>i.id===l.inventory_id),c=state.cardById.get(inv?.player_card_id);if(!c)return '';const p=state.players.find(x=>x.id===c.profile_id)||{};return '<article class="card npl-market-item"><div><b>'+escCard(p.gamertag||'Jugador NEXUS')+'</b><small>'+escCard(rarityLabel[c.rarity]||c.rarity)+' · '+escCard(c.overall)+' GRL · '+escCard(c.position)+'</small></div><b>'+fmt(l.price_credits)+' créditos</b><button class="btn primary small" onclick="nexusCardsBuy(\''+l.id+'\')">Comprar carta</button></article>';}).join('')||'<div class="empty">No hay cartas publicadas en el mercado.</div>';
+    const select=$('nexusCardsAdminPlayer');if(select){const value=select.value;select.innerHTML=state.players.map(p=>'<option value="'+escCard(p.id)+'">'+escCard(p.gamertag)+'</option>').join('');if(state.players.some(p=>p.id===value))select.value=value;}
+    const edSelect=$('nexusCardsAdminEdition');if(edSelect){const value=edSelect.value;edSelect.innerHTML=state.editions.map(e=>'<option value="'+escCard(e.id)+'">'+escCard(e.title)+'</option>').join('');if(state.editions.some(e=>e.id===value))edSelect.value=value;}
+    const packSelect=$('nexusCardsPackEdition');if(packSelect){const value=packSelect.value;packSelect.innerHTML=state.editions.map(e=>'<option value="'+escCard(e.id)+'">'+escCard(e.title)+'</option>').join('');if(state.editions.some(e=>e.id===value))packSelect.value=value;}
+    const admin=$('nexusCardsAdmin');if(admin)admin.style.display=session?.role==='admin'?'':'none';
+    const status=$('nexusCardsStatus');if(status)status.textContent=state.userId?'Colección sincronizada':'Inicia sesión para abrir sobres, comprar y administrar tu colección.';
+  }
+  async function load(){
+    if(state.busy)return;state.busy=true;
+    try{
+      const auth=await supabase.auth.getUser();state.userId=auth.data?.user?.id||null;
+      const [e,p,c,players]=await Promise.all([
+        supabase.from('nexus_card_editions').select('*').in('status',['active','scheduled']).order('starts_at',{ascending:false}),
+        supabase.from('nexus_card_packs').select('*').eq('is_active',true).order('created_at',{ascending:false}),
+        supabase.from('nexus_player_cards').select('*').eq('is_active',true).order('overall',{ascending:false}),
+        supabase.from('public_player_directory').select('id,gamertag,avatar_url,primary_position,team_name').limit(500)
+      ]);
+      for(const r of [e,p,c,players])if(r.error)throw r.error;
+      state.editions=e.data||[];state.packs=p.data||[];state.cards=c.data||[];state.players=players.data||[];
+      state.editionById=new Map(state.editions.map(x=>[x.id,x]));state.cardById=new Map(state.cards.map(x=>[x.id,x]));
+      if(state.userId){
+        const [w,i,l]=await Promise.all([
+          supabase.from('nexus_card_wallets').select('balance').eq('profile_id',state.userId).maybeSingle(),
+          supabase.from('nexus_card_inventory').select('id,owner_profile_id,player_card_id,acquired_via,acquired_at').eq('owner_profile_id',state.userId).order('acquired_at',{ascending:false}).limit(500),
+          supabase.from('nexus_card_market_listings').select('id,inventory_id,seller_profile_id,price_credits,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100)
+        ]);
+        if(w.error)throw w.error;if(i.error)throw i.error;if(l.error)throw l.error;
+        state.wallet=w.data?.balance||0;state.inventory=i.data||[];state.listings=l.data||[];
+      }else{state.wallet=0;state.inventory=[];const l=await supabase.from('nexus_card_market_listings').select('id,inventory_id,seller_profile_id,price_credits,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100);if(l.error)throw l.error;state.listings=l.data||[];}
+      const ids=[...new Set(state.listings.map(x=>x.inventory_id))];
+      if(ids.length){const {data,error}=await supabase.from('nexus_card_inventory').select('id,owner_profile_id,player_card_id,acquired_via,acquired_at').in('id',ids);if(error)throw error;for(const item of data||[])if(!state.inventory.some(x=>x.id===item.id))state.inventory.push(item);}
+      render();
+    }catch(e){console.warn('NEXUS Card Collection:',e);const s=$('nexusCardsStatus');if(s)s.textContent='No se pudo cargar la colección. Comprueba que la migración de Card Collection esté aplicada.';}
+    finally{state.busy=false;}
+  }
+  async function openPack(id){
+    if(!state.userId)return alert('Inicia sesión para abrir sobres.');
+    const {data,error}=await supabase.rpc('nexus_open_card_pack',{p_pack_id:id});
+    if(error)return alert(error.message);
+    const cards=Array.isArray(data)?data:[];
+    await load();
+    if(cards.length){const names=cards.map(x=>x.card_code+' · '+(rarityLabel[x.rarity]||x.rarity)).join('\n');alert('¡Sobre abierto!\n'+names);}
+  }
+  async function listCard(id){
+    if(!state.userId)return alert('Inicia sesión para publicar una carta.');
+    const inv=state.inventory.find(x=>x.id===id);if(!inv||inv.owner_profile_id!==state.userId)return alert('No se encontró esa carta en tu colección.');
+    const price=Number(prompt('¿A cuántos créditos quieres publicar esta carta?'));
+    if(!Number.isSafeInteger(price)||price<1)return;
+    const {error}=await supabase.rpc('nexus_list_card_for_sale',{p_inventory_id:id,p_price:price});
+    if(error)return alert(error.message);await load();
+  }
+  async function buy(id){
+    if(!state.userId)return alert('Inicia sesión para comprar cartas.');
+    if(!confirm('¿Confirmas la compra de esta carta? Se descontarán los créditos de tu cartera.'))return;
+    const {error}=await supabase.rpc('nexus_buy_card_listing',{p_listing_id:id});
+    if(error)return alert(error.message);await load();alert('Carta adquirida y añadida a tu galería.');
+  }
+  async function cancel(id){const {error}=await supabase.rpc('nexus_cancel_card_listing',{p_listing_id:id});if(error)return alert(error.message);await load();}
+  async function createEdition(){
+    if(session?.role!=='admin')return;
+    const key=$('nexusCardsEditionKey').value.trim(),title=$('nexusCardsEditionTitle').value.trim(),theme=$('nexusCardsThemeKey').value.trim();
+    if(key.length<3||title.length<3||theme.length<2)return alert('Completa clave, nombre y tema visual.');
+    const {error}=await supabase.from('nexus_card_editions').insert({edition_key:key,title,theme_key:theme,description:$('nexusCardsEditionDescription').value.trim()||null,status:'active',visual_config:{}});
+    if(error)return alert(error.message);await load();alert('Edición creada. Usa el mismo identificador de tema visual que utiliza la página.');
+  }
+  async function createCard(){
+    if(session?.role!=='admin')return;
+    const code=$('nexusCardsCardCode').value.trim(),profile=$('nexusCardsAdminPlayer').value,edition=$('nexusCardsAdminEdition').value;
+    const overall=Number($('nexusCardsOverall').value),position=$('nexusCardsPosition').value,rarity=$('nexusCardsRarity').value,cardType=$('nexusCardsType').value;
+    if(!code||!profile||!edition||!Number.isInteger(overall)||overall<1||overall>99)return alert('Completa los datos de la carta.');
+    let stats={};try{stats=JSON.parse($('nexusCardsStats').value||'{}');if(!stats||Array.isArray(stats)||typeof stats!=='object')throw new Error();}catch(_){return alert('Las estadísticas deben ser un objeto JSON válido.');}
+    const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:edition,card_code:code,card_type:cardType,rarity,overall,position,stats,source_type:'manual',is_active:true});
+    if(error)return alert(error.message);await load();alert('Carta creada y disponible en la colección.');
+  }
+  async function createPack(){
+    if(session?.role!=='admin')return;
+    const name=$('nexusCardsPackName').value.trim(),edition=$('nexusCardsPackEdition').value,price=Number($('nexusCardsPackPrice').value),count=Number($('nexusCardsPackCount').value);
+    let weights={};try{weights=JSON.parse($('nexusCardsPackWeights').value||'{}');if(!weights||Array.isArray(weights)||typeof weights!=='object'||Object.values(weights).some(v=>!Number.isFinite(Number(v))||Number(v)<0))throw new Error();}catch(_){return alert('Configura las probabilidades con un objeto JSON válido y pesos positivos.');}
+    if(name.length<3||!edition||!Number.isSafeInteger(price)||price<0||!Number.isInteger(count)||count<1||count>10||!Object.values(weights).some(v=>Number(v)>0))return alert('Revisa el nombre, edición, precio, cantidad y probabilidades.');
+    const {error}=await supabase.from('nexus_card_packs').insert({name,edition_id:edition,price_credits:price,cards_per_pack:count,rarity_weights:weights,is_active:true});
+    if(error)return alert(error.message);await load();alert('Sobre creado y publicado.');
+  }
+  async function grantCredits(){
+    if(session?.role!=='admin')return;
+    const profile=$('nexusCardsAdminPlayer').value,delta=Number(prompt('Cantidad de créditos a sumar o restar (usa un número negativo para restar):')),reason=prompt('Motivo del ajuste (mínimo 3 caracteres):');
+    if(!profile||!Number.isSafeInteger(delta)||delta===0||!reason)return;
+    const {data,error}=await supabase.rpc('nexus_admin_adjust_card_credits',{p_profile_id:profile,p_delta:delta,p_reason:reason});
+    if(error)return alert(error.message);alert('Saldo actualizado: '+fmt(data)+' créditos.');await load();
+  }
+  function bind(){
+    $('nexusCardsRefresh')?.addEventListener('click',load);
+    $('nexusCardsSearch')?.addEventListener('input',render);
+    $('nexusCardsRarityFilter')?.addEventListener('change',render);
+    $('nexusCardsEditionFilter')?.addEventListener('change',render);
+    window.nexusCardsOpenPack=openPack;window.nexusCardsList=listCard;window.nexusCardsBuy=buy;window.nexusCardsCancel=cancel;window.nexusCardsCreateEdition=createEdition;window.nexusCardsCreateCard=createCard;window.nexusCardsCreatePack=createPack;window.nexusCardsGrantCredits=grantCredits;window.nexusCardsLoad=load;
+    const originalShow=window.show;window.show=function(id){if(id==='galeria'){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===id));render();load();return;}if(typeof originalShow==='function')return originalShow(id);};
+    load();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+})();
