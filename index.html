@@ -771,6 +771,10 @@ async function nexusOpsPublishMedia(){if(!nexusOpsIsAdmin())return alert('Solo a
 <button class="btn small" data-op-tab="scouting" onclick="nexusOpsTab('scouting')">Scouting y pruebas</button>
 <button class="btn small" data-op-tab="loans" onclick="nexusOpsTab('loans')">Cesiones</button>
 <button class="btn small" data-op-tab="inbox" onclick="nexusOpsTab('inbox')">Notificaciones</button>
+<button class="btn small" data-op-tab="global" onclick="nexusOpsTab('global')">Red global</button>
+<button class="btn small" data-op-tab="hub" onclick="nexusOpsTab('hub')">Comunidad</button>
+<button class="btn small" data-op-tab="media" onclick="nexusOpsTab('media')">Prensa y directos</button>
+<button class="btn small" data-op-tab="divisions" onclick="nexusOpsTab('divisions')">Ascensos y descensos</button>
 </div>
 <div id="nexusOpsOverview" class="card ops-panel">
 <h2>Operación de competiciones</h2>
@@ -830,6 +834,51 @@ async function nexusOpsPublishMedia(){if(!nexusOpsIsAdmin())return alert('Solo a
 </div><div id="nexusOpsLoanList"></div>
 </div>
 <div id="nexusOpsInbox" class="card ops-panel" style="display:none"><h2>Notificaciones</h2><p class="muted">Avisos internos de tu actividad competitiva. Cada cuenta solo puede consultar sus propias notificaciones.</p><div id="nexusOpsInboxList"></div></div>
+
+<div id="nexusOpsGlobal" class="card ops-panel" style="display:none">
+<h2>Red global de competiciones</h2><p class="muted">Directorio de ligas, copas, clasificatorios y divisiones por país, región y plataforma.</p>
+<div id="nexusOpsGlobalDirectory"></div>
+<div id="nexusOpsGlobalCreate" class="card" style="display:none"><h3>Crear competición oficial</h3>
+<div class="formgrid">
+<div class="wide"><label>Nombre</label><input id="opsGlobalName" maxlength="120"></div>
+<div><label>Tipo</label><select id="opsGlobalType"><option value="league">Liga</option><option value="cup">Copa</option><option value="byot">BYOT</option><option value="draft">Draft</option><option value="qualifier">Clasificatorio</option><option value="night_session">Relámpago Night Session</option><option value="midnight_session">Relámpago Midnight</option></select></div>
+<div><label>Formato</label><select id="opsGlobalFormat"><option value="league">Liga</option><option value="round_robin">Todos contra todos</option><option value="groups">Fase de grupos</option><option value="single_elimination">Eliminación directa</option><option value="double_elimination">Doble eliminación</option><option value="swiss">Sistema suizo</option></select></div>
+<div><label>Ámbito</label><select id="opsGlobalScope"><option value="local">Local</option><option value="national">Nacional</option><option value="regional">Regional</option><option value="international">Internacional</option></select></div>
+<div><label>País ISO</label><input id="opsGlobalCountry" maxlength="2" placeholder="MX"></div>
+<div><label>Región</label><input id="opsGlobalRegion" maxlength="40" placeholder="LATAM"></div>
+<div><label>Plataforma</label><select id="opsGlobalPlatform"><option value="crossplay">Crossplay</option><option value="playstation">PlayStation</option><option value="xbox">Xbox</option><option value="pc">PC</option><option value="multi-platform">Multiplataforma</option></select></div>
+<div><label>Inscripción</label><select id="opsGlobalRegistration"><option value="club">Clubes registrados</option><option value="byot">BYOT</option><option value="draft">Draft</option><option value="invite">Por invitación</option></select></div>
+<div><label>Fecha de inicio</label><input id="opsGlobalStart" type="datetime-local"></div>
+<div><label>Competición superior</label><select id="opsGlobalParent"><option value="">Sin superior</option></select></div>
+<div><label>Nivel de división</label><input id="opsGlobalTier" type="number" min="1" max="20" value="1"></div>
+<div><label>Plazas de ascenso</label><input id="opsGlobalPromotions" type="number" min="0" max="20" value="0"></div>
+<div><label>Plazas de descenso</label><input id="opsGlobalRelegations" type="number" min="0" max="20" value="0"></div>
+<div><label>Mínimo de clubes</label><input id="opsGlobalMin" type="number" min="2" max="128" value="4"></div>
+<div><label>Máximo de clubes</label><input id="opsGlobalMax" type="number" min="2" max="128" placeholder="Sin límite"></div>
+<div class="wide"><label>Reglamento HTTPS</label><input id="opsGlobalRules" type="url"></div>
+<div class="wide"><label>Clubes iniciales (selección múltiple)</label><select id="opsGlobalTeams" multiple size="7" style="min-height:140px"></select></div>
+<div class="wide"><button class="btn primary" onclick="nexusOpsCreateGlobalCompetition()">Crear competición</button></div>
+</div></div>
+<div class="card"><h3>Inscripción de mi club</h3><div class="formgrid"><div><label>Competición abierta</label><select id="opsRegisterCompetition"></select></div><div><button class="btn primary" onclick="nexusOpsRegisterGlobalCompetition()">Inscribir mi club</button></div></div></div>
+<div class="notice">El generador de calendario habilitado actualmente cubre liga y grupos. Los demás formatos se muestran para configurar, pero no se activan hasta superar sus pruebas de avance y desempate.</div>
+</div>
+<div id="nexusOpsHub" class="card ops-panel" style="display:none">
+<h2>Comunidad de competición</h2><p class="muted">Publicaciones y comentarios ligados a cada competición, con moderación antes de hacerse públicos.</p>
+<div><label>Competición</label><select id="opsHubCompetition"></select></div>
+<div class="card"><h3>Crear publicación</h3><label>Título</label><input id="opsHubTitle" maxlength="160"><label>Mensaje</label><textarea id="opsHubBody" rows="3" maxlength="8000"></textarea><button class="btn primary" onclick="nexusOpsCreateHubPost()">Enviar a la comunidad</button></div>
+<div id="nexusOpsHubList"></div>
+</div>
+<div id="nexusOpsMedia" class="card ops-panel" style="display:none">
+<h2>Prensa, transmisiones y contenido oficial</h2><p class="muted">Centraliza directos, repeticiones, entrevistas y enlaces oficiales. Solo se muestran enlaces publicados.</p>
+<div id="nexusOpsMediaCreate" class="card" style="display:none"><h3>Agregar enlace oficial</h3>
+<div class="formgrid"><div><label>Competición</label><select id="opsMediaCompetition"></select></div><div><label>Tipo</label><select id="opsMediaType"><option value="live">En vivo</option><option value="vod">Repetición / VOD</option><option value="press">Prensa / entrevista</option><option value="external">Enlace externo</option></select></div><div><label>Proveedor</label><input id="opsMediaProvider" maxlength="80"></div><div><label>Fecha programada</label><input id="opsMediaScheduled" type="datetime-local"></div><div class="wide"><label>Título</label><input id="opsMediaTitle" maxlength="180"></div><div class="wide"><label>URL HTTPS</label><input id="opsMediaUrl" type="url"></div><div><label><input id="opsMediaPublished" type="checkbox" checked> Publicar ahora</label></div><div><button class="btn primary" onclick="nexusOpsPublishMedia()">Guardar enlace</button></div></div></div>
+<div id="nexusOpsMediaList"></div>
+</div>
+<div id="nexusOpsDivisions" class="card ops-panel" style="display:none">
+<h2>Ascensos y descensos</h2><p class="muted">Los movimientos se calculan desde resultados oficiales confirmados y quedan como propuestas para aprobación administrativa.</p>
+<div id="nexusOpsDivisionCreate" class="card" style="display:none"><div class="formgrid"><div><label>División de origen</label><select id="opsDivisionSource"></select></div><div><label>Destino de ascenso</label><select id="opsDivisionPromotion"></select></div><div><label>Destino de descenso</label><select id="opsDivisionRelegation"></select></div><div><button class="btn primary" onclick="nexusOpsPrepareDivisionMovements()">Calcular propuestas</button></div></div></div>
+<div id="nexusOpsDivisionList"></div>
+</div>
 </section>
 </main><footer>NEXUS PRO LEAGUE · COMPITE · DEMUESTRA · HAZ HISTORIA</footer>
 <script>
