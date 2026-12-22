@@ -356,6 +356,9 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 #appShell .brand-crest-svg{display:block;width:46px;height:46px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.3));animation:nplCrestFloat 4.2s ease-in-out infinite;transform-origin:50% 50%}
 @media(max-width:520px){#appShell>header .brand-crest-svg{width:39px;height:39px}}
 @media(prefers-reduced-motion:reduce){#appShell .brand-crest-svg{animation:none!important}}
+
+/* NEXUS player authentication: dedicated, mutually exclusive screens */
+.auth-stage{width:min(620px,100%);margin:22px auto 28px}.auth-card{padding:clamp(20px,4vw,32px);border:1px solid rgba(79,151,207,.35);background:linear-gradient(150deg,rgba(15,31,53,.98),rgba(7,15,28,.98));box-shadow:0 22px 60px rgba(0,0,0,.24)}.auth-brand{text-align:center;margin-bottom:22px}.auth-brand h2{font-size:clamp(23px,4vw,30px);margin:7px 0}.auth-brand p{margin:0}.auth-form[hidden]{display:none!important}.auth-form .formgrid{gap:13px}.auth-form label{display:block;margin:10px 0 6px}.auth-form input,.auth-form select{width:100%;min-height:44px}.auth-submit{width:100%;min-height:46px;margin-top:15px;font-weight:800}.auth-switch{text-align:center;margin:20px 0 0;color:var(--muted);font-size:14px}.auth-link{border:0;background:transparent;color:var(--gold);font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:5px 2px;cursor:pointer}.auth-link:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px}@media(max-width:520px){.auth-stage{margin:14px auto 22px}.auth-card{padding:18px}.auth-form .formgrid{grid-template-columns:1fr}.auth-form .formgrid>div{grid-column:1/-1}}
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
@@ -574,30 +577,33 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 </section>
 
 <section id="perfilJugador" class="view">
-<h1>Perfil de jugador</h1>
-<p class="sub">Crea tu cuenta personal, inscríbete al draft y consulta o actualiza tus datos.</p>
-<div class="two">
-  <div class="card">
-    <h2>Crear cuenta e inscribirme</h2>
-    <div class="formgrid">
-      <div class="wide"><label>Gamertag</label><input id="playerRegName" placeholder="Tu gamertag"></div>
-      <div class="wide"><label>ID de jugador / PSN (opcional)</label><input id="playerRegId" placeholder="Tu ID de jugador, si deseas registrarlo"></div>
-      <div><label>Posición principal</label><select id="playerRegPos"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
-      <div><label>Posición secundaria</label><select id="playerRegSec"><option value="">Ninguna</option><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
-      <div><label>Dorsal preferido</label><input id="playerRegNum" type="number" min="0" max="99" placeholder="13"></div>
-      <div class="wide"><label>Nivel / valoración</label><select id="playerRegLevel"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option><option>Competitivo</option><option>Élite</option></select></div>
-      <div class="wide"><label>Correo electrónico</label><input id="playerRegEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required></div>
-      <div><label>Contraseña</label><input id="playerRegPass" type="password" autocomplete="new-password" placeholder="Crea una contraseña"></div>
-      <div><label>Confirmar contraseña</label><input id="playerRegPass2" type="password" placeholder="Repite la contraseña"></div>
-      <div class="wide"><button class="btn primary" onclick="registerPlayerAccount()">Crear perfil e inscribirme</button></div>
+<h1>Cuenta de jugador</h1>
+<p class="sub">Accede a tu perfil o crea tu identidad competitiva en NEXUS PRO LEAGUE.</p>
+<div class="auth-stage">
+  <div class="card auth-card">
+    <div class="auth-brand"><span class="eyebrow">NEXUS PRO LEAGUE</span><h2 id="playerAuthTitle">Crea tu cuenta</h2><p class="muted" id="playerAuthSubtitle">Regístrate como jugador para inscribirte y competir.</p></div>
+    <div id="playerRegisterScreen" class="auth-form">
+      <div class="formgrid">
+        <div class="wide"><label for="playerRegName">Gamertag</label><input id="playerRegName" autocomplete="nickname" placeholder="Cómo te verán los demás jugadores" required></div>
+        <div class="wide"><label for="playerRegId">ID de jugador / PSN / EA ID (opcional)</label><input id="playerRegId" placeholder="Tu identificador de juego"></div>
+        <div><label for="playerRegPos">Posición principal</label><select id="playerRegPos"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
+        <div><label for="playerRegSec">Posición secundaria</label><select id="playerRegSec"><option value="">Ninguna</option><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
+        <div><label for="playerRegNum">Dorsal preferido</label><input id="playerRegNum" type="number" min="0" max="99" placeholder="13"></div>
+        <div><label for="playerRegLevel">Nivel / valoración</label><select id="playerRegLevel"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option><option>Competitivo</option><option>Élite</option></select></div>
+        <div class="wide"><label for="playerRegEmail">Correo electrónico</label><input id="playerRegEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required></div>
+        <div><label for="playerRegPass">Contraseña</label><input id="playerRegPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required></div>
+        <div><label for="playerRegPass2">Confirmar contraseña</label><input id="playerRegPass2" type="password" autocomplete="new-password" placeholder="Repite tu contraseña" required></div>
+        <div class="wide"><button class="btn primary auth-submit" type="button" onclick="registerPlayerAccount()">Crear cuenta</button></div>
+      </div>
+      <p class="auth-switch">¿Ya tienes una cuenta? <button type="button" class="auth-link" onclick="showPlayerAuth('login')">Iniciar sesión</button></p>
     </div>
-  </div>
-  <div class="card">
-    <h2>Ya tengo una cuenta</h2>
-    <label>Correo electrónico</label><input id="playerLoginName" type="email" autocomplete="email" placeholder="tu@correo.com">
-    <label>Contraseña</label><input id="playerLoginPass" type="password" placeholder="Tu contraseña">
-    <button class="btn gold" style="margin-top:12px" onclick="loginPlayerAccount()">Entrar a mi perfil</button>
-    <div class="account-note">Tu cuenta se autentica con Supabase. Tu perfil se guarda en la base de datos de NEXUS PRO LEAGUE.</div>
+    <div id="playerLoginScreen" class="auth-form" hidden>
+      <label for="playerLoginName">Correo electrónico</label><input id="playerLoginName" type="email" autocomplete="email" placeholder="tu@correo.com" required>
+      <label for="playerLoginPass">Contraseña</label><input id="playerLoginPass" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+      <button class="btn gold auth-submit" type="button" onclick="loginPlayerAccount()">Iniciar sesión</button>
+      <div class="account-note">Tu cuenta y tu perfil se guardan de forma segura en NEXUS PRO LEAGUE.</div>
+      <p class="auth-switch">¿Todavía no tienes cuenta? <button type="button" class="auth-link" onclick="showPlayerAuth('register')">Crear cuenta</button></p>
+    </div>
   </div>
 </div>
 <div id="playerProfilePanel" class="card" style="display:none"></div>
