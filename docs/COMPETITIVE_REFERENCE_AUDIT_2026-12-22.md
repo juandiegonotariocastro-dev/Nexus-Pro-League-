@@ -170,3 +170,17 @@ Se amplió el inventario de NEXUS sin duplicar las capacidades ya existentes:
 4. Historial de transferencias ampliado con búsqueda y filtros sobre `league_transfers`.
 
 Las cuatro mejoras están en la rama `feature/global-pro-clubs-ecosystem`, con `src/index.js` e `index.html` sincronizados. El código Worker y los scripts inline pasaron validación sintáctica. No se han fusionado ni desplegado estos cambios. Quedan pendientes las pruebas funcionales en navegador, los formatos de doble eliminación y playoffs de grupos, la reconciliación de migraciones y la auditoría de seguridad descrita arriba.
+
+
+## Auditoría de deriva de migraciones — 22 de diciembre de 2026
+
+Comparación de solo lectura entre `supabase/migrations` de esta rama y `supabase migration list` del proyecto `phokjrbkdtmkpwqxrjte`:
+
+- Archivos de migración en la rama: **51**.
+- Versiones registradas en Supabase: **42**.
+- Hay **14 IDs de versión de la rama que no aparecen** en el historial remoto. Cuatro corresponden a migraciones de red global que sí aparecen aplicadas con otros timestamps (`global_competition_network`, `global_competition_scheduling`, `fix_global_competition_group_rounds`, `xbl_competition_models`); los otros diez incluyen avatar de perfil y operaciones/medios/formatos/bracket/Swiss/cierre/notificaciones/límites de cesión.
+- Hay **5 versiones remotas que no tienen archivo con ese mismo ID en la rama**: las cuatro migraciones globales aplicadas con timestamps distintos y `nexus_public_comparison_metrics` (20261222102051).
+- Se confirmó que `matches.created_at` y `competitions.finished_at` no existen en el esquema remoto. El Centro de partidos y el Historial de campeones se corrigieron para usar columnas existentes (`match_date` y `start_date`).
+- Las consultas de partidos y campeones se ejecutaron en modo lectura; ambas devolvieron cero registros, por lo que la vista preliminar debe mostrar estados vacíos y no datos ficticios.
+
+**Bloqueo:** no ejecutar `db push`, `apply_migration`, `migration repair`, merge ni despliegue de producción hasta reconstruir el mapeo exacto de migraciones y revisar sus efectos. No marcar como aplicadas migraciones por suposición.
