@@ -218,8 +218,8 @@ begin
   if not found then raise exception 'La edición debe estar activa.';end if;
   insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,visual_config_snapshot,card_type,rarity,overall,position,stats,source_type,source_ref,is_active)
   select tw.profile_id,p_edition_id,'TOTW-'||to_char(tw.week_start,'YYYYMMDD')||'-'||upper(substr(replace(tw.profile_id::text,'-',''),1,8)),v_edition.title,v_edition.theme_key,v_edition.visual_config,'totw','totw',
-    greatest(1,least(99,coalesce(round(avg(ms.rating)*10)::integer,85))),coalesce(nullif(tw.position,''),nullif(pr.primary_position,''),'MC'),
-    jsonb_build_object('goals',coalesce(sum(ms.goals),0),'assists',coalesce(sum(ms.assists),0),'clean_sheets_gk',coalesce(sum(ms.clean_sheets_gk),0),'clean_sheets_def',coalesce(sum(ms.clean_sheets_def),0),'average_match_rating',round(avg(ms.rating),2),'matches',count(ms.id)),
+    greatest(1,least(99,coalesce(round(avg(case when mt.id is not null then ms.rating end)*10)::integer,85))),coalesce(nullif(tw.position,''),nullif(pr.primary_position,''),'MC'),
+    jsonb_build_object('goals',coalesce(sum(case when mt.id is not null then ms.goals else 0 end),0),'assists',coalesce(sum(case when mt.id is not null then ms.assists else 0 end),0),'clean_sheets_gk',coalesce(sum(case when mt.id is not null then ms.clean_sheets_gk else 0 end),0),'clean_sheets_def',coalesce(sum(case when mt.id is not null then ms.clean_sheets_def else 0 end),0),'average_match_rating',round(avg(case when mt.id is not null then ms.rating end),2),'matches',count(mt.id)),
     'award','TOTW:'||tw.id::text,true
   from public.team_of_week_selections tw
   join public.profiles pr on pr.id=tw.profile_id
