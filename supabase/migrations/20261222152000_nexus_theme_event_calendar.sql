@@ -19,7 +19,8 @@ create table if not exists public.nexus_theme_events (
 create index if not exists nexus_theme_events_active_idx on public.nexus_theme_events(status,priority desc,starts_at,ends_at);
 alter table public.nexus_theme_events enable row level security;
 drop policy if exists nexus_theme_events_public_read on public.nexus_theme_events;
-create policy nexus_theme_events_public_read on public.nexus_theme_events for select to anon,authenticated using ((status='published' and ends_at>now()) or private.is_nexus_admin());
+create policy nexus_theme_events_anon_read on public.nexus_theme_events for select to anon using (status='published' and ends_at>now());
+create policy nexus_theme_events_auth_read on public.nexus_theme_events for select to authenticated using ((status='published' and ends_at>now()) or private.is_nexus_admin());
 drop policy if exists nexus_theme_events_admin_write on public.nexus_theme_events;
 create policy nexus_theme_events_admin_insert on public.nexus_theme_events for insert to authenticated with check (private.is_nexus_admin());
 create policy nexus_theme_events_admin_update on public.nexus_theme_events for update to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
