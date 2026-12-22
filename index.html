@@ -695,7 +695,7 @@ async function loginByRole(){
   if(profileResult.error)return alert('No se pudo consultar el perfil: '+profileResult.error.message);
   if(!profileResult.data)return alert('No existe un perfil asociado a esta cuenta. Entra desde la sección Perfil jugador para completar el registro.');
   const player=nexusMapPlayer(profileResult.data);await nexusSyncPlayerMembership(profileResult.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
-  playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp(player.isHeadCoach?'miEquipo':'perfilJugador');renderPlayerProfile();
+  playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp('inicio');renderPlayerProfile();
 }
 function enterApp(view){
   $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
@@ -887,9 +887,10 @@ async function registerPlayerAccount(){
     if(saved.error)return alert('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
     try{await nexusEnsurePlayerDraftRegistration(saved.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
     const player=nexusMapPlayer(saved.data);await nexusSyncPlayerMembership(saved.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session={role:'player',user:player.name};
-    ['playerRegName','playerRegEmail','playerRegId','playerRegPass','playerRegPass2','playerRegNum'].forEach(id=>$(id).value='');save();renderPlayerProfile();
+    ['playerRegName','playerRegEmail','playerRegId','playerRegPass','playerRegPass2','playerRegNum'].forEach(id=>$(id).value='');save();enterApp('inicio');renderPlayerProfile();
     alert('Cuenta y perfil creados en Supabase.');
   }else{
+    show('inicio');
     alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
   }
 }
@@ -907,7 +908,7 @@ async function loginPlayerAccount(){
     if(result.error)return alert('No se pudo completar tu perfil: '+result.error.message);
   }
   try{await nexusEnsurePlayerDraftRegistration(result.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
-  const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();applyPermissions();renderAll();show(player.isHeadCoach?'miEquipo':'perfilJugador');renderPlayerProfile();
+  const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
 }
 function renderPlayerProfile(){
   const panel=$('playerProfilePanel'); if(!panel)return;
