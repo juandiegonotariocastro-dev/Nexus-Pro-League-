@@ -428,7 +428,7 @@ async function nexusOpsLoad(){
     nexusOpsState.announcements=annRes.data||[];
     nexusOpsState.scouting=scoutRes.data||[];nexusOpsState.media=mediaRes.data||[];nexusOpsState.hubPosts=hubRes.data||[];nexusOpsState.hubComments=commentsRes.data||[];nexusOpsState.divisionMovements=movementRes.data||[];
     const compRows=nexusOpsState.competitions;
-    for(const id of ['nexusOpsCompetition','opsRuleCompetition','opsAnnouncementCompetition','opsMediaCompetition','opsCaseCompetition','opsLoanCompetition','opsHubCompetition','opsDivisionSource','opsDivisionPromotion','opsDivisionRelegation'])nexusOpsFillSelect(id,compRows,'Seleccionar competición',x=>x.name);
+    for(const id of ['nexusOpsCompetition','opsRuleCompetition','opsAnnouncementCompetition','opsMediaCompetition','opsCaseCompetition','opsLoanCompetition','opsHubCompetition','opsDivisionSource','opsDivisionPromotion','opsDivisionRelegation','opsFinalizeCompetition'])nexusOpsFillSelect(id,compRows,'Seleccionar competición',x=>x.name);
     nexusOpsFillSelect('opsCasePlayer',db.players.filter(p=>p.id), 'Seleccionar jugador',x=>x.name);
     const mine=nexusOpsState.user;
     const privateLoads=mine?await Promise.all([
@@ -845,8 +845,13 @@ async function nexusOpsPublishMedia(){if(!nexusOpsIsAdmin())return alert('Solo a
 <div id="nexusOpsHubList"></div>
 </div>
 <div id="nexusOpsDivisions" class="card ops-panel" style="display:none">
-<h2>Ascensos y descensos</h2><p class="muted">Los movimientos se calculan desde resultados oficiales confirmados y quedan como propuestas para aprobación administrativa.</p>
-<div id="nexusOpsDivisionCreate" class="card" style="display:none"><div class="formgrid"><div><label>División de origen</label><select id="opsDivisionSource"></select></div><div><label>Destino de ascenso</label><select id="opsDivisionPromotion"></select></div><div><label>Destino de descenso</label><select id="opsDivisionRelegation"></select></div><div><button class="btn primary" onclick="nexusOpsPrepareDivisionMovements()">Calcular propuestas</button></div></div></div>
+<h2>Cierre de temporada, ascensos y descensos</h2><p class="muted">El cierre solo se permite cuando todos los partidos tienen resultados oficiales. El campeón se calcula con los resultados registrados; los movimientos de división quedan sujetos a aprobación.</p>
+<div id="nexusOpsDivisionCreate" class="card" style="display:none">
+<h3>1. Cerrar competición y declarar campeón</h3>
+<div class="formgrid"><div><label>Competición</label><select id="opsFinalizeCompetition"></select></div><div><button class="btn gold" onclick="nexusOpsFinalizeCompetition()">Cerrar y calcular campeón</button></div></div>
+<h3>2. Preparar ascensos y descensos</h3>
+<div class="formgrid"><div><label>División de origen</label><select id="opsDivisionSource"></select></div><div><label>Destino de ascenso</label><select id="opsDivisionPromotion"></select></div><div><label>Destino de descenso</label><select id="opsDivisionRelegation"></select></div><div><button class="btn primary" onclick="nexusOpsPrepareDivisionMovements()">Calcular propuestas</button></div></div>
+</div>
 <div id="nexusOpsDivisionList"></div>
 </div>
 </section>
@@ -1847,11 +1852,19 @@ try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(er
 
 function nexusOpsRenderDivisions(){
  const el=$('nexusOpsDivisionList');if(!el)return;
+ nexusOpsFillSelect('opsFinalizeCompetition',nexusOpsState.competitions.filter(c=>c.status!=='finished'),'Seleccionar competición',c=>c.name+' · '+c.status);
+ nexusOpsFillSelect('opsDivisionSource',nexusOpsState.competitions.filter(c=>Number(c.promotion_slots)>0||Number(c.relegation_slots)>0),'División de origen',c=>c.name+' · Nivel '+c.division_tier);
+ nexusOpsFillSelect('opsDivisionPromotion',nexusOpsState.competitions,'Destino de ascenso',c=>c.name+' · Nivel '+c.division_tier);
+ nexusOpsFillSelect('opsDivisionRelegation',nexusOpsState.competitions,'Destino de descenso',c=>c.name+' · Nivel '+c.division_tier);
  el.innerHTML=nexusOpsState.divisionMovements.map(m=>'<article class="card"><div class="row"><b>'+esc(db.teams.find(t=>t.id===m.team_id)?.name||'Club')+' · '+esc(m.movement_type)+'</b><span class="pill">'+esc(m.status)+'</span></div><p>'+esc(nexusOpsState.competitions.find(c=>c.id===m.from_competition_id)?.name||'Origen')+' → '+esc(nexusOpsState.competitions.find(c=>c.id===m.to_competition_id)?.name||'Destino')+'</p><small class="muted">Posición '+m.final_position+' · '+m.points+' pts · DG '+m.goal_difference+' · GF '+m.goals_for+'</small>'+(nexusOpsIsAdmin()&&m.status==='pending'?'<div class="actions"><button class="btn small primary" onclick="nexusOpsApplyDivisionMovement(\''+m.id+'\',true)">Aprobar y mover</button><button class="btn small danger" onclick="nexusOpsApplyDivisionMovement(\''+m.id+'\',false)">Rechazar</button></div>':'')+'</article>').join('')||'<div class="empty">No hay movimientos propuestos.</div>';
+}
+async function nexusOpsFinalizeCompetition(){
+ if(!nexusOpsIsAdmin())return alert('Solo administración.');
+ try{const id=$('opsFinalizeCompetition').value;if(!id)throw new Error('Selecciona una competición.');const {data,error}=await supabase.rpc('nexus_finalize_global_competition',{p_competition_id:id});if(error)throw error;const name=db.teams.find(t=>t.id===data)?.name||data;await nexusOpsLoad();nexusOpsMsg('Competición cerrada. Campeón oficial: '+name+'.');}catch(e){nexusOpsMsg(e.message||e,true);}
 }
 async function nexusOpsPrepareDivisionMovements(){
  if(!nexusOpsIsAdmin())return alert('Solo administración.');
- try{const {data,error}=await supabase.rpc('nexus_prepare_division_movements',{p_source_competition_id:$('opsDivisionSource').value,p_promotion_target_id:$('opsDivisionPromotion').value||null,p_relegation_target_id:$('opsDivisionRelegation').value||null});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Propuestas calculadas desde la tabla oficial: '+data+'.');}catch(e){nexusOpsMsg(e.message||e,true);}
+ try{const source=$('opsDivisionSource').value;if(!source)throw new Error('Selecciona la división de origen.');const competition=nexusOpsState.competitions.find(c=>c.id===source);if(competition?.status!=='finished')throw new Error('Primero cierra la competición y valida su campeón.');const {data,error}=await supabase.rpc('nexus_prepare_division_movements',{p_source_competition_id:source,p_promotion_target_id:$('opsDivisionPromotion').value||null,p_relegation_target_id:$('opsDivisionRelegation').value||null});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Propuestas calculadas desde la tabla oficial: '+data+'.');}catch(e){nexusOpsMsg(e.message||e,true);}
 }
 async function nexusOpsApplyDivisionMovement(id,approve){
  if(!nexusOpsIsAdmin())return;
