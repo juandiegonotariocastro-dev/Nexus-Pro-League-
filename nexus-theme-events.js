@@ -57,6 +57,8 @@
     if(error)return alert(error.message);await loadEvents();await refresh();
   }
   function bind(){
+    const requested=new URLSearchParams(window.location.search).get('view');
+    if(requested&&['inicio','draft','liga','relampagos','jugadores','equipos','mercado','perfilJugador','membresias','scouting','noticias','transmisiones','prensa','galeria','tematicas'].includes(requested))setTimeout(()=>window.show?.(requested),250);
     window.nexusThemeCancel=cancelEvent;window.nexusThemeRefresh=refresh;window.nexusThemeCreateEvent=createEvent;
     const active=$('nexusThemeActiveLabel');if(active)active.textContent='Tema de temporada automático';
     refresh();loadEvents();
