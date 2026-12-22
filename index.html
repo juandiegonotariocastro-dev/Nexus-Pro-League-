@@ -778,23 +778,24 @@ body[class*="npl-theme-"] #appShell>header,body[class*="npl-theme-"] .npl-hero,b
 </style>
 <script id="npl-full-seasonal-skin">
 (function(){
- const names=["npl-theme-christmas","npl-theme-newyear","npl-theme-winter","npl-theme-spring","npl-theme-summer-cup","npl-theme-new-season"];
  function themeFor(d){
-  const m=d.getMonth()+1,day=d.getDate();
-  if((m===12&&day>=1)||(m===1&&day<=2))return m===12?"npl-theme-christmas":"npl-theme-newyear";
-  if(m===1||m===2)return "npl-theme-winter";
-  if(m>=3&&m<=5)return "npl-theme-spring";
-  if(m>=6&&m<=8)return "npl-theme-summer-cup";
-  if(m===9)return "npl-theme-new-season";
-  return "npl-theme-road-to-glory";
+  const m=d.getMonth()+1;
+  const monthly={
+   1:"npl-theme-winter",2:"npl-theme-valentines",3:"npl-theme-spring",
+   4:"npl-theme-champions-road",5:"npl-theme-champions-final",6:"npl-theme-world-cup",
+   7:"npl-theme-world-cup",8:"npl-theme-summer-cup",9:"npl-theme-new-season",
+   10:"npl-theme-halloween",11:"npl-theme-legends",12:"npl-theme-christmas"
+  };
+  return monthly[m]||"npl-theme-road-to-glory";
  }
  function apply(){
   if(document.documentElement.dataset.nplThemeSource==="event")return;
   const d=new Date(),theme=themeFor(d);
-  document.body.classList.remove(...names,"npl-theme-road-to-glory","npl-theme-finals","npl-theme-road-to-finals","npl-theme-mexico","npl-theme-independence","npl-theme-mexico-match","npl-theme-world-cup","npl-theme-champions-final","npl-theme-liga-mx-final","npl-theme-rivalry","npl-theme-legends");
+  [...document.body.classList].filter(c=>c.startsWith("npl-theme-")).forEach(c=>document.body.classList.remove(c));
   document.body.classList.add(theme);
   document.documentElement.dataset.nplSeasonalTheme=theme.replace("npl-theme-","");
   document.documentElement.dataset.nplSeasonalDate=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  window.dispatchEvent(new CustomEvent("nexus:themechange",{detail:{theme,event:null}}));
  }
  apply();
  setInterval(apply,60*1000);
@@ -825,4 +826,25 @@ body.npl-theme-christmas #appShell #nav .nav-group{background:transparent!import
 body.npl-theme-christmas #appShell #nav .nav-group-label{color:#e3c77e!important}
 body.npl-theme-christmas #appShell #nav button{background:linear-gradient(135deg,rgba(24,66,42,.88),rgba(50,34,34,.88))!important;color:#eaf0e8!important;border-color:rgba(205,164,98,.45)!important}
 body.npl-theme-christmas #appShell #nav button.active{background:linear-gradient(135deg,#9d3544,#246b43)!important;color:#f5d991!important;border-color:#e1c277!important}
-</style></body></html>
+</style>
+<style id="npl-monthly-theme-system">
+/* Doce identidades mensuales: se comparten entre la plataforma, la galería y los sobres. */
+body.npl-theme-winter{--bg:#081522;--panel:#12283a;--panel2:#1b354b;--line:#36566d;--cyan:#83cce8;--gold:#d8eaf4}
+body.npl-theme-valentines{--bg:#1b0d1a;--panel:#32172d;--panel2:#48203d;--line:#85415f;--cyan:#f18db4;--gold:#ffd0dc;--npl-event-accent:#ed6d9c;background:radial-gradient(ellipse at 50% -10%,rgba(229,83,144,.25),transparent 60%),#1b0d1a!important}
+body.npl-theme-spring{--bg:#102016;--panel:#1a3424;--panel2:#25452f;--line:#47764d;--cyan:#a8df9a;--gold:#f0d78a;background:radial-gradient(ellipse at 50% -10%,rgba(109,184,105,.22),transparent 60%),#102016!important}
+body.npl-theme-champions-road{--bg:#0b1025;--panel:#182344;--panel2:#24345c;--line:#596ca3;--cyan:#91b8ff;--gold:#e9c86f;background:radial-gradient(ellipse at 50% -10%,rgba(75,103,194,.3),transparent 60%),#0b1025!important}
+body.npl-theme-champions-final{--bg:#100d24;--panel:#211a40;--panel2:#30245a;--line:#7764a8;--cyan:#c2a8ff;--gold:#f4d27d;background:radial-gradient(ellipse at 50% -10%,rgba(130,91,204,.34),transparent 60%),#100d24!important}
+body.npl-theme-world-cup{--bg:#071c24;--panel:#10333d;--panel2:#174653;--line:#327a79;--cyan:#65d4c5;--gold:#f1d078;background:radial-gradient(ellipse at 50% -10%,rgba(37,166,146,.3),transparent 60%),#071c24!important}
+body.npl-theme-summer-cup{--bg:#071d2b;--panel:#10354a;--panel2:#174a61;--line:#2e8195;--cyan:#71d9ed;--gold:#ffd17b;background:radial-gradient(ellipse at 50% -10%,rgba(28,158,194,.28),transparent 60%),#071d2b!important}
+body.npl-theme-new-season{--bg:#111827;--panel:#1e2b40;--panel2:#293b56;--line:#526c91;--cyan:#8dc7ff;--gold:#e6c77c;background:radial-gradient(ellipse at 50% -10%,rgba(71,119,176,.28),transparent 60%),#111827!important}
+body.npl-theme-halloween{--bg:#180f0b;--panel:#302016;--panel2:#452a1a;--line:#8a4d26;--cyan:#ff9a48;--gold:#e8c46e;--npl-event-accent:#e97832;background:radial-gradient(ellipse at 50% -10%,rgba(230,100,35,.27),transparent 60%),#180f0b!important}
+body.npl-theme-legends{--bg:#17130b;--panel:#302714;--panel2:#49391c;--line:#8b713a;--cyan:#d8bd75;--gold:#f3d98f;background:radial-gradient(ellipse at 50% -10%,rgba(190,147,58,.28),transparent 60%),#17130b!important}
+body.npl-theme-christmas{--npl-event-accent:#d95a65}
+body.npl-theme-newyear{--npl-event-accent:#e4bd62}
+body[class*="npl-theme-"] #appShell .npl-pack{position:relative;isolation:isolate;overflow:hidden;border:1px solid color-mix(in srgb,var(--gold,#e8c875) 58%,transparent)!important;background:radial-gradient(ellipse at 90% 0%,color-mix(in srgb,var(--cyan,#7bc9ff) 25%,transparent),transparent 52%),linear-gradient(145deg,var(--panel2,#1d3450),var(--panel,#14253b))!important;box-shadow:0 12px 30px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.08)!important}
+body[class*="npl-theme-"] #appShell .npl-pack:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(115deg,transparent 35%,color-mix(in srgb,var(--gold,#e8c875) 13%,transparent) 50%,transparent 65%);pointer-events:none}
+body[class*="npl-theme-"] #appShell .npl-pack .eyebrow{color:var(--gold,#e8c875)!important;letter-spacing:.12em}
+body[class*="npl-theme-"] #appShell .npl-pack h3{color:var(--text,#fff)!important}
+body[class*="npl-theme-"] #appShell .npl-pack .btn.primary{background:linear-gradient(135deg,var(--cyan,#70c99a),var(--gold,#e8c875))!important;color:#101827!important;border:0!important}
+</style>
+</body></html>
