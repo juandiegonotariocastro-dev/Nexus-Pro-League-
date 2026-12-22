@@ -284,6 +284,7 @@ begin
   if p_price<1 or p_price>100000000 then raise exception 'Precio fuera del rango permitido.';end if;
   if not exists(select 1 from public.nexus_card_inventory where id=p_inventory_id and owner_profile_id=v_user and status='owned') then raise exception 'Esta carta no te pertenece o ya fue intercambiada.';end if;
   if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_inventory_id and status='active') then raise exception 'La carta ya está publicada.';end if;
+  if exists(select 1 from public.nexus_card_trade_offers where offered_inventory_id=p_inventory_id and status='pending') then raise exception 'La carta está incluida en una propuesta de intercambio pendiente.';end if;
   insert into public.nexus_card_market_listings(inventory_id,seller_profile_id,price_credits) values(p_inventory_id,v_user,p_price) returning id into v_listing;
   return v_listing;
 end;$$;
@@ -375,8 +376,7 @@ begin
   perform 1 from public.nexus_card_inventory where id=p_offered_inventory_id and owner_profile_id=v_user and status='owned' for update;
   if not found then raise exception 'La carta ofrecida no te pertenece.';end if;
   if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_offered_inventory_id and status='active') then raise exception 'Retira del mercado la carta que quieres ofrecer.';end if;
-  if not exists(select 1 from public.nexus_card_inventory where owner_profile_id=p_recipient_profile_id and player_card_id=p_requested_player_card_id and status='owned') then raise exception 'El jugador seleccionado ya no tiene esa carta.';end if;
-  if exists(select 1 from public.nexus_card_market_listings l join public.nexus_card_inventory i on i.id=l.inventory_id where i.owner_profile_id=p_recipient_profile_id and i.player_card_id=p_requested_player_card_id and i.status='owned' and l.status='active') then raise exception 'La carta solicitada está publicada en el mercado.';end if;
+  if not exists(select 1 from public.nexus_card_inventory i where i.owner_profile_id=p_recipient_profile_id and i.player_card_id=p_requested_player_card_id and i.status='owned' and not exists(select 1 from public.nexus_card_market_listings l where l.inventory_id=i.id and l.status='active')) then raise exception 'El jugador seleccionado no tiene una copia libre de esa carta.';end if;
   insert into public.nexus_card_trade_offers(proposer_profile_id,recipient_profile_id,offered_inventory_id,requested_player_card_id,message)
     values(v_user,p_recipient_profile_id,p_offered_inventory_id,p_requested_player_card_id,nullif(btrim(p_message),'')) returning id into v_offer;
   return v_offer;
@@ -458,6 +458,7 @@ begin
   select * into v_inventory from public.nexus_card_inventory where id=p_inventory_id and owner_profile_id=v_user and status='owned' for update;
   if not found then raise exception 'No se encontró esta carta en tu colección.';end if;
   if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_inventory_id and status='active') then raise exception 'Retira la carta del mercado antes de intercambiarla.';end if;
+  if exists(select 1 from public.nexus_card_trade_offers where offered_inventory_id=p_inventory_id and status='pending') then raise exception 'Esta carta está incluida en una propuesta de intercambio pendiente.';end if;
   select * into v_card from public.nexus_player_cards where id=v_inventory.player_card_id;
   select count(*) into v_copies from public.nexus_card_inventory where owner_profile_id=v_user and player_card_id=v_inventory.player_card_id and status='owned';
   if v_copies<2 then raise exception 'Solo puedes intercambiar una copia duplicada; conserva al menos una carta de cada jugador.';end if;
