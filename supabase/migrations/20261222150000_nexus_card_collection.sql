@@ -330,7 +330,7 @@ begin
     (v_listing.seller_profile_id,'card_market_sale','Carta vendida','Una de tus cartas fue comprada en el mercado NEXUS.',v_listing.inventory_id,'/?view=galeria')
     on conflict(profile_id,notification_type,reference_id) do nothing;
   return v_listing.inventory_id;
-end;$;
+end;$$;
 
 
 
