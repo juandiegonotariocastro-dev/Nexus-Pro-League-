@@ -196,6 +196,38 @@ begin
   end loop;
 end;$$;
 
+
+create or replace function public.nexus_sync_verified_performance_cards(p_edition_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_edition public.nexus_card_editions%rowtype;v_totw integer:=0;v_mvp integer:=0;
+begin
+  if not private.is_nexus_admin() then raise exception 'Solo administración puede sincronizar cartas de rendimiento.';end if;
+  select * into v_edition from public.nexus_card_editions where id=p_edition_id and status='active';
+  if not found then raise exception 'La edición debe estar activa.';end if;
+  insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,visual_config_snapshot,card_type,rarity,overall,position,stats,source_type,source_ref,is_active)
+  select tw.profile_id,p_edition_id,'TOTW-'||to_char(tw.week_start,'YYYYMMDD')||'-'||upper(substr(replace(tw.profile_id::text,'-',''),1,8)),v_edition.title,v_edition.theme_key,v_edition.visual_config,'totw','totw',
+    greatest(1,least(99,coalesce(round(avg(ms.rating)*10)::integer,85))),coalesce(nullif(tw.position,''),nullif(pr.primary_position,''),'MC'),
+    jsonb_build_object('goals',coalesce(sum(ms.goals),0),'assists',coalesce(sum(ms.assists),0),'clean_sheets_gk',coalesce(sum(ms.clean_sheets_gk),0),'clean_sheets_def',coalesce(sum(ms.clean_sheets_def),0),'average_match_rating',round(avg(ms.rating),2),'matches',count(ms.id)),
+    'award','TOTW:'||tw.id::text,true
+  from public.team_of_week_selections tw
+  join public.profiles pr on pr.id=tw.profile_id
+  left join public.player_match_stats ms on ms.player_id=tw.profile_id and coalesce(ms.match_played_at,tw.week_start::timestamptz)>=tw.week_start::timestamptz and coalesce(ms.match_played_at,tw.week_start::timestamptz)<(tw.week_start+7)::timestamptz
+  where not exists(select 1 from public.nexus_player_cards c where c.source_ref='TOTW:'||tw.id::text)
+  group by tw.id,tw.profile_id,tw.week_start,tw.position,pr.primary_position;
+  get diagnostics v_totw=row_count;
+  insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,visual_config_snapshot,card_type,rarity,overall,position,stats,source_type,source_ref,is_active)
+  select ms.player_id,p_edition_id,'MVP-'||upper(substr(replace(ms.match_id::text,'-',''),1,8))||'-'||upper(substr(replace(ms.player_id::text,'-',''),1,8)),v_edition.title,v_edition.theme_key,v_edition.visual_config,'mvp','mvp',
+    greatest(1,least(99,coalesce(round(ms.rating*10)::integer,90))),coalesce(nullif(pr.primary_position,''),'MC'),
+    jsonb_build_object('goals',ms.goals,'assists',ms.assists,'clean_sheets_gk',ms.clean_sheets_gk,'clean_sheets_def',ms.clean_sheets_def,'match_rating',ms.rating,'red_cards',ms.red_cards),
+    'verified_match','MVP:'||ms.match_id::text||':'||ms.player_id::text,true
+  from public.player_match_stats ms join public.profiles pr on pr.id=ms.player_id
+  where ms.mvp is true and not exists(select 1 from public.nexus_player_cards c where c.source_ref='MVP:'||ms.match_id::text||':'||ms.player_id::text);
+  get diagnostics v_mvp=row_count;
+  return jsonb_build_object('totw_cards_created',v_totw,'mvp_cards_created',v_mvp);
+end;$$;
+revoke all on function public.nexus_sync_verified_performance_cards(uuid) from public;
+grant execute on function public.nexus_sync_verified_performance_cards(uuid) to authenticated;
+
 create or replace function public.nexus_admin_adjust_card_credits(p_profile_id uuid,p_delta bigint,p_reason text)
 returns bigint language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_balance bigint;
