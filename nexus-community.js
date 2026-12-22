@@ -26,13 +26,14 @@
     }else if($('nexusScoutStatus'))$('nexusScoutStatus').textContent='Completa tu ficha para aparecer en el directorio de scouting.';
     const requests=$('nexusScoutRequests');if(requests){
       const own=state.requests.filter(r=>r.scouting_profile_id===state.ownProfile?.id);
-      requests.innerHTML=own.map(r=>'<div class="player"><div><b>'+eh(state.teams.find(t=>t.id===r.team_id)?.name||'Equipo NEXUS')+'</b><small>'+eh(r.message)+' · '+dateLabel(r.created_at)+'</small></div><div><span class="pill">'+eh(r.status)+'</span>'+(r.status==='pending'?' <button class="btn small primary" onclick="nexusCommunityRespond(\''+r.id+'\',\'accepted\')">Aceptar</button> <button class="btn small danger" onclick="nexusCommunityRespond(\''+r.id+'\',\'rejected\')">Rechazar</button>':'')+'</div></div>').join('')||'<p class="muted">No tienes solicitudes de prueba pendientes.</p>';
+      const outgoing=session?.role==='dt'?state.requests.filter(r=>r.team_id===session.team):[];
+      requests.innerHTML=(own.map(r=>'<div class="player"><div><b>'+eh(state.teams.find(t=>t.id===r.team_id)?.name||'Equipo NEXUS')+'</b><small>'+eh(r.message)+' · '+dateLabel(r.created_at)+'</small></div><div><span class="pill">'+eh(r.status)+'</span>'+(r.status==='pending'?' <button class="btn small primary" onclick="nexusCommunityRespond(\''+r.id+'\',\'accepted\')">Aceptar</button> <button class="btn small danger" onclick="nexusCommunityRespond(\''+r.id+'\',\'rejected\')">Rechazar</button>' :'')+'</div></div>').join('')+(outgoing.length?'<h3>Solicitudes enviadas por tu equipo</h3>'+outgoing.map(r=>'<div class="player"><div><b>'+eh(r.message)+'</b><small>'+dateLabel(r.created_at)+'</small></div><span class="pill">'+eh(r.status)+'</span></div>').join(''):'')||'<p class="muted">No tienes solicitudes de prueba pendientes.</p>';
     }
   }
   function renderAnnouncements(){
     const list=$('nexusNewsList');if(!list)return;
     const announcements=state.announcements.map(a=>({title:a.title,body:a.body,date:a.created_at,meta:'COMUNICADO · '+competitionName(a.competition_id),url:''}));
-    const articles=state.media.filter(x=>x.media_type==='article').map(x=>({title:x.title,body:x.description,date:x.created_at,meta:'NOTICIA · '+competitionName(x.competition_id),url:x.url,provider:x.provider}));
+    const articles=state.media.filter(x=>x.media_type==='article'||x.media_type==='highlight').map(x=>({title:x.title,body:x.description,date:x.created_at,meta:(x.media_type==='highlight'?'DESTACADO · ':'NOTICIA · ')+competitionName(x.competition_id),url:x.url,provider:x.provider}));
     const items=announcements.concat(articles).sort((a,b)=>new Date(b.date)-new Date(a.date));
     list.innerHTML=items.map(x=>card(x.title,x.meta,'<p>'+eh(x.body||'')+'</p><small class="muted">'+dateLabel(x.date)+'</small>',x.url?'<p><a class="btn small" href="'+eh(safeUrl(x.url))+'" target="_blank" rel="noopener noreferrer">Leer noticia · '+eh(providerLabel(x.provider))+'</a></p>':'')).join('')||'<div class="empty">Aún no hay noticias ni comunicados publicados.</div>';
   }
@@ -86,7 +87,7 @@
   async function requestTryout(profileId){
     if(session?.role!=='dt'||!session.team||!state.userId)return alert('Solo un DT con equipo puede solicitar una prueba.');
     const message=prompt('Escribe un mensaje breve para invitar al jugador a una prueba:');
-    if(!message||message.trim().length<5)return;
+    if(!message||message.trim().length<5)return;if(message.trim().length>2000)return alert('El mensaje no puede superar 2,000 caracteres.');
     const result=await supabase.from('scouting_requests').insert({scouting_profile_id:profileId,team_id:session.team,requested_by:state.userId,message:message.trim(),status:'pending'});
     if(result.error)return alert('No se pudo enviar la solicitud: '+result.error.message);
     await load();alert('Solicitud de prueba enviada.');
@@ -117,7 +118,9 @@
   window.show=function(id){if(viewIds.includes(id)){openView(id);return;}if(typeof originalShow==='function')return originalShow(id);};
   const originalRender=window.renderAll;
   if(typeof originalRender==='function')window.renderAll=function(){originalRender();render();};
+  const originalPermissions=window.applyPermissions;
+  if(typeof originalPermissions==='function')window.applyPermissions=function(){originalPermissions();document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view))b.style.display='';});if(typeof nexusRefreshNavGroups==='function')nexusRefreshNavGroups();};
   window.nexusCommunitySaveProfile=saveProfile;window.nexusCommunityRequestTryout=requestTryout;window.nexusCommunityRespond=respond;window.nexusCommunityPublishMedia=publishMedia;window.nexusCommunityLoad=load;
-  document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view)){const use=b.querySelector('use');if(use)use.setAttribute('href','#npl-icon-'+({scouting:'players',noticias:'news',transmisiones:'cup',prensa:'news'}[b.dataset.view]));}});
+  document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view)){const use=b.querySelector('use');if(use)use.setAttribute('href','#npl-icon-'+({scouting:'players',noticias:'league',transmisiones:'cup',prensa:'league'}[b.dataset.view]));}});
   load();
 })();
