@@ -268,8 +268,8 @@ begin
   if exists(select 1 from public.matches where competition_id=p_competition_id and coalesce(status,'') not in ('finished','cancelled')) then
     raise exception 'La ronda anterior tiene partidos pendientes de confirmación.';
   end if;
-  v_max_rounds:=coalesce(nullif(v_comp.competition_policy #>> '{swiss,rounds}','')::integer,5);
-  v_bye_points:=coalesce(nullif(v_comp.competition_policy #>> '{swiss,bye_points}','')::integer,3);
+  v_max_rounds:=coalesce(nullif(v_comp.competition_policy->>'swiss_rounds','')::integer,nullif(v_comp.competition_policy #>> '{swiss,rounds}','')::integer,5);
+  v_bye_points:=coalesce(nullif(v_comp.competition_policy->>'swiss_bye_points','')::integer,nullif(v_comp.competition_policy #>> '{swiss,bye_points}','')::integer,3);
   if v_max_rounds<1 or v_max_rounds>20 then raise exception 'Configura entre 1 y 20 rondas suizas.'; end if;
   if v_bye_points<0 or v_bye_points>10 then raise exception 'Los puntos de bye deben estar entre 0 y 10.'; end if;
   select coalesce(max(round_number),0)+1 into v_round from public.competition_rounds
