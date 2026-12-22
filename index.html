@@ -868,7 +868,7 @@ async function nexusOpsPublishMedia(){if(!nexusOpsIsAdmin())return alert('Solo a
 </div>
 <div id="nexusOpsHub" class="card ops-panel" style="display:none">
 <h2>Comunidad de competición</h2><p class="muted">Publicaciones y comentarios ligados a cada competición, con moderación antes de hacerse públicos.</p>
-<div><label>Competición</label><select id="opsHubCompetition"></select></div>
+<div><label>Competición</label><select id="opsHubCompetition" onchange="nexusOpsRenderHub()"></select></div>
 <div class="card"><h3>Crear publicación</h3><label>Título</label><input id="opsHubTitle" maxlength="160"><label>Mensaje</label><textarea id="opsHubBody" rows="3" maxlength="8000"></textarea><button class="btn primary" onclick="nexusOpsCreateHubPost()">Enviar a la comunidad</button></div>
 <div id="nexusOpsHubList"></div>
 </div>
@@ -1926,7 +1926,9 @@ async function nexusOpsRegisterGlobalCompetition(id){
 }
 function nexusOpsRenderHub(){
  const el=$('nexusOpsHubList');if(!el)return;
- el.innerHTML=nexusOpsState.hubPosts.map(p=>{
+ const selected=$('opsHubCompetition')?.value||'';
+ const rows=nexusOpsState.hubPosts.filter(p=>!selected||p.competition_id===selected);
+ el.innerHTML=rows.map(p=>{
   const comments=nexusOpsState.hubComments.filter(c=>c.post_id===p.id);
   return '<article class="card"><div class="row"><b>'+esc(p.title)+'</b><span class="pill">'+esc(p.status)+'</span></div><small class="muted">'+esc(nexusOpsState.competitions.find(c=>c.id===p.competition_id)?.name||'Competición')+' · '+new Date(p.created_at).toLocaleString('es-MX')+'</small><p style="white-space:pre-wrap">'+esc(p.body)+'</p>'+(nexusOpsIsAdmin()&&p.status!=='published'?'<button class="btn small primary" onclick="nexusOpsModerateHubPost(\''+p.id+'\',\'published\')">Publicar</button>':'')+(nexusOpsIsAdmin()&&p.status!=='hidden'?'<button class="btn small danger" onclick="nexusOpsModerateHubPost(\''+p.id+'\',\'hidden\')">Ocultar</button>':'')+'<div class="notice">Comentarios</div>'+comments.map(c=>'<div class="player"><div>'+esc(c.body)+'<small>'+esc(c.status)+' · '+new Date(c.created_at).toLocaleString('es-MX')+'</small></div>'+(nexusOpsIsAdmin()&&c.status!=='published'?'<button class="btn small" onclick="nexusOpsModerateHubComment(\''+c.id+'\',\'published\')">Publicar</button>':'')+(nexusOpsIsAdmin()&&c.status!=='hidden'?'<button class="btn small danger" onclick="nexusOpsModerateHubComment(\''+c.id+'\',\'hidden\')">Ocultar</button>':'')+'</div>').join('')+(p.status==='published'?'<textarea id="opsHubComment_'+p.id+'" rows="2" maxlength="3000" placeholder="Escribe un comentario"></textarea><button class="btn small" onclick="nexusOpsCommentOnPost(\''+p.id+'\')">Comentar</button>':'')+'</article>';
  }).join('')||'<div class="empty">No hay publicaciones en esta competición.</div>';
