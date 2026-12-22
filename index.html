@@ -388,17 +388,17 @@ body[data-nexus-event-theme] .npl-hero{border-color:var(--nexus-season-line);box
 
 .ops-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.ops-panel{min-width:0}.ops-panel .card{margin-top:12px}.ops-panel article.card{border:1px solid var(--line);background:linear-gradient(145deg,#121e31,#0e1727)}#operations .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#operations .grid3 .card{margin:0}#operations .notice.danger{border-color:#7b3344;color:#ff9bab;background:#321b29}@media(max-width:700px){#operations .grid3{grid-template-columns:1fr}.ops-tabs{overflow-x:auto;flex-wrap:nowrap}.ops-tabs .btn{white-space:nowrap}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">/* NEXUS COMPETITION OPERATIONS HUB */
-const nexusOpsState={competitions:[],rules:[],announcements:[],cases:[],appeals:[],scouting:[],scoutingRequests:[],loans:[],notifications:[],user:null,activeTab:'overview',errors:[]};
+const nexusOpsState={competitions:[],rules:[],announcements:[],media:[],cases:[],appeals:[],scouting:[],scoutingRequests:[],loans:[],notifications:[],user:null,activeTab:'overview',errors:[]};
 function nexusOpsIsAdmin(){return session?.role==='admin';}
 function nexusOpsIsDT(){return session?.role==='dt'&&!!session?.team;}
 function nexusOpsMsg(message,isError=false){const el=$('nexusOpsStatus');if(el){el.textContent=message;el.className=isError?'notice danger':'notice';}}
 function nexusOpsTab(tab){
   nexusOpsState.activeTab=tab;
   document.querySelectorAll('.ops-panel').forEach(x=>x.style.display='none');
-  const map={overview:'nexusOpsOverview',rules:'nexusOpsRules',announcements:'nexusOpsAnnouncements',discipline:'nexusOpsDiscipline',scouting:'nexusOpsScouting',loans:'nexusOpsLoans',inbox:'nexusOpsInbox'};
+  const map={overview:'nexusOpsOverview',rules:'nexusOpsRules',announcements:'nexusOpsAnnouncements',media:'nexusOpsMedia',discipline:'nexusOpsDiscipline',scouting:'nexusOpsScouting',loans:'nexusOpsLoans',inbox:'nexusOpsInbox'};
   const panel=$(map[tab]||map.overview);if(panel)panel.style.display='';
   document.querySelectorAll('[data-op-tab]').forEach(b=>b.classList.toggle('primary',b.dataset.opTab===tab));
-  if(tab==='inbox')nexusOpsLoad();
+  if(tab==='inbox'||tab==='media')nexusOpsLoad();
 }
 function nexusOpsFillSelect(id,rows,placeholder,labelFn){
   const el=$(id);if(!el)return;const prior=el.value;
@@ -409,22 +409,23 @@ async function nexusOpsLoad(){
   if(nexusOpsState.loading)return; nexusOpsState.loading=true;
   const status=$('nexusOpsStatus');if(!status)return;
   try{
-    const [userRes,compRes,rulesRes,annRes,scoutRes]=await Promise.all([
+    const [userRes,compRes,rulesRes,annRes,scoutRes,mediaRes]=await Promise.all([
       supabase.auth.getUser(),
       supabase.from('competitions').select('id,name,format,status').order('created_at',{ascending:false}).limit(100),
       supabase.from('competition_rules').select('id,competition_id,version,title,body,effective_at,published,created_at').eq('published',true).order('version',{ascending:false}).limit(100),
       supabase.from('competition_announcements').select('id,competition_id,author_profile_id,title,body,announcement_type,pinned,published,created_at').eq('published',true).order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(100),
-      supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,level_note,bio,status,updated_at').eq('status','active').order('updated_at',{ascending:false}).limit(100)
+      supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,level_note,bio,status,updated_at').eq('status','active').order('updated_at',{ascending:false}).limit(100),
+      supabase.from('competition_media').select('id,competition_id,created_by,media_type,provider,title,description,url,scheduled_at,published,created_at').eq('published',true).order('scheduled_at',{ascending:false}).limit(100)
     ]);
     nexusOpsState.errors=[];
-    for(const [name,r] of [['competiciones',compRes],['reglamentos',rulesRes],['comunicados',annRes],['scouting',scoutRes]])if(r.error)nexusOpsState.errors.push(name+': '+r.error.message);
+    for(const [name,r] of [['competiciones',compRes],['reglamentos',rulesRes],['comunicados',annRes],['scouting',scoutRes],['prensa y directos',mediaRes]])if(r.error)nexusOpsState.errors.push(name+': '+r.error.message);
     nexusOpsState.user=userRes.data?.user||null;
     nexusOpsState.competitions=compRes.data||[];
     nexusOpsState.rules=rulesRes.data||[];
     nexusOpsState.announcements=annRes.data||[];
-    nexusOpsState.scouting=scoutRes.data||[];
+    nexusOpsState.scouting=scoutRes.data||[];nexusOpsState.media=mediaRes.data||[];
     const compRows=nexusOpsState.competitions;
-    for(const id of ['nexusOpsCompetition','opsRuleCompetition','opsAnnouncementCompetition','opsCaseCompetition','opsLoanCompetition'])nexusOpsFillSelect(id,compRows,'Seleccionar competición',x=>x.name);
+    for(const id of ['nexusOpsCompetition','opsRuleCompetition','opsAnnouncementCompetition','opsMediaCompetition','opsCaseCompetition','opsLoanCompetition'])nexusOpsFillSelect(id,compRows,'Seleccionar competición',x=>x.name);
     nexusOpsFillSelect('opsCasePlayer',db.players.filter(p=>p.id), 'Seleccionar jugador',x=>x.name);
     const mine=nexusOpsState.user;
     const privateLoads=mine?await Promise.all([
@@ -441,11 +442,11 @@ async function nexusOpsLoad(){
       nexusOpsState.scoutingRequests=requests.data||[];nexusOpsState.loans=loans.data||[];nexusOpsState.notifications=notifications.data||[];
     }else{nexusOpsState.cases=[];nexusOpsState.appeals=[];nexusOpsState.scoutingRequests=[];nexusOpsState.loans=[];nexusOpsState.notifications=[];}
     const selected=$('nexusOpsCompetition')?.value;
-    if(selected){nexusOpsState.rules=nexusOpsState.rules.filter(x=>x.competition_id===selected);nexusOpsState.announcements=nexusOpsState.announcements.filter(x=>x.competition_id===selected);}
+    if(selected){nexusOpsState.rules=nexusOpsState.rules.filter(x=>x.competition_id===selected);nexusOpsState.announcements=nexusOpsState.announcements.filter(x=>x.competition_id===selected);nexusOpsState.media=nexusOpsState.media.filter(x=>x.competition_id===selected);}
     if($('nexusOpsSession'))$('nexusOpsSession').textContent=mine?(nexusOpsIsAdmin()?'Administración':nexusOpsIsDT()?'DT · '+(db.teams.find(t=>t.id===session.team)?.name||'Equipo'):'Jugador'):'Visitante';
     $('opsRuleCount').textContent=nexusOpsState.rules.length;$('opsAnnouncementCount').textContent=nexusOpsState.announcements.length;$('opsScoutingCount').textContent=scoutRes.data?.length??'—';
     $('nexusOpsRuleCreate').style.display=nexusOpsIsAdmin()?'':'none';
-    $('nexusOpsAnnouncementCreate').style.display=nexusOpsIsAdmin()?'':'none';
+    $('nexusOpsAnnouncementCreate').style.display=nexusOpsIsAdmin()?'':'none';$('nexusOpsMediaCreate').style.display=nexusOpsIsAdmin()?'':'none';
     $('nexusOpsCaseCreate').style.display=nexusOpsIsDT()?'':'none';
     $('nexusOpsScoutingProfile').style.display=mine?'':'none';
     $('nexusOpsLoanCreate').style.display=nexusOpsIsDT()?'':'none';
@@ -462,7 +463,8 @@ function nexusOpsRender(){
   const compName=id=>nexusOpsState.competitions.find(c=>c.id===id)?.name||'Competición';
   const recent=[
     ...nexusOpsState.announcements.map(x=>({date:x.created_at,title:'Comunicado: '+x.title,detail:compName(x.competition_id)})),
-    ...nexusOpsState.rules.map(x=>({date:x.created_at,title:'Reglamento v'+x.version+': '+x.title,detail:compName(x.competition_id)}))
+    ...nexusOpsState.rules.map(x=>({date:x.created_at,title:'Reglamento v'+x.version+': '+x.title,detail:compName(x.competition_id)})),
+    ...nexusOpsState.media.map(x=>({date:x.created_at,title:'Contenido: '+x.title,detail:compName(x.competition_id)}))
   ].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,8);
   $('nexusOpsRecent').innerHTML=recent.map(x=>'<div class="player"><div><b>'+esc(x.title)+'</b><small>'+esc(x.detail)+' · '+new Date(x.date).toLocaleString('es-MX')+'</small></div></div>').join('')||'<div class="empty">Aún no hay comunicados ni reglamentos publicados.</div>';
   $('nexusOpsRuleList').innerHTML=nexusOpsState.rules.map(r=>{
@@ -470,6 +472,7 @@ function nexusOpsRender(){
     return '<article class="card"><div class="row"><div><b>'+esc(r.title)+'</b><small>Versión '+r.version+' · '+esc(compName(r.competition_id))+' · Vigente '+new Date(r.effective_at).toLocaleDateString('es-MX')+'</small></div><span class="pill">Oficial</span></div><p style="white-space:pre-wrap">'+esc(r.body)+'</p>'+ (nexusOpsState.user?'<button class="btn small" onclick="nexusOpsAcceptRule(\''+r.id+'\')">Registrar aceptación</button>':'<small class="muted">Inicia sesión para aceptar esta versión.</small>')+'</article>';
   }).join('')||'<div class="empty">No hay reglamentos publicados para esta selección.</div>';
   $('nexusOpsAnnouncementList').innerHTML=nexusOpsState.announcements.map(a=>'<article class="card"><div class="row"><div><b>'+esc(a.title)+'</b><small>'+esc(compName(a.competition_id))+' · '+esc(a.announcement_type)+' · '+new Date(a.created_at).toLocaleString('es-MX')+'</small></div>'+(a.pinned?'<span class="pill gold">Fijado</span>':'')+'</div><p style="white-space:pre-wrap">'+esc(a.body)+'</p></article>').join('')||'<div class="empty">No hay comunicados oficiales.</div>';
+  $('nexusOpsMediaList').innerHTML=nexusOpsState.media.map(m=>'<article class="card"><div class="row"><div><b>'+esc(m.title)+'</b><small>'+esc(compName(m.competition_id))+' · '+esc(m.media_type)+' · '+esc(m.provider)+(m.scheduled_at?' · '+new Date(m.scheduled_at).toLocaleString('es-MX'):'')+'</small></div><a href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">Abrir fuente</a></div><p>'+esc(m.description||'Contenido oficial registrado.')+'</p></article>').join('')||'<div class="empty">No hay transmisiones ni contenido de prensa publicados.</div>';
   $('nexusOpsCaseList').innerHTML=nexusOpsState.cases.map(c=>{
     const p=db.players.find(x=>x.id===c.profile_id);
     return '<article class="card"><div class="row"><b>'+esc(p?.name||'Jugador')+' · '+esc(c.category)+'</b><span class="pill">'+esc(c.status)+'</span></div><p>'+esc(c.details)+'</p><small class="muted">Creado '+new Date(c.created_at).toLocaleString('es-MX')+' · Sanción: '+c.ban_matches+' partidos</small>'+(nexusOpsIsAdmin()&&['open','under_review'].includes(c.status)?'<div class="formgrid"><div><label>Partidos de sanción</label><input id="opsBan_'+c.id+'" type="number" min="0" max="99" value="'+c.ban_matches+'"></div><div><label>Resolución</label><input id="opsDecision_'+c.id+'" maxlength="1000"></div><div><button class="btn small primary" onclick="nexusOpsResolveCase(\''+c.id+'\')">Resolver expediente</button></div></div>':'')+'</article>';
@@ -499,9 +502,10 @@ async function nexusOpsResolveAppeal(id,approve){if(!nexusOpsIsAdmin())return al
 async function nexusOpsSaveScouting(){try{const u=await nexusOpsNeedUser();const payload={profile_id:u.id,position:$('opsScoutPosition').value,platform:$('opsScoutPlatform').value,availability:$('opsScoutAvailability').value,status:$('opsScoutStatus').value,level_note:$('opsScoutLevel').value.trim()||null,bio:$('opsScoutBio').value.trim()||null,updated_at:new Date().toISOString()};const {error}=await supabase.from('scouting_profiles').upsert(payload,{onConflict:'profile_id'});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Disponibilidad de scouting actualizada.');}catch(e){nexusOpsMsg(e.message||e,true);}}
 async function nexusOpsRequestTrial(id){try{const u=await nexusOpsNeedUser();if(!nexusOpsIsDT())throw new Error('Solo los DT pueden enviar invitaciones.');const message=prompt('Mensaje para invitar a prueba:');if(!message||message.trim().length<5)return;const {error}=await supabase.from('scouting_requests').insert({scouting_profile_id:id,team_id:session.team,requested_by:u.id,message:message.trim()});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Invitación enviada.');}catch(e){nexusOpsMsg(e.message||e,true);}}
 async function nexusOpsCreateLoan(){try{const u=await nexusOpsNeedUser();if(!nexusOpsIsDT())throw new Error('Solo los DT pueden solicitar cesiones.');const player=$('opsLoanPlayer').value,toTeam=$('opsLoanTeam').value,limit=Math.max(1,Math.min(20,Number($('opsLoanLimit').value)||1));if(!player||!toTeam)throw new Error('Selecciona jugador y club receptor.');const start=$('opsLoanStart').value,end=$('opsLoanEnd').value;if(start&&end&&new Date(end)<=new Date(start))throw new Error('La fecha final debe ser posterior al inicio.');const {error}=await supabase.from('player_loans').insert({player_id:player,from_team_id:session.team,to_team_id:toTeam,requested_by:u.id,match_limit:limit,competition_id:$('opsLoanCompetition').value||null,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null,terms:$('opsLoanTerms').value.trim()||null});if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Solicitud de cesión enviada a revisión.');}catch(e){nexusOpsMsg(e.message||e,true);}}
-async function nexusOpsResolveLoan(id,approve){if(!nexusOpsIsAdmin())return alert('Solo administración puede resolver cesiones.');try{const {error}=await supabase.from('player_loans').update({status:approve?'approved':'rejected',reviewed_by:(await nexusOpsNeedUser()).id,reviewed_at:new Date().toISOString()}).eq('id',id);if(error)throw error;await nexusOpsLoad();nexusOpsMsg('Solicitud de cesión actualizada.');}catch(e){nexusOpsMsg(e.message||e,true);}}
+async function nexusOpsResolveLoan(id,approve){try{await nexusOpsNeedUser();const {data,error}=await supabase.rpc('nexus_review_player_loan',{p_loan_id:id,p_approve:approve});if(error)throw error;await nexusOpsLoad();nexusOpsMsg(data||'Solicitud de cesión actualizada.');}catch(e){nexusOpsMsg(e.message||e,true);}}
 async function nexusOpsReadNotification(id){try{const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id);if(error)throw error;await nexusOpsLoad();}catch(e){nexusOpsMsg(e.message||e,true);}}
 
+async function nexusOpsPublishMedia(){if(!nexusOpsIsAdmin())return alert('Solo administración puede publicar contenido oficial.');try{const u=await nexusOpsNeedUser(),competition=$('opsMediaCompetition').value,title=$('opsMediaTitle').value.trim(),url=$('opsMediaUrl').value.trim();if(!competition||title.length<3||!/^https:\/\//i.test(url))throw new Error('Selecciona competición, título y una URL HTTPS válida.');const schedule=$('opsMediaSchedule').value;const {error}=await supabase.from('competition_media').insert({competition_id:competition,created_by:u.id,media_type:$('opsMediaType').value,provider:$('opsMediaProvider').value,title,url,description:$('opsMediaDescription').value.trim()||null,scheduled_at:schedule?new Date(schedule).toISOString():null,published:$('opsMediaPublished').checked});if(error)throw error;$('opsMediaTitle').value='';$('opsMediaUrl').value='';$('opsMediaDescription').value='';await nexusOpsLoad();nexusOpsMsg('Contenido registrado correctamente.');}catch(e){nexusOpsMsg(e.message||e,true);}}
 </script></head>
 <body>
 
@@ -762,6 +766,7 @@ async function nexusOpsReadNotification(id){try{const {error}=await supabase.fro
 <button class="btn small primary" data-op-tab="overview" onclick="nexusOpsTab('overview')">Resumen</button>
 <button class="btn small" data-op-tab="rules" onclick="nexusOpsTab('rules')">Reglamentos</button>
 <button class="btn small" data-op-tab="announcements" onclick="nexusOpsTab('announcements')">Comunicados</button>
+<button class="btn small" data-op-tab="media" onclick="nexusOpsTab('media')">Prensa y directos</button>
 <button class="btn small" data-op-tab="discipline" onclick="nexusOpsTab('discipline')">Disciplina y apelaciones</button>
 <button class="btn small" data-op-tab="scouting" onclick="nexusOpsTab('scouting')">Scouting y pruebas</button>
 <button class="btn small" data-op-tab="loans" onclick="nexusOpsTab('loans')">Cesiones</button>
@@ -795,6 +800,11 @@ async function nexusOpsReadNotification(id){try{const {error}=await supabase.fro
 <div class="formgrid"><div><label>Competición</label><select id="opsAnnouncementCompetition"></select></div><div><label>Tipo</label><select id="opsAnnouncementType"><option value="general">General</option><option value="schedule">Calendario</option><option value="discipline">Disciplina</option><option value="registration">Inscripciones</option><option value="result">Resultados</option><option value="maintenance">Mantenimiento</option></select></div><div class="wide"><label>Título</label><input id="opsAnnouncementTitle" maxlength="160"></div><div class="wide"><label>Contenido</label><textarea id="opsAnnouncementBody" rows="4" maxlength="12000"></textarea></div><div><label><input id="opsAnnouncementPinned" type="checkbox"> Fijar comunicado</label></div><div><button class="btn primary" onclick="nexusOpsPublishAnnouncement()">Publicar comunicado</button></div></div>
 </div><div id="nexusOpsAnnouncementList"></div>
 </div>
+<div id="nexusOpsMedia" class="card ops-panel" style="display:none">
+<h2>Prensa y transmisiones oficiales</h2><p class="muted">Enlaces registrados y validados por administración. NEXUS no incrusta transmisiones no verificadas.</p>
+<div id="nexusOpsMediaCreate" class="card" style="display:none"><h3>Registrar transmisión o contenido</h3>
+<div class="formgrid"><div><label>Competición</label><select id="opsMediaCompetition"></select></div><div><label>Tipo</label><select id="opsMediaType"><option value="live_stream">Transmisión en vivo</option><option value="article">Artículo / noticia</option><option value="highlight">Resumen / mejores jugadas</option><option value="press_release">Comunicado de prensa</option></select></div><div><label>Plataforma</label><select id="opsMediaProvider"><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="kick">Kick</option><option value="website">Sitio web</option><option value="other">Otra</option></select></div><div><label>Título</label><input id="opsMediaTitle" maxlength="160"></div><div class="wide"><label>URL oficial HTTPS</label><input id="opsMediaUrl" type="url" placeholder="https://…"></div><div class="wide"><label>Descripción (opcional)</label><textarea id="opsMediaDescription" rows="3" maxlength="3000"></textarea></div><div><label>Fecha del directo (opcional)</label><input id="opsMediaSchedule" type="datetime-local"></div><div><label><input id="opsMediaPublished" type="checkbox"> Publicar inmediatamente</label></div><div><button class="btn primary" onclick="nexusOpsPublishMedia()">Guardar contenido</button></div></div></div>
+<div id="nexusOpsMediaList"></div></div>
 <div id="nexusOpsDiscipline" class="card ops-panel" style="display:none">
 <h2>Disciplina y apelaciones</h2><p class="muted">Expedientes vinculados a jugadores, clubes, partidos y competiciones. La evidencia se conserva como referencia y las decisiones requieren autoridad administrativa.</p>
 <div id="nexusOpsCaseCreate" class="card" style="display:none">
