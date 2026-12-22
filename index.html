@@ -805,4 +805,73 @@ body.npl-theme-christmas #appShell>header .brand .crest{border-color:#e1c17b!imp
   }catch(e){console.warn('NEXUS visual system:',e);}
 })();
 </script>
+
+<script id="npl-full-christmas-logo-fix">
+(function(){
+  function applyFullChristmasLogo(){
+    const hero=document.querySelector('#inicio .npl-hero img.home-crest');
+    const headerBox=document.querySelector('#appShell > header .brand .crest');
+    if(!hero||!headerBox)return false;
+    const logoSrc=hero.getAttribute('src')||hero.currentSrc||hero.src;
+    if(!logoSrc)return false;
+    let headerImg=headerBox.querySelector('img.npl-header-full-logo');
+    if(!headerImg){
+      headerImg=document.createElement('img');
+      headerImg.className='npl-header-full-logo';
+      headerImg.alt='NEXUS PRO LEAGUE';
+      headerImg.decoding='async';
+      headerImg.loading='eager';
+      headerBox.replaceChildren(headerImg);
+    }
+    if(headerImg.getAttribute('src')!==logoSrc)headerImg.setAttribute('src',logoSrc);
+    function decorate(img,kind){
+      let wrap=img.parentElement&&img.parentElement.classList.contains('npl-xmas-logo-wrap')?img.parentElement:null;
+      if(!wrap){
+        wrap=document.createElement('span');
+        wrap.className='npl-xmas-logo-wrap npl-xmas-'+kind;
+        img.parentNode.insertBefore(wrap,img);
+        wrap.appendChild(img);
+      }
+      wrap.classList.add('npl-xmas-'+kind);
+      if(!wrap.querySelector('.npl-xmas-hat')){
+        const hat=document.createElement('span');
+        hat.className='npl-xmas-hat';
+        hat.textContent='🎅';
+        hat.setAttribute('aria-hidden','true');
+        wrap.appendChild(hat);
+      }
+      if(!wrap.querySelector('.npl-xmas-holly')){
+        const holly=document.createElement('span');
+        holly.className='npl-xmas-holly';
+        holly.textContent='🌿🔴';
+        holly.setAttribute('aria-hidden','true');
+        wrap.appendChild(holly);
+      }
+      wrap.dataset.season='christmas';
+    }
+    decorate(hero,'hero');
+    decorate(headerImg,'header');
+    headerBox.classList.add('npl-xmas-header-box');
+    document.body.dataset.nplLogoFix='full-christmas-logo';
+    return true;
+  }
+  const css=document.createElement('style');
+  css.id='npl-full-christmas-logo-css';
+  css.textContent=
+    '.npl-xmas-logo-wrap{position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;line-height:0!important;vertical-align:middle!important}'+
+    '.npl-xmas-logo-wrap>img{display:block!important;object-fit:contain!important;max-width:100%!important;max-height:100%!important}'+
+    '.npl-xmas-hat{position:absolute!important;z-index:20!important;left:-9%!important;top:-19%!important;font-size:clamp(13px,2.2vw,24px)!important;line-height:1!important;transform:rotate(-17deg)!important;filter:drop-shadow(0 2px 3px #000)!important;pointer-events:none!important}'+
+    '.npl-xmas-holly{position:absolute!important;z-index:20!important;right:-10%!important;bottom:-5%!important;font-size:clamp(10px,1.6vw,18px)!important;line-height:1!important;transform:rotate(-12deg)!important;filter:drop-shadow(0 2px 3px #000)!important;pointer-events:none!important}'+
+    '#appShell>header .brand .crest.npl-xmas-header-box{overflow:visible!important}'+
+    '#appShell>header .brand .crest .npl-xmas-logo-wrap{width:44px!important;height:44px!important}'+
+    '#appShell>header .brand .crest img.npl-header-full-logo{width:44px!important;height:44px!important;max-width:none!important;max-height:none!important;border-radius:4px!important;filter:drop-shadow(0 2px 5px #000)!important}'+
+    '#appShell .npl-hero .npl-xmas-logo-wrap{width:clamp(116px,18vw,210px)!important;height:clamp(116px,18vw,210px)!important}'+
+    '@media(max-width:520px){#appShell>header .brand .crest .npl-xmas-logo-wrap{width:38px!important;height:38px!important}#appShell>header .brand .crest img.npl-header-full-logo{width:38px!important;height:38px!important}}';
+  document.head.appendChild(css);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyFullChristmasLogo,{once:true});
+  else applyFullChristmasLogo();
+  window.addEventListener('load',applyFullChristmasLogo,{once:true});
+  setTimeout(applyFullChristmasLogo,350);
+})();
+</script>
 </body></html>
