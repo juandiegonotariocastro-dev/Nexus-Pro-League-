@@ -21,6 +21,7 @@ begin
   select * into v_comp from public.competitions where id=p_competition_id for update;
   if not found then raise exception 'La competición no existe.'; end if;
   if v_comp.status='finished' and v_comp.champion_team_id is not null then
+    update public.competitions set finished_at=coalesce(finished_at,now()) where id=p_competition_id;
     return v_comp.champion_team_id;
   end if;
   select count(*) into v_team_count from public.competition_entries
