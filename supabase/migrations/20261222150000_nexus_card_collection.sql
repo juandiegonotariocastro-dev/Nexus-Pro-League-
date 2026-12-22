@@ -606,10 +606,20 @@ begin
   get diagnostics v_count=row_count;
   return v_count;
 end;$$;
+insert into public.nexus_card_wallets(profile_id,balance)
+select id,250 from public.profiles
+on conflict(profile_id) do nothing;
+insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id)
+select p.id,250,'Bono inicial de bienvenida a NEXUS Card Collection',null
+from public.profiles p
+where not exists(select 1 from public.nexus_card_credit_ledger l where l.profile_id=p.id and l.reason='Bono inicial de bienvenida a NEXUS Card Collection');
+
 create or replace function public.nexus_create_base_card_for_new_profile()
 returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_edition public.nexus_card_editions%rowtype;
 begin
+  insert into public.nexus_card_wallets(profile_id,balance) values(new.id,250) on conflict(profile_id) do nothing;
+  insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id) values(new.id,250,'Bono inicial de bienvenida a NEXUS Card Collection',null) on conflict do nothing;
   select * into v_edition from public.nexus_card_editions
   where status='active' and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
   order by created_at desc limit 1;
