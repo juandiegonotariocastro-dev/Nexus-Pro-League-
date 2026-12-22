@@ -1,7 +1,7 @@
 /* NEXUS CARD COLLECTION — themed player cards, packs, album and peer market. */
 (function(){
   const $=id=>document.getElementById(id);
-  const state={userId:null,wallet:0,editions:[],packs:[],cards:[],inventory:[],listings:[],players:[],editionById:new Map(),cardById:new Map(),busy:false};
+  const state={userId:null,wallet:0,editions:[],packs:[],cards:[],inventory:[],listings:[],history:[],players:[],editionById:new Map(),cardById:new Map(),busy:false};
   const escCard=s=>typeof esc==='function'?esc(String(s??'')):String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt=n=>new Intl.NumberFormat('es-MX').format(Number(n)||0);
   const rarityLabel={normal:'Normal',silver:'Plata',gold:'Oro',elite:'Élite',totw:'Equipo de la semana',mvp:'MVP',legend:'Leyenda',champion:'Campeón',event:'Especial de evento'};
@@ -30,6 +30,7 @@
     const edSelect=$('nexusCardsAdminEdition');if(edSelect){const value=edSelect.value;edSelect.innerHTML=state.editions.map(e=>'<option value="'+escCard(e.id)+'">'+escCard(e.title)+'</option>').join('');if(state.editions.some(e=>e.id===value))edSelect.value=value;}
     const packSelect=$('nexusCardsPackEdition');if(packSelect){const value=packSelect.value;packSelect.innerHTML=state.editions.map(e=>'<option value="'+escCard(e.id)+'">'+escCard(e.title)+'</option>').join('');if(state.editions.some(e=>e.id===value))packSelect.value=value;}
     const admin=$('nexusCardsAdmin');if(admin)admin.style.display=session?.role==='admin'?'':'none';
+    const history=$('nexusCardsHistory');if(history)history.innerHTML=state.history.map(x=>'<div class="player"><div><b>'+(x.record_type==='transaction'?(x.transaction_type==='market'?'Compra/venta de carta':'Sobre abierto'):(x.transfer_type==='market'?'Transferencia de mercado':'Carta añadida a colección'))+'</b><small>'+new Date(x.created_at).toLocaleString('es-MX')+'</small></div><span class="pill">'+(x.record_type==='transaction'?fmt(x.amount_credits)+' créditos':(x.previous_owner_id?'Transferida':'Nueva'))+'</span></div>').join('')||'<p class="muted">Tu historial aparecerá aquí cuando obtengas o transfieras cartas.</p>';
     const status=$('nexusCardsStatus');if(status)status.textContent=state.userId?'Colección sincronizada':'Inicia sesión para abrir sobres, comprar y administrar tu colección.';
   }
   async function load(){
@@ -46,14 +47,16 @@
       state.editions=e.data||[];state.packs=p.data||[];state.cards=c.data||[];state.players=players.data||[];
       state.editionById=new Map(state.editions.map(x=>[x.id,x]));state.cardById=new Map(state.cards.map(x=>[x.id,x]));
       if(state.userId){
-        const [w,i,l]=await Promise.all([
+        const [w,i,l,t,hist]=await Promise.all([
           supabase.from('nexus_card_wallets').select('balance').eq('profile_id',state.userId).maybeSingle(),
           supabase.from('nexus_card_inventory').select('id,owner_profile_id,player_card_id,acquired_via,acquired_at').eq('owner_profile_id',state.userId).order('acquired_at',{ascending:false}).limit(500),
-          supabase.from('nexus_card_market_listings').select('id,inventory_id,seller_profile_id,price_credits,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100)
+          supabase.from('nexus_card_market_listings').select('id,inventory_id,seller_profile_id,price_credits,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100),
+          supabase.from('nexus_card_transactions').select('id,inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type,created_at').or('buyer_profile_id.eq.'+state.userId+',seller_profile_id.eq.'+state.userId).order('created_at',{ascending:false}).limit(100),
+          supabase.from('nexus_card_ownership_history').select('id,inventory_id,previous_owner_id,new_owner_id,transfer_type,created_at').or('previous_owner_id.eq.'+state.userId+',new_owner_id.eq.'+state.userId).order('created_at',{ascending:false}).limit(100)
         ]);
-        if(w.error)throw w.error;if(i.error)throw i.error;if(l.error)throw l.error;
-        state.wallet=w.data?.balance||0;state.inventory=i.data||[];state.listings=l.data||[];
-      }else{state.wallet=0;state.inventory=[];const l=await supabase.from('nexus_card_market_listings').select('id,inventory_id,seller_profile_id,price_credits,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100);if(l.error)throw l.error;state.listings=l.data||[];}
+        if(w.error)throw w.error;if(i.error)throw i.error;if(l.error)throw l.error;if(t.error)throw t.error;if(hist.error)throw hist.error;
+        state.wallet=w.data?.balance||0;state.inventory=i.data||[];state.listings=l.data||[];state.history=(hist.data||[]).map(x=>({...x,record_type:'ownership'})).concat((t.data||[]).map(x=>({...x,record_type:'transaction'}))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+      }else{state.wallet=0;state.inventory=[];state.history=[];const l=await supabase.from('nexus_card_market_listings').select('id,inventory_id,seller_profile_id,price_credits,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100);if(l.error)throw l.error;state.listings=l.data||[];}
       const ids=[...new Set(state.listings.map(x=>x.inventory_id))];
       if(ids.length){const {data,error}=await supabase.from('nexus_card_inventory').select('id,owner_profile_id,player_card_id,acquired_via,acquired_at').in('id',ids);if(error)throw error;for(const item of data||[])if(!state.inventory.some(x=>x.id===item.id))state.inventory.push(item);}
       render();
