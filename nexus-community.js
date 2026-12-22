@@ -12,12 +12,14 @@
   function renderScouting(){
     const list=$('nexusScoutingList');if(!list)return;
     const byId=new Map(state.directory.map(p=>[p.id,p]));
-    list.innerHTML=state.profiles.map(p=>{
+    const posFilter=$('nexusScoutPositionFilter')?.value||'',platformFilter=$('nexusScoutPlatformFilter')?.value||'',query=($('nexusScoutSearch')?.value||'').toLowerCase();
+    list.innerHTML=state.profiles.filter(p=>{const player=byId.get(p.profile_id)||{};return (!posFilter||p.position===posFilter)&&(!platformFilter||p.platform===platformFilter)&&(!query||String(player.gamertag||'').toLowerCase().includes(query)||String(player.team_name||'').toLowerCase().includes(query));}).map(p=>{
       const player=byId.get(p.profile_id)||{};
       const team=player.team_name?'<span class="pill">'+eh(player.team_name)+'</span>':'';
       const action=session?.role==='dt'&&session.team?'<button class="btn primary small" onclick="nexusCommunityRequestTryout(\''+p.id+'\')">Solicitar prueba</button>':'';
       const availability={trial_only:'Solo pruebas',weekends:'Fines de semana',evenings:'Por las noches',available:'Disponible'}[p.availability]||'Disponible';
-      return card(player.gamertag||'Jugador NEXUS',p.position+' · '+String(p.platform||'').toUpperCase()+' · '+availability,'<p>'+eh(p.bio||'Jugador disponible para ser observado por clubes NEXUS.')+'</p><p class="muted">'+eh(p.level_note||'Nivel por confirmar')+' '+team+'</p>',action);
+      const avatar=safeUrl(player.avatar_url);const photo=avatar?'<img class="npl-scout-avatar" src="'+eh(avatar)+'" alt="Avatar de '+eh(player.gamertag||'jugador')+'" loading="lazy">':'';
+      return card(player.gamertag||'Jugador NEXUS',p.position+' · '+String(p.platform||'').toUpperCase()+' · '+availability,'<div class="npl-scout-player">'+photo+'<p>'+eh(p.bio||'Jugador disponible para ser observado por clubes NEXUS.')+'</p></div><p class="muted">'+eh(p.level_note||'Nivel por confirmar')+' '+team+'</p>',action);
     }).join('')||'<div class="empty">Todavía no hay perfiles de scouting activos. Los jugadores pueden publicar su ficha desde su cuenta.</div>';
     const form=$('nexusScoutingForm');if(form)form.style.display=state.userId&&['player','dt'].includes(session?.role)?'':'none';
     if(state.ownProfile){
@@ -150,6 +152,7 @@
   if(typeof originalRender==='function')window.renderAll=function(){originalRender();render();};
   const originalPermissions=window.applyPermissions;
   if(typeof originalPermissions==='function')window.applyPermissions=function(){originalPermissions();document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view))b.style.display='';});if(typeof nexusRefreshNavGroups==='function')nexusRefreshNavGroups();};
+  $('nexusScoutPositionFilter')?.addEventListener('change',renderScouting);$('nexusScoutPlatformFilter')?.addEventListener('change',renderScouting);$('nexusScoutSearch')?.addEventListener('input',renderScouting);
   window.nexusCommunitySaveProfile=saveProfile;window.nexusCommunityPauseProfile=pauseProfile;window.nexusCommunityRequestTryout=requestTryout;window.nexusCommunityRespond=respond;window.nexusCommunityPublishMedia=publishMedia;window.nexusCommunityLoad=load;
   document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view)){const use=b.querySelector('use');if(use)use.setAttribute('href','#npl-icon-'+({scouting:'players',noticias:'league',transmisiones:'cup',prensa:'league'}[b.dataset.view]));}});
   load();
