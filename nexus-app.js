@@ -365,7 +365,7 @@ function nexusDecorateInterface(){
     const label=button.textContent.trim();
     button.innerHTML='<svg class="npl-nav-icon" aria-hidden="true"><use href="#npl-icon-'+icon+'"></use></svg><span>'+label+'</span>';
   });
-  document.querySelectorAll('main .view h1').forEach(h=>nexusAddBrandCrest(h,'npl-module-crest'));
+  document.querySelectorAll('main .view h1').forEach(h=>{if(!h.closest('.npl-hero'))nexusAddBrandCrest(h,'npl-module-crest');});
   document.querySelectorAll('main .view .card > h2,main .view .home-feature h3,main .view .card > .row > h3').forEach(h=>nexusAddBrandCrest(h,'npl-card-crest'));
   nexusApplySeasonalTheme();
 }
@@ -387,6 +387,7 @@ function show(id){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.view));
 nexusDecorateInterface();
 nexusRefreshNavGroups();
+setInterval(nexusApplySeasonalTheme,60*60*1000);
 function nexusUpdateMexicoClock(){
   const el=$('nexusMexicoClock');if(!el)return;
   try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
