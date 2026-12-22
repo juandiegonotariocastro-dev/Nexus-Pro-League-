@@ -105,7 +105,7 @@
     const code=$('nexusCardsCardCode').value.trim(),profile=$('nexusCardsAdminPlayer').value,editionId=$('nexusCardsCardEdition').value;
     const overall=Number($('nexusCardsOverall').value),position=$('nexusCardsPosition').value,rarity=$('nexusCardsRarity').value,cardType=$('nexusCardsType').value,sourceType=$('nexusCardsSourceType').value,sourceRef=$('nexusCardsSourceRef').value.trim();
     if(!code||!profile||!editionId||!Number.isInteger(overall)||overall<1||overall>99)return alert('Completa los datos de la carta.');
-    if(cardType!=='base'&&sourceRef.length<3)return alert('Las cartas especiales necesitan una referencia verificable de partido, premio, competición o evento.');
+    if(cardType!=='base'&&(sourceRef.length<3||sourceType==='manual'))return alert('Las cartas especiales necesitan una fuente y referencia verificable de partido, premio, competición o evento.');
     let stats={};try{stats=JSON.parse($('nexusCardsStats').value||'{}');if(!stats||Array.isArray(stats)||typeof stats!=='object')throw new Error();}catch(_){return alert('Las estadísticas deben ser un objeto JSON válido.');}
     const e=edition(editionId);if(!e.id)return alert('Selecciona una edición válida.');
     const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:editionId,card_code:code,edition_title_snapshot:e.title,theme_key_snapshot:e.theme_key,visual_config_snapshot:e.visual_config||{},card_type:cardType,rarity,overall,position,stats,source_type:sourceType,source_ref:sourceRef||null,is_active:true});
