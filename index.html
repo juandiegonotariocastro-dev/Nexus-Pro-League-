@@ -679,4 +679,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #appShell .npl-hero{background:radial-gradient(ellipse at 50% 25%,rgba(18,65,112,.32),transparent 65%),linear-gradient(135deg,#07111f,#0b1523 58%,#10121d)!important;background-image:radial-gradient(ellipse at 50% 25%,rgba(18,65,112,.32),transparent 65%),linear-gradient(135deg,#07111f,#0b1523 58%,#10121d)!important}
 #appShell .npl-hero:before,#appShell .npl-hero:after{background:none!important;background-image:none!important;content:none!important}
 #appShell .npl-hero img.home-crest{width:154px!important;height:154px!important;object-fit:cover!important;display:block!important;margin:0 auto 18px!important;border-radius:8px!important}
-</style></body></html>
+</style>
+<style id="npl-home-logo-count-fix">
+/* En Inicio solo se conserva el escudo de cabecera y el escudo principal del hero. */
+#appShell #inicio .home-feature-grid .section-brand>.module-crest,
+#appShell #inicio .home-feature-grid .section-brand>img.module-crest{display:none!important}
+</style>
+</body></html>
