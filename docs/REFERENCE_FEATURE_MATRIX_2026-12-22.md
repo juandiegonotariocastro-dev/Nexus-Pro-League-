@@ -67,3 +67,28 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 ## Estado de publicación
 
 Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosystem` y en el PR #3. Las migraciones operativas, de comunidad/divisiones, formatos de torneo, penales, campeón suizo y notificaciones se probaron dentro de transacciones; los esquemas, triggers, políticas RLS y RPC quedaron aplicados al proyecto Supabase. También se ejecutaron pruebas transaccionales con datos ficticios y rollback para eliminación directa, byes, avance, penales, dos rondas suizas, ascenso y descenso. La página pública no se ha desplegado con estos cambios y el PR no se ha fusionado.
+
+
+## Actualización de implementación — 22 de diciembre de 2026
+
+### Capacidades añadidas en la rama de desarrollo
+
+- **Comparador de jugadores:** integrado junto a las estadísticas de temporada. Compara goles, asistencias, G+A, MVP, porterías imbatidas registradas y cantidad de registros estadísticos, usando `player_match_stats` y perfiles existentes. No genera puntuaciones estimadas ni crea perfiles nuevos.
+- **Centro de partidos:** vista integrada en Liga/Competición con filtros para todos, en vivo, programados y finalizados. Lee `matches`, nombres de competiciones y rondas; el estado EN VIVO solo se muestra cuando el estado almacenado corresponde a un partido en curso.
+- **Historial de campeones:** añadido al palmarés existente. Solo muestra competiciones con `status='finished'` y `champion_team_id` registrado; incluye temporada y fecha cuando están disponibles.
+- **Historial de transferencias:** se amplió el panel existente de Mercado, sin crear otra tabla ni otro flujo. Ahora permite buscar por jugador/club y filtrar por estado y tipo de movimiento; consulta los 100 movimientos recientes.
+
+### Validación de esta actualización
+
+- `src/index.js` e `index.html` quedaron sincronizados en `feature/global-pro-clubs-ecosystem`.
+- El módulo Worker y los dos scripts inline de la página pasaron comprobación sintáctica después de cada actualización.
+- No se añadieron migraciones ni se modificaron datos de producción para estas cuatro mejoras.
+- Los cambios permanecen en el PR #3, en borrador; no se fusionaron ni desplegaron. La validación de sintaxis no sustituye las pruebas funcionales en navegador con datos reales.
+
+### Pendientes que siguen bloqueando una declaración de plataforma completa
+
+- Motor de doble eliminación y playoffs después de grupos.
+- Fixtures funcionales aislados para todos los formatos y cierre de temporada.
+- Reconciliación del historial de migraciones de Supabase antes de futuros despliegues.
+- Revisión de RLS/RPC, funciones `SECURITY DEFINER`, claves foráneas sin índice y protección de contraseñas filtradas.
+- Pruebas de interfaz móvil, permisos por rol, flujos de reclamación y errores de red.
