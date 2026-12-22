@@ -771,10 +771,30 @@ body.npl-theme-christmas #appShell>header .brand .crest{border-color:#e1c17b!imp
         const originalBrandSrc=centerBrand?.getAttribute('src')||centerBrand?.currentSrc||centerBrand?.src||'';
         themedLogo.src=originalBrandSrc||crestUrl;themedLogo.alt='Logotipo completo original NEXUS PRO LEAGUE con detalle navideño';themedLogo.decoding='async';themedLogo.loading='eager';themedLogo.setAttribute('role','img');
         themedLogo.classList.add('npl-original-full-crest');
+        // Ambos puntos de marca reutilizan el mismo archivo de escudo original del hero; la decoración navideña se superpone sin redibujar ni sustituir el logo.
+        const decorateOriginalCrest=(img,kind)=>{
+          if(!img)return;
+          let wrap=img.parentElement?.classList?.contains('npl-seasonal-crest-wrap')?img.parentElement:null;
+          if(!wrap){wrap=document.createElement('span');wrap.className='npl-seasonal-crest-wrap npl-seasonal-crest-'+kind;img.parentNode?.insertBefore(wrap,img);wrap.appendChild(img);}
+          wrap.classList.add('npl-seasonal-crest-'+kind);
+          let hat=wrap.querySelector('.npl-seasonal-hat');if(!hat){hat=document.createElement('span');hat.className='npl-seasonal-hat';hat.textContent='🎅';hat.setAttribute('aria-hidden','true');wrap.appendChild(hat);}
+          let holly=wrap.querySelector('.npl-seasonal-holly');if(!holly){holly=document.createElement('span');holly.className='npl-seasonal-holly';holly.textContent='🌿🔴';holly.setAttribute('aria-hidden','true');wrap.appendChild(holly);}
+          wrap.dataset.season=theme;
+        };
+        if(centerBrand){centerBrand.src=originalBrandSrc||crestUrl;decorateOriginalCrest(centerBrand,'center');}
         if(themedLogo.parentElement!==brandBox)brandBox.replaceChildren(themedLogo);
+        decorateOriginalCrest(themedLogo,'header');
         brandBox.classList.add('npl-christmas-logo');
         brandBox.setAttribute('aria-label','Logotipo completo original NEXUS PRO LEAGUE con detalle navideño');
-        if(!document.getElementById('nplOriginalHeaderCrestStyle')){const st=document.createElement('style');st.id='nplOriginalHeaderCrestStyle';st.textContent='#appShell>header .brand .crest.npl-christmas-logo{position:relative!important;overflow:visible!important}#appShell>header .brand .crest.npl-christmas-logo:after{content:"🎅";position:absolute;right:-6px;top:-8px;font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px #000);z-index:3;pointer-events:none}#appShell>header .brand .crest img.npl-original-full-crest{width:46px!important;height:46px!important;object-fit:contain!important;border-radius:5px;filter:drop-shadow(0 2px 5px #000)!important}@media(max-width:520px){#appShell>header .brand .crest img.npl-original-full-crest{width:34px!important;height:34px!important}}';document.head.appendChild(st);}
+        if(!document.getElementById('nplOriginalHeaderCrestStyle')){const st=document.createElement('style');st.id='nplOriginalHeaderCrestStyle';st.textContent='#appShell>header .brand .crest.npl-christmas-logo{position:relative!important;overflow:visible!important}
+.npl-seasonal-crest-wrap{position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;overflow:visible!important;line-height:0!important}
+.npl-seasonal-crest-wrap>img{display:block!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+.npl-seasonal-hat{position:absolute!important;z-index:5!important;left:-8%!important;top:-17%!important;font-size:clamp(13px,2vw,22px)!important;line-height:1!important;transform:rotate(-18deg)!important;filter:drop-shadow(0 2px 2px #000)!important;pointer-events:none!important}
+.npl-seasonal-holly{position:absolute!important;z-index:5!important;right:-9%!important;bottom:0!important;font-size:clamp(10px,1.5vw,17px)!important;line-height:1!important;transform:rotate(-12deg)!important;filter:drop-shadow(0 2px 2px #000)!important;pointer-events:none!important}
+#appShell>header .brand .crest .npl-seasonal-crest-wrap{width:46px!important;height:46px!important}
+#appShell .npl-hero .npl-seasonal-crest-wrap{width:clamp(120px,18vw,210px)!important;height:clamp(120px,18vw,210px)!important}
+@media(max-width:520px){#appShell>header .brand .crest .npl-seasonal-crest-wrap{width:40px!important;height:40px!important}#appShell .npl-hero .npl-seasonal-crest-wrap{width:116px!important;height:116px!important}}
+@media(prefers-reduced-motion:reduce){.npl-seasonal-hat,.npl-seasonal-holly{animation:none!important}}#appShell>header .brand .crest.npl-christmas-logo:after{content:"🎅";position:absolute;right:-6px;top:-8px;font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px #000);z-index:3;pointer-events:none}#appShell>header .brand .crest img.npl-original-full-crest{width:46px!important;height:46px!important;object-fit:contain!important;border-radius:5px;filter:drop-shadow(0 2px 5px #000)!important}@media(max-width:520px){#appShell>header .brand .crest img.npl-original-full-crest{width:34px!important;height:34px!important}}';document.head.appendChild(st);}
       }
       let ribbon=document.getElementById('nplSeasonalRibbon');
       if(!ribbon){ribbon=document.createElement('div');ribbon.id='nplSeasonalRibbon';const header=document.querySelector('#appShell > header');if(header)header.insertAdjacentElement('afterend',ribbon);else document.querySelector('#appShell')?.prepend(ribbon);}
