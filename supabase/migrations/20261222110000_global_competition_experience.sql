@@ -209,6 +209,8 @@ begin
         case when m.away_goals>m.home_goals then 3 when m.away_goals=m.home_goals then 1 else 0 end,
         m.away_goals,m.home_goals
       from public.matches m where m.competition_id=v_source.id and m.status='finished'
+      union all
+      select b.team_id,0,b.bye_points,0,0 from public.competition_swiss_byes b where b.competition_id=v_source.id
     ) x on x.team_id=ce.team_id
     where ce.competition_id=v_source.id and ce.status='registered'
     group by ce.team_id
@@ -240,6 +242,8 @@ begin
         case when away_goals>home_goals then 3 when away_goals=home_goals then 1 else 0 end,
         away_goals,home_goals
       from public.matches where competition_id=v_source.id and status='finished'
+      union all
+      select b.team_id,0,b.bye_points,0,0 from public.competition_swiss_byes b where b.competition_id=v_source.id
     ) x on x.team_id=ce.team_id
     where ce.competition_id=v_source.id and ce.status='registered'
     group by ce.team_id
