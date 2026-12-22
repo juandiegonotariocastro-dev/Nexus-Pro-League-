@@ -1488,7 +1488,7 @@ function nexusEventParts(event,leagueKey){
  return {id:event?.id||'',leagueKey,date:nexusEventDate(event?.date||comp?.date),state:String(comp?.status?.type?.state||event?.status?.type?.state||'').toLowerCase(),status:String(comp?.status?.type?.name||event?.status?.type?.name||'').toLowerCase(),names,round,season:event?.season||null,raw:event};
 }
 function nexusIsFinalEvent(item,kind){
- const text=(item.round+' '+item.names.join(' ')).toLowerCase();
+ const text=(item.leagueKey+' '+item.round+' '+item.names.join(' ')).toLowerCase();
  if(kind==='champions')return /final/.test(text)&&/(champions|uefa|ucl)/.test(text);
  if(kind==='ligamx')return /final/.test(text)&&/(liga mx|ligamx|mex\.1|apertura|clausura)/.test(text);
  return false;
