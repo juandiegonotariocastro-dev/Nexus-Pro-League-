@@ -430,6 +430,21 @@ body.npl-theme-christmas .npl-module-crest,body.npl-theme-christmas .npl-card-cr
 @media(max-width:520px){#nplSeasonalRibbon{font-size:10px;letter-spacing:.08em;min-height:34px;padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){#nexusSeasonalAtmosphere:before,#nexusSeasonalAtmosphere:after{animation:none!important}}
 
+
+/* Inspiración estacional TICOPA: cambiar la atmósfera completa sin perder la marca NEXUS */
+body.npl-theme-christmas{--bg:#07130f;--panel:#0d2119;--panel2:#142c21;--line:#315540;--gold:#f2ce83;--red:#c83b4d;--cyan:#75c99e;background:radial-gradient(ellipse at 12% 0%,rgba(139,35,53,.22),transparent 36%),radial-gradient(ellipse at 88% 4%,rgba(27,112,69,.24),transparent 38%),linear-gradient(180deg,#07130f,#080d18 68%)}
+body.npl-theme-christmas header{background:linear-gradient(100deg,rgba(8,23,17,.97),rgba(25,18,27,.96),rgba(8,23,17,.97));border-bottom-color:#7b3542}
+body.npl-theme-christmas .card{background:linear-gradient(145deg,#10251b,#0b1916);border-color:#315540;box-shadow:inset 0 0 0 1px rgba(242,206,131,.055),0 8px 24px rgba(0,0,0,.16)}
+body.npl-theme-christmas .npl-hero{background:linear-gradient(135deg,rgba(17,44,31,.94),rgba(37,20,30,.9));border-color:rgba(242,206,131,.48)}
+body.npl-theme-christmas .crest{border-color:#b68b53;box-shadow:0 0 18px rgba(200,59,77,.2),0 0 22px rgba(38,130,78,.15)}
+body.npl-theme-christmas button:not(.gold){border-color:rgba(117,201,158,.38)}
+body.npl-theme-christmas .btn.gold{background:linear-gradient(110deg,#a52b40,#d0a75c);border:1px solid #e5c47d;color:#fff}
+body.npl-theme-christmas #nplSeasonalRibbon{background:linear-gradient(100deg,#671d2c,#a52b40 36%,#145b3b 74%,#092e20);border-color:rgba(242,206,131,.55);box-shadow:0 7px 24px rgba(0,0,0,.28)}
+body.npl-theme-christmas #nexusSeasonalAtmosphere{opacity:.24!important}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,#fff 1.3px,transparent 2.4px),radial-gradient(circle,rgba(255,255,255,.85) 1px,transparent 2px);background-size:58px 64px,91px 103px;background-position:0 0,29px 37px}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:after{background-image:linear-gradient(115deg,transparent 47%,rgba(190,37,57,.28) 48%,transparent 50%),linear-gradient(65deg,transparent 47%,rgba(24,137,78,.26) 48%,transparent 50%);background-size:145px 165px,185px 205px}
+body.npl-theme-christmas h1,body.npl-theme-christmas h2{ text-shadow:0 0 18px rgba(200,59,77,.13)}
+
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
