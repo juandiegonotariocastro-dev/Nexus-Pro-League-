@@ -83,7 +83,7 @@
     if(error)return alert(error.message);
     const cards=Array.isArray(data)?data:[];
     await load();
-    if(cards.length){const content=cards.map(x=>{const c=state.cardById.get(x.player_card_id);return c?cardMarkup(c,null):'<div class="card">'+escCard(x.card_code)+' · '+escCard(rarityLabel[x.rarity]||x.rarity)+'</div>';}).join('');const modal=document.createElement('div');modal.className='npl-pack-reveal';modal.innerHTML='<div class="npl-pack-reveal-panel"><button class="btn" onclick="this.closest(\'.npl-pack-reveal\').remove()">Cerrar ✕</button><h2>¡Sobre abierto!</h2><div class="npl-pack-reveal-cards">'+content+'</div></div>';document.body.appendChild(modal);}
+    if(cards.length){const content=cards.map(x=>{const c=state.cardById.get(x.player_card_id);return c?cardMarkup(c,null):'<div class="card">'+escCard(x.card_code)+' · '+escCard(rarityLabel[x.card_rarity]||x.card_rarity)+'</div>';}).join('');const modal=document.createElement('div');modal.className='npl-pack-reveal';modal.innerHTML='<div class="npl-pack-reveal-panel"><button class="btn" onclick="this.closest(\'.npl-pack-reveal\').remove()">Cerrar ✕</button><h2>¡Sobre abierto!</h2><div class="npl-pack-reveal-cards">'+content+'</div></div>';document.body.appendChild(modal);}
   }
   async function listCard(id){
     if(!state.userId)return alert('Inicia sesión para publicar una carta.');
