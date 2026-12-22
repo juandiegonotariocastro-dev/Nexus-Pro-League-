@@ -19,6 +19,7 @@ Esta auditoría reúne las referencias compartidas por el propietario de NEXUS. 
 | VFL | https://the-vfl.com/ | La URL proporcionada no pudo asociarse con certeza a una plataforma 11v11 EA FC Pro Clubs durante esta revisión. Los resultados encontrados para otras entidades llamadas VFL describen una liga de otro videojuego/deporte. | No importar funciones hasta resolver la identidad exacta del sitio compartido. |
 | LigaPRO | https://ligapro.club/ | Torneos y ligas, rankings, estadísticas avanzadas, gestión de club, DT/SubDT, roster, reportes asistidos por IA, progresión/tiers, actividad en vivo, mercado/scouting, hubs, anuncios, sanciones y reglamentos. | Alta para las funciones anunciadas en su web; algunos indicadores públicos aparecían en cero, así que no prueban actividad real. |
 | LigaPRO (segundo enlace) | https://share.google/PA4IHStIF4UOJqsGO | No se pudo resolver inequívocamente el destino. | Pendiente de identificación; no atribuir funciones. |
+| GO LATIN | https://go-latin.com/home | Centro de partidos y Live Center, ligas/divisiones (Clásica, Next, Premier, MX y Relámpago), calendario y resultados, rankings, perfiles de jugadores, directorio de clubes, mercado/transferencias, agentes libres, cesiones, reglamentos, cartas/coleccionables y contenido comunitario. | Alta para los módulos visibles y las páginas internas que respondieron; auditoría parcial: algunas rutas cargan datos dinámicos y devolvieron estados de sesión expirada o contenido incompleto. No asumir como verificados todos sus flujos transaccionales. |
 | LigaPRO MX (homónimo) | https://ligapro.com.mx/ | Herramientas generales de administración de ligas, categorías, grupos, sedes, calendario, resultados, estadísticas y branding. | No asumir relación con ligapro.club; es una entidad distinta. |
 
 ## Inventario NEXUS verificado en la rama de trabajo
@@ -107,3 +108,43 @@ Estas brechas se deducen al comparar el inventario anterior con las capacidades 
 - VFL enlace aportado: https://the-vfl.com/
 - LigaPRO: https://ligapro.club/
 - LigaPRO MX (homónimo separado): https://ligapro.com.mx/
+
+## Auditoría directa adicional: GO LATIN
+
+Se accedió a la web pública mediante recuperación directa de páginas, no solo a través de resultados de búsqueda. Se revisaron la portada, torneos, ficha pública de liga, historial de fichajes, cesiones, reglamento y perfiles de ejemplo.
+
+- Portada: https://go-latin.com/home
+- Torneos: https://go-latin.com/torneos
+- Liga pública de ejemplo: https://go-latin.com/ver-liga-publico/2116
+- Historial de fichajes: https://go-latin.com/historico-fichajes
+- Historial de cesiones: https://go-latin.com/historial-cesiones
+- Reglamento: https://go-latin.com/reglamento-contacto
+- Perfil de jugador de ejemplo: https://go-latin.com/jugador/3377
+
+La revisión confirma una estructura de divisiones y partidos, perfiles con estadísticas y valoraciones, transferencias, cesiones, reglamento, coleccionables y contenido. El reglamento visible organiza 36 reglas en cinco artículos. Algunas páginas de jugadores, partidos en vivo y tiendas no entregaron contenido interno estable; no se dan por auditadas al completo.
+
+## Implementación iniciada en la rama de trabajo
+
+Se añadió al HTML servido por Cloudflare Worker y al archivo fuente index.html un Centro competitivo NEXUS integrado como vista de la aplicación (no como una segunda plataforma). Incluye interfaces para:
+
+- Reglamento versionado y aceptación por perfil.
+- Comunicados oficiales por competición.
+- Expedientes disciplinarios, decisiones y apelaciones.
+- Fichas voluntarias de scouting y solicitudes de prueba.
+- Solicitudes de cesión temporal.
+- Notificaciones internas.
+- Prensa, artículos, resúmenes y enlaces de transmisiones oficiales.
+
+Migraciones nuevas en la rama:
+- supabase/migrations/20261222100000_nexus_competition_operations_hub.sql
+- supabase/migrations/20261222110000_competition_media_and_workflows.sql
+
+La cesión se resuelve mediante una función que autoriza al DT del club receptor o a administración. Las sanciones decididas se sincronizan con los campos activos existentes profiles.red_card_ban, red_card_reason, red_card_date y red_card_source; el expediente conserva el historial y no crea un segundo contador de suspensiones.
+
+## Validación y límites actuales
+
+- El JavaScript completo de la página servida por el Worker pasó validación sintáctica.
+- src/index.js e index.html quedaron sincronizados en la rama para que el Worker entregue la misma interfaz.
+- Las dos migraciones nuevas se ejecutaron en una transacción de prueba con ROLLBACK; se verificó después que las tablas nuevas no existen en la base de producción. Por tanto, las funciones de base de datos todavía no están activas en producción.
+- No se fusionó ni desplegó la rama.
+- Siguen pendientes el motor de llaves de eliminación directa/doble eliminación, emparejamientos Swiss, cierre de temporada y ascensos/descensos automáticos, feed social moderado y pruebas integrales de cada flujo. No se presentan como terminados.
