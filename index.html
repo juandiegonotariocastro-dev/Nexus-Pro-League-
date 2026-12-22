@@ -395,6 +395,18 @@ body.npl-theme-legends{--npl-event-accent:#d59a57;--npl-event-glow:rgba(213,154,
 body[class*="npl-theme-"] #appShell>header{border-bottom-color:var(--npl-event-accent,#24466d);box-shadow:0 5px 24px var(--npl-event-glow,transparent)}
 body[class*="npl-theme-"] .npl-hero{border-color:var(--npl-event-accent,#24466d);box-shadow:0 0 28px var(--npl-event-glow,transparent)}
 body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-event-glow,rgba(53,153,226,.25)))}
+
+/* Presentación protegida: mantiene la identidad y la temporada aunque falle un servicio externo */
+main .view .card h2,main .view .card h3,#myTeamPanel .card h2,#myTeamPanel .card h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(100deg,#f4f7ff 12%,#82caff 37%,#f2c86f 55%,#f4f7ff 78%);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nplTitleShine 9s linear infinite}
+#nexusSeasonalAtmosphere{z-index:2!important;opacity:.13!important}
+body.npl-theme-christmas .card{border-color:rgba(37,145,91,.42)}
+body.npl-theme-christmas .btn.gold{background:linear-gradient(110deg,#b83248,#e3b65b);border-color:#e3b65b;color:#fff}
+body.npl-theme-newyear .card{border-color:rgba(213,174,78,.45)}
+body.npl-theme-newyear .btn.gold{background:linear-gradient(110deg,#d5ae4e,#76bce8);border-color:#e6c46e;color:#08111d}
+body.npl-theme-mexico-match .card,body.npl-theme-mexico .card{border-color:rgba(21,155,104,.45)}
+body.npl-theme-world-cup .card{border-color:rgba(213,174,78,.5)}
+body.npl-theme-champions-final .card{border-color:rgba(108,143,240,.5)}
+body.npl-theme-liga-mx-final .card{border-color:rgba(208,169,78,.5)}
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
@@ -646,4 +658,35 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 
 <script defer src="./nexus-app.js"></script>
 </div>
+
+<script>
+(function(){
+  try{
+    const logo=document.querySelector('.home-crest');
+    const src=logo?(logo.currentSrc||logo.src):'/favicon.svg';
+    const add=(h,kind)=>{
+      if(!h||h.querySelector(':scope > .npl-brand-crest')||h.closest('.section-brand,.teamhead'))return;
+      const img=document.createElement('img');img.className='npl-brand-crest '+kind;img.src=src;img.alt='';img.setAttribute('aria-hidden','true');img.decoding='async';h.prepend(img);
+    };
+    document.querySelectorAll('main .view h1').forEach(h=>{if(!h.closest('.npl-hero'))add(h,'npl-module-crest');});
+    document.querySelectorAll('main .view .card h2,main .view .card h3,main .view .home-feature h3,#myTeamPanel .card h2,#myTeamPanel .card h3').forEach(h=>add(h,'npl-card-crest'));
+    window.NEXUS_EVENT_CALENDAR=Array.isArray(window.NEXUS_EVENT_CALENDAR)?window.NEXUS_EVENT_CALENDAR:[];
+    const applyTheme=()=>{
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const get=k=>parts.find(x=>x.type===k)?.value||'00';
+      const today=get('year')+'-'+get('month')+'-'+get('day'),m=Number(get('month')),d=Number(get('day'));
+      const themes={1:d<=7?'newyear':'winter',2:'rivalry',3:'spring',4:'road-to-glory',5:'finals',6:'summer-cup',7:'summer-cup',8:'new-season',9:d>=10&&d<=20?'mexico':'independence',10:'legends',11:'road-to-finals',12:d>=27?'newyear':'christmas'};
+      let theme=themes[m]||'classic';
+      const e=window.NEXUS_EVENT_CALENDAR.filter(x=>x&&x.type&&x.start&&x.end&&today>=x.start&&today<=x.end).sort((a,b)=>(Number(b.priority)||0)-(Number(a.priority)||0))[0];
+      if(e&&['mexico-match','world-cup','champions-final','liga-mx-final'].includes(e.type))theme=e.type;
+      document.body.classList.remove(...[...document.body.classList].filter(x=>x.startsWith('npl-theme-')));
+      document.body.classList.add('npl-theme-'+theme);document.body.dataset.nplTheme=theme;
+      let layer=document.getElementById('nexusSeasonalAtmosphere');
+      if(!layer){layer=document.createElement('div');layer.id='nexusSeasonalAtmosphere';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
+      layer.dataset.theme=theme;
+    };
+    applyTheme();window.setInterval(applyTheme,3600000);
+  }catch(e){console.warn('NEXUS visual system:',e);}
+})();
+</script>
 </body></html>
