@@ -17,6 +17,9 @@ create table if not exists public.nexus_player_cards (
   profile_id uuid not null references public.profiles(id) on delete restrict,
   edition_id uuid not null references public.nexus_card_editions(id) on delete restrict,
   card_code text not null unique check (length(btrim(card_code)) between 3 and 100),
+  edition_title_snapshot text not null,
+  theme_key_snapshot text not null,
+  visual_config_snapshot jsonb not null default '{}'::jsonb check (jsonb_typeof(visual_config_snapshot)='object'),
   card_type text not null default 'base' check (card_type in ('base','totw','mvp','champion','legend','event','special')),
   rarity text not null default 'normal' check (rarity in ('normal','silver','gold','elite','totw','mvp','legend','champion','event')),
   overall smallint not null check (overall between 1 and 99),
@@ -48,6 +51,15 @@ create table if not exists public.nexus_card_wallets (
   balance bigint not null default 0 check (balance >= 0),
   updated_at timestamptz not null default now()
 );
+create table if not exists public.nexus_card_credit_ledger (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete restrict,
+  delta bigint not null check (delta<>0),
+  reason text not null check (length(btrim(reason)) between 3 and 500),
+  actor_profile_id uuid references public.profiles(id) on delete restrict,
+  created_at timestamptz not null default now()
+);
+create index if not exists nexus_card_credit_ledger_profile_idx on public.nexus_card_credit_ledger(profile_id,created_at desc);
 create table if not exists public.nexus_card_inventory (
   id uuid primary key default gen_random_uuid(),
   owner_profile_id uuid not null references public.profiles(id) on delete restrict,
@@ -97,6 +109,7 @@ alter table public.nexus_card_editions enable row level security;
 alter table public.nexus_player_cards enable row level security;
 alter table public.nexus_card_packs enable row level security;
 alter table public.nexus_card_wallets enable row level security;
+alter table public.nexus_card_credit_ledger enable row level security;
 alter table public.nexus_card_inventory enable row level security;
 alter table public.nexus_card_market_listings enable row level security;
 alter table public.nexus_card_transactions enable row level security;
@@ -117,8 +130,11 @@ drop policy if exists nexus_card_packs_admin on public.nexus_card_packs;
 create policy nexus_card_packs_admin on public.nexus_card_packs for all to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
 drop policy if exists nexus_card_wallets_owner_read on public.nexus_card_wallets;
 create policy nexus_card_wallets_owner_read on public.nexus_card_wallets for select to authenticated using (profile_id=auth.uid() or private.is_nexus_admin());
+drop policy if exists nexus_card_credit_ledger_owner_read on public.nexus_card_credit_ledger;
+create policy nexus_card_credit_ledger_owner_read on public.nexus_card_credit_ledger for select to authenticated using (profile_id=auth.uid() or private.is_nexus_admin());
 drop policy if exists nexus_card_inventory_owner_read on public.nexus_card_inventory;
-create policy nexus_card_inventory_owner_read on public.nexus_card_inventory for select to authenticated using (owner_profile_id=auth.uid() or private.is_nexus_admin());
+create policy nexus_card_inventory_owner_read on public.nexus_card_inventory for select to authenticated using (owner_profile_id=auth.uid() or private.is_nexus_admin() or exists(select 1 from public.nexus_card_market_listings l where l.inventory_id=nexus_card_inventory.id and l.status='active'));
+grant select on public.nexus_card_credit_ledger to authenticated;
 drop policy if exists nexus_card_market_public_read on public.nexus_card_market_listings;
 create policy nexus_card_market_public_read on public.nexus_card_market_listings for select to anon,authenticated using (status='active' or seller_profile_id=auth.uid() or private.is_nexus_admin());
 drop policy if exists nexus_card_transactions_involved_read on public.nexus_card_transactions;
@@ -158,6 +174,7 @@ begin
   if coalesce(v_total,0)<=0 then raise exception 'Las probabilidades de este sobre no están configuradas.'; end if;
   update public.nexus_card_wallets set balance=balance-v_pack.price_credits,updated_at=now() where profile_id=v_user;
   insert into public.nexus_card_pack_openings(profile_id,pack_id,total_cost,cards_awarded) values(v_user,p_pack_id,v_pack.price_credits,v_pack.cards_per_pack) returning id into v_opening;
+  if v_pack.price_credits>0 then insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id) values(v_user,-v_pack.price_credits,'Apertura de sobre: '||v_pack.name,v_user); end if;
   for v_i in 1..v_pack.cards_per_pack loop
     v_roll:=random()*v_total;v_selected:=null;
     for v_weight in select key,value::numeric as weight from jsonb_each_text(v_pack.rarity_weights) where value::numeric>0 loop
@@ -187,6 +204,7 @@ begin
   update public.nexus_card_wallets set balance=balance+p_delta,updated_at=now()
     where profile_id=p_profile_id and balance+p_delta>=0 returning balance into v_balance;
   if v_balance is null then raise exception 'El ajuste dejaría un saldo negativo o el jugador no existe.'; end if;
+  insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id) values(p_profile_id,p_delta,btrim(p_reason),auth.uid());
   return v_balance;
 end;$$;
 
@@ -226,6 +244,7 @@ begin
   if v_buyer_balance<v_listing.price_credits then raise exception 'No tienes créditos suficientes.';end if;
   update public.nexus_card_wallets set balance=balance-v_listing.price_credits,updated_at=now() where profile_id=v_user;
   update public.nexus_card_wallets set balance=balance+v_listing.price_credits,updated_at=now() where profile_id=v_listing.seller_profile_id;
+  insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id) values(v_user,-v_listing.price_credits,'Compra de carta en el mercado',v_user),(v_listing.seller_profile_id,v_listing.price_credits,'Venta de carta en el mercado',v_user);
   update public.nexus_card_inventory set owner_profile_id=v_user,acquired_via='market',acquired_at=now() where id=v_listing.inventory_id;
   update public.nexus_card_market_listings set status='sold',updated_at=now() where id=v_listing.id;
   insert into public.nexus_card_transactions(inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type)
