@@ -1193,15 +1193,17 @@ async function renderGlobalCompetitions(){
  try{
   const {data,error}=await supabase.from('competitions').select('id,name,competition_type,game_version,format,status,start_date,season_id,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots').order('created_at',{ascending:false});
   if(error)throw error;
-  const comps=data||[];
-  const ids=comps.map(c=>c.id);
-  const [entriesRes,parentsRes]=await Promise.all([
+  const comps=data||[],ids=comps.map(c=>c.id),parentIds=comps.map(c=>c.parent_competition_id).filter(Boolean);
+  const [entriesRes,parentsRes,matchesRes,roundsRes]=await Promise.all([
    ids.length?supabase.from('competition_entries').select('competition_id,team_id,status').in('competition_id',ids):Promise.resolve({data:[],error:null}),
-   supabase.from('competitions').select('id,name').in('id',comps.map(c=>c.parent_competition_id).filter(Boolean))
+   parentIds.length?supabase.from('competitions').select('id,name').in('id',parentIds):Promise.resolve({data:[],error:null}),
+   ids.length?supabase.from('matches').select('competition_id,home_team_id,away_team_id,status,home_goals,away_goals,match_number,competition_round_id').in('competition_id',ids).order('match_number',{ascending:true}):Promise.resolve({data:[],error:null}),
+   ids.length?supabase.from('competition_rounds').select('id,competition_id,round_name').in('competition_id',ids):Promise.resolve({data:[],error:null})
   ]);
-  if(entriesRes.error)throw entriesRes.error;if(parentsRes.error)throw parentsRes.error;
+  for(const r of [entriesRes,parentsRes,matchesRes,roundsRes])if(r.error)throw r.error;
   const teamNames=new Map(db.teams.map(t=>[t.id,t.name]));
   const parentNames=new Map((parentsRes.data||[]).map(p=>[p.id,p.name]));
+  const roundNames=new Map((roundsRes.data||[]).map(r=>[r.id,r.round_name]));
   const parent=$('globalCompParent');
   if(parent){const previous=parent.value;parent.innerHTML='<option value="">Ninguna · competición independiente</option>'+comps.filter(c=>c.competition_type==='league').map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(comps.some(c=>c.id===previous))parent.value=previous;}
   if(!comps.length){list.innerHTML='<div class="empty">Todavía no hay ligas o competiciones registradas. No se muestran torneos ficticios.</div>';return;}
@@ -1209,13 +1211,17 @@ async function renderGlobalCompetitions(){
   list.innerHTML=comps.map(c=>{
    const entries=(entriesRes.data||[]).filter(e=>e.competition_id===c.id&&e.status==='registered');
    const myEntry=teamId&&entries.some(e=>e.team_id===teamId);
+   const compMatches=(matchesRes.data||[]).filter(m=>m.competition_id===c.id),hasSchedule=compMatches.length>0;
    const canJoin=teamId&&['club','byot'].includes(c.registration_mode)&&['registration','upcoming'].includes(c.status)&&!myEntry&&(c.max_teams==null||entries.length<Number(c.max_teams));
+   const canGenerate=session?.role==='admin'&&!hasSchedule&&['league','round_robin','groups'].includes(c.format)&&entries.length>=Number(c.min_teams||2)&&['registration','upcoming'].includes(c.status);
    const scope={local:'Local',national:'Nacional',regional:'Regional',international:'Internacional'}[c.competition_scope]||'Local';
    const format={league:'Liga',round_robin:'Todos contra todos',groups:'Fase de grupos',single_elimination:'Eliminación directa',double_elimination:'Doble eliminación',swiss:'Sistema suizo'}[c.format]||c.format;
    const type={league:'Liga / División',cup:'Copa',byot:'BYOT',draft:'Draft',qualifier:'Clasificatorio',night_session:'Night Session',midnight_session:'Midnight Session'}[c.competition_type]||c.competition_type;
    const date=c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha por anunciar';
    const clubs=entries.map(e=>teamNames.get(e.team_id)||'Club registrado').join(' · ');
-   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+'</div>';
+   const matchHtml=compMatches.slice(0,16).map(m=>'<small>'+esc(roundNames.get(m.competition_round_id)||('Partido '+(m.match_number||'')))+' · '+esc(teamNames.get(m.home_team_id)||'Equipo')+' '+(m.status==='finished'?Number(m.home_goals)+' - '+Number(m.away_goals):'vs')+' '+esc(teamNames.get(m.away_team_id)||'Equipo')+'</small>').join('');
+   const unsupportedSchedule=['single_elimination','double_elimination','swiss'].includes(c.format)&&!hasSchedule;
+   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">Generar calendario oficial</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+'</div>':'')+'</div>';
   }).join('');
  }catch(e){list.innerHTML='<div class="empty">No se pudieron cargar las competiciones: '+esc(e.message||e)+'</div>';}
 }
@@ -1249,6 +1255,16 @@ async function createGlobalCompetition(){
   await renderGlobalCompetitions();
   alert('Competición creada y clubes registrados. ID: '+data);
  }catch(e){console.error('NEXUS global competition:',e);alert('No se pudo crear la competición: '+(e.message||e));}
+}
+async function generateGlobalCompetitionSchedule(competitionId){
+ if(session?.role!=='admin')return alert('Solo administración puede generar calendarios.');
+ if(!confirm('Se generará y guardará el calendario oficial con los clubes inscritos. Esta operación no se puede repetir. ¿Continuar?'))return;
+ try{
+  const {data,error}=await supabase.rpc('nexus_generate_global_competition_schedule',{p_competition_id:competitionId});
+  if(error)throw error;
+  await renderGlobalCompetitions();
+  alert('Calendario generado y guardado en Supabase: '+data+' partidos.');
+ }catch(e){console.error('NEXUS competition schedule:',e);alert('No se pudo generar el calendario: '+(e.message||e));}
 }
 async function registerTeamGlobalCompetition(competitionId){
  if(session?.role!=='dt'||!session.team)return alert('Inicia sesión como DT para inscribir tu club.');
