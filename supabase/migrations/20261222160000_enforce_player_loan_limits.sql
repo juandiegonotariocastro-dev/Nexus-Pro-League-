@@ -46,7 +46,7 @@ begin
     end;
     select * into v_loan
     from public.player_loans l
-    where l.player_id=v_player and l.to_team_id=new.team_id and l.status='approved'
+    where l.player_id=v_player and l.to_team_id=new.team_id and l.status in ('approved','completed')
       and (l.competition_id is null or l.competition_id=v_match.competition_id)
       and (l.season_id is null or l.season_id=v_match.season_id)
       and (l.starts_at is null or l.starts_at<=coalesce(v_match.match_date,now()))
