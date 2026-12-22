@@ -488,6 +488,58 @@ revoke all on function public.nexus_exchange_duplicate_card(uuid) from public;
 grant execute on function public.nexus_claim_card_challenge(uuid) to authenticated;
 grant execute on function public.nexus_exchange_duplicate_card(uuid) to authenticated;
 
+
+create table if not exists public.nexus_card_rating_history (
+  id uuid primary key default gen_random_uuid(),
+  player_card_id uuid not null references public.nexus_player_cards(id) on delete restrict,
+  previous_overall smallint not null,
+  new_overall smallint not null,
+  stats_snapshot jsonb not null default '{}'::jsonb,
+  reason text not null,
+  changed_at timestamptz not null default now()
+);
+create index if not exists nexus_card_rating_history_card_idx on public.nexus_card_rating_history(player_card_id,changed_at desc);
+alter table public.nexus_card_rating_history enable row level security;
+drop policy if exists nexus_card_rating_history_public_read on public.nexus_card_rating_history;
+create policy nexus_card_rating_history_public_read on public.nexus_card_rating_history for select to anon,authenticated using (true);
+grant select on public.nexus_card_rating_history to anon,authenticated;
+
+create or replace function public.nexus_refresh_dynamic_player_cards(p_edition_id uuid)
+returns integer language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare r record;v_new_overall smallint;v_updated integer:=0;v_stats jsonb;
+begin
+  if not private.is_nexus_admin() then raise exception 'Solo administración puede actualizar las cartas dinámicas.';end if;
+  if not exists(select 1 from public.nexus_card_editions where id=p_edition_id and status='active') then raise exception 'La edición debe estar activa.';end if;
+  for r in
+    select c.id,c.profile_id,c.overall,c.stats,
+      count(ms.id) as matches,
+      coalesce(sum(ms.goals),0) as goals,
+      coalesce(sum(ms.assists),0) as assists,
+      coalesce(sum(ms.clean_sheets_gk),0) as clean_sheets_gk,
+      coalesce(sum(ms.clean_sheets_def),0) as clean_sheets_def,
+      coalesce(sum(ms.red_cards),0) as red_cards,
+      avg(ms.rating) as average_rating
+    from public.nexus_player_cards c
+    join public.player_match_stats ms on ms.player_id=c.profile_id
+    join public.matches m on m.id=ms.match_id and m.status='finished'
+    where c.edition_id=p_edition_id and c.card_type='base' and c.is_active
+    group by c.id,c.profile_id,c.overall,c.stats
+  loop
+    if r.average_rating is null then continue;end if;
+    v_new_overall:=greatest(60,least(99,round(r.average_rating*10)::integer))::smallint;
+    v_stats:=jsonb_build_object('matches',r.matches,'goals',r.goals,'assists',r.assists,'clean_sheets_gk',r.clean_sheets_gk,'clean_sheets_def',r.clean_sheets_def,'red_cards',r.red_cards,'average_match_rating',round(r.average_rating,2));
+    if v_new_overall<>r.overall then
+      insert into public.nexus_card_rating_history(player_card_id,previous_overall,new_overall,stats_snapshot,reason)
+        values(r.id,r.overall,v_new_overall,v_stats,'Actualización basada en reportes oficiales de partidos finalizados');
+    end if;
+    update public.nexus_player_cards set overall=v_new_overall,stats=v_stats where id=r.id and (overall<>v_new_overall or stats is distinct from v_stats);
+    if found then v_updated:=v_updated+1;end if;
+  end loop;
+  return v_updated;
+end;$$;
+revoke all on function public.nexus_refresh_dynamic_player_cards(uuid) from public;
+grant execute on function public.nexus_refresh_dynamic_player_cards(uuid) to authenticated;
+
 create or replace function public.nexus_generate_base_cards(p_edition_id uuid)
 returns integer language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_edition public.nexus_card_editions%rowtype;v_count integer;
