@@ -459,6 +459,14 @@ body.npl-theme-christmas h1,body.npl-theme-christmas h2{ text-shadow:0 0 18px rg
   #nexusSeasonalAtmosphere{display:none!important}
   .npl-brand-crest,.npl-week-teamcrest{animation:none!important}
 }
+
+/* Corrección definitiva del escudo superior: elimina la N suelta y muestra el emblema completo */
+#appShell>header .brand{display:flex!important;align-items:center!important;gap:12px!important;min-width:0}
+#appShell>header .brand .crest{display:grid!important;place-items:center!important;position:relative!important;flex:0 0 54px!important;width:54px!important;height:54px!important;min-width:54px!important;padding:3px!important;overflow:visible!important;border:1px solid #d7b56c!important;border-radius:14px!important;background:linear-gradient(145deg,#123c2b,#07131f)!important;box-shadow:0 0 0 2px rgba(194,48,65,.18),0 0 18px rgba(34,142,82,.22)!important;font-size:0!important;line-height:0!important}
+#appShell>header .brand .crest img.brand-crest-svg{display:block!important;position:relative!important;width:46px!important;height:46px!important;max-width:none!important;max-height:none!important;object-fit:contain!important;visibility:visible!important;opacity:1!important;margin:0!important;padding:0!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5))!important;animation:none!important}
+#appShell>header .brand .crest:empty{font-size:0!important}
+body.npl-theme-christmas #appShell>header .brand .crest{border-color:#e1c17b!important;background:linear-gradient(145deg,#173d2b,#391521)!important;box-shadow:0 0 0 2px rgba(191,43,58,.22),0 0 20px rgba(40,137,78,.25)!important}
+@media(max-width:520px){#appShell>header .brand .crest{flex-basis:46px!important;width:46px!important;height:46px!important;min-width:46px!important}#appShell>header .brand .crest img.brand-crest-svg{width:40px!important;height:40px!important}}
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
@@ -755,8 +763,14 @@ body.npl-theme-christmas h1,body.npl-theme-christmas h2{ text-shadow:0 0 18px rg
         const raw=x.getAttribute('src')||'';
         if(!raw||raw.includes('favicon.svg')||raw.startsWith('data:image/svg+xml')){x.src=crestUrl;}
       });
-      const brandSvg=document.querySelector('#appShell > header .brand-crest-svg');
-      if(brandSvg){const themedLogo=document.createElement('img');themedLogo.className='brand-crest-svg';themedLogo.src=crestUrl;themedLogo.alt='Escudo NEXUS PRO LEAGUE';themedLogo.decoding='async';brandSvg.replaceWith(themedLogo);}
+      const brandBox=document.querySelector('#appShell > header .brand .crest');
+      if(brandBox){
+        let themedLogo=brandBox.querySelector('img.brand-crest-svg');
+        if(!themedLogo){themedLogo=document.createElement('img');themedLogo.className='brand-crest-svg';}
+        themedLogo.src=crestUrl;themedLogo.alt='Escudo navideño NEXUS PRO LEAGUE';themedLogo.decoding='async';themedLogo.loading='eager';themedLogo.setAttribute('role','img');
+        if(themedLogo.parentElement!==brandBox)brandBox.replaceChildren(themedLogo);
+        brandBox.setAttribute('aria-label','Escudo NEXUS PRO LEAGUE');
+      }
       let ribbon=document.getElementById('nplSeasonalRibbon');
       if(!ribbon){ribbon=document.createElement('div');ribbon.id='nplSeasonalRibbon';const header=document.querySelector('#appShell > header');if(header)header.insertAdjacentElement('afterend',ribbon);else document.querySelector('#appShell')?.prepend(ribbon);}
       if(ribbon){const labels={christmas:'✦ TEMPORADA NAVIDEÑA NEXUS · FELICES FIESTAS ✦',newyear:'✦ NEXUS · NUEVO AÑO, NUEVOS RETOS ✦','mexico-match':'✦ HOY JUEGA MÉXICO · VAMOS TRI ✦','world-cup':'✦ ESPECIAL COPA DEL MUNDO ✦','champions-final':'✦ NOCHE DE FINAL · UEFA CHAMPIONS LEAGUE ✦','liga-mx-final':'✦ GRAN FINAL · LIGA MX ✦'};ribbon.innerHTML='<span class="npl-ribbon-star">✦</span><span>'+(labels[theme]||'NEXUS PRO LEAGUE · COMPITE · DEMUESTRA · HAZ HISTORIA')+'</span><span class="npl-ribbon-star">✦</span>';ribbon.style.display=theme==='christmas'||theme==='newyear'||theme==='mexico-match'||theme==='world-cup'||theme==='champions-final'||theme==='liga-mx-final'?'flex':'none';}
