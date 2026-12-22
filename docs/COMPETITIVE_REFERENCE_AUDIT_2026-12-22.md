@@ -164,7 +164,7 @@ Se añadió la migración supabase/migrations/20261222120000_single_elimination_
 
 Se amplió el inventario de NEXUS sin duplicar las capacidades ya existentes:
 
-1. Comparador de jugadores conectado a las estadísticas oficiales de temporada.
+1. Comparador de jugadores conectado a las estadísticas oficiales de temporada, incluida la valoración media cuando existen registros.
 2. Centro de partidos con filtros de estado y lectura de partidos oficiales.
 3. Historial de campeones conectado al cierre oficial de competiciones.
 4. Historial de transferencias ampliado con búsqueda y filtros sobre `league_transfers`.
