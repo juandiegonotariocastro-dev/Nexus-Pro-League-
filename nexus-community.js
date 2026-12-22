@@ -5,7 +5,7 @@
   const state={profiles:[],requests:[],media:[],announcements:[],competitions:[],directory:[],teams:[],userId:null,ownProfile:null,loaded:false,busy:false};
   const eh=value=>typeof esc==='function'?esc(String(value??'')):String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const dateLabel=value=>{if(!value)return'Fecha por confirmar';const d=new Date(value);return Number.isNaN(d.getTime())?'Fecha por confirmar':d.toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});};
-  const competitionName=id=>state.competitions.find(x=>x.id===id)?.name||'Competición NEXUS';
+  const competitionName=id=>id?(state.competitions.find(x=>x.id===id)?.name||'Competición NEXUS'):'NEXUS PRO LEAGUE';
   const providerLabel=value=>({youtube:'YouTube',twitch:'Twitch',kick:'Kick',website:'Sitio web',other:'Otro'}[value]||value||'NEXUS');
   const safeUrl=value=>{try{const u=new URL(value);return u.protocol==='https:'?u.href:'';}catch(_){return'';}};
   function card(title,meta,body,action){return '<article class="card npl-community-card"><div class="eyebrow">'+eh(meta||'NEXUS PRO LEAGUE')+'</div><h3>'+eh(title)+'</h3>'+body+(action||'')+'</article>';}
@@ -134,8 +134,8 @@
     if(session?.role!=='admin')return alert('Solo administración puede publicar contenido.');
     const auth=await supabase.auth.getUser(),userId=auth.data?.user?.id;
     const competitionId=$('nexusMediaCompetition').value,type=$('nexusMediaType').value,provider=$('nexusMediaProvider').value,title=$('nexusMediaTitle').value.trim(),url=safeUrl($('nexusMediaUrl').value.trim()),description=$('nexusMediaDescription').value.trim(),scheduled=$('nexusMediaSchedule').value;
-    if(!userId||!competitionId||title.length<3||!url)return alert('Selecciona una competición, escribe un título y proporciona una URL HTTPS válida.');
-    const result=await supabase.from('competition_media').insert({competition_id:competitionId,created_by:userId,media_type:type,provider,title,description:description||null,url,scheduled_at:scheduled?new Date(scheduled).toISOString():null,published:true});
+    if(!userId||title.length<3||!url)return alert('Escribe un título y proporciona una URL HTTPS válida.');
+    const result=await supabase.from('competition_media').insert({competition_id:competitionId||null,created_by:userId,media_type:type,provider,title,description:description||null,url,scheduled_at:scheduled?new Date(scheduled).toISOString():null,published:true});
     if(result.error)return alert('No se pudo publicar: '+result.error.message);
     ['nexusMediaTitle','nexusMediaUrl','nexusMediaDescription','nexusMediaSchedule'].forEach(id=>$(id).value='');
     await load();alert('Contenido publicado en NEXUS.');
