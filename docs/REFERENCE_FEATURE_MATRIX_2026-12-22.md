@@ -35,7 +35,7 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 - País ISO, región, plataforma, modalidad de inscripción, división y jerarquía.
 - Creación de competición desde el Centro competitivo, con equipos existentes y aprobados.
 - Inscripción de clubes por su DT mediante RPC validada en servidor.
-- El generador de calendario actualmente habilitado sigue siendo liga y fase de grupos.
+- Generadores habilitados: liga, grupos, eliminación directa con byes y avance automático, desempate por penales y sistema suizo por rondas con prevención de rematches.
 
 ### Comunidad y medios
 - Publicaciones y comentarios por competición con moderación previa.
@@ -50,13 +50,12 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 
 ## Pendientes fundamentales antes de declarar la red competitiva completa
 
-1. Motor de eliminación directa con byes, avance de ganadores y resolución de empates.
-2. Motor de doble eliminación con cuadro superior/inferior y final.
-3. Motor suizo con emparejamientos por puntos y control de rematches.
-4. Cierre de temporada completo, campeón y publicación final de tabla.
-5. Ranking global persistente: definir y publicar fórmula, ponderaciones, elegibilidad y tratamiento de resultados entre países/plataformas antes de asignar puntos.
-6. Integración de estadísticas asistidas por IA/OCR solo como borrador que los DT confirman; nunca autopublicación.
-7. Integración automática de calendarios o retransmisiones externos solo cuando exista fuente oficial estable y validada.
+1. Motor de doble eliminación con cuadro superior/inferior, ruta de perdedores y final/reset.
+2. Cierre de temporada de liga/división, publicación final de tabla y campeón con acta verificable.
+3. Finalización del torneo suizo y resolución auditada de empates de clasificación.
+4. Ranking global persistente: definir y publicar fórmula, ponderaciones, elegibilidad y tratamiento de resultados entre países/plataformas antes de asignar puntos.
+5. Integración de estadísticas asistidas por IA/OCR solo como borrador que los DT confirman; nunca autopublicación.
+6. Integración automática de calendarios o retransmisiones externos solo cuando exista fuente oficial estable y validada.
 
 ## Capacidades deliberadamente no copiadas
 
@@ -68,4 +67,4 @@ NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verific
 
 ## Estado de publicación
 
-Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosystem` y en el PR #3. Las migraciones operativas y de red global se probaron dentro de una transacción antes de aplicarse al proyecto Supabase. La página pública no se ha desplegado con estos cambios y el PR no se ha fusionado.
+Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosystem` y en el PR #3. Las migraciones operativas, de comunidad/divisiones y de formatos de torneo se probaron dentro de transacciones; los esquemas y RPC quedaron aplicados al proyecto Supabase. También se ejecutaron pruebas transaccionales con datos ficticios y rollback para eliminación directa, byes, avance, penales, dos rondas suizas, ascenso y descenso. La página pública no se ha desplegado con estos cambios y el PR no se ha fusionado.
