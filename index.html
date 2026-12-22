@@ -407,6 +407,13 @@ body.npl-theme-mexico-match .card,body.npl-theme-mexico .card{border-color:rgba(
 body.npl-theme-world-cup .card{border-color:rgba(213,174,78,.5)}
 body.npl-theme-champions-final .card{border-color:rgba(108,143,240,.5)}
 body.npl-theme-liga-mx-final .card{border-color:rgba(208,169,78,.5)}
+
+/* Escudos reales de clubes en módulos competitivos */
+.npl-week-player .npl-week-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.npl-week-teamcrest{width:40px;height:40px;flex:0 0 40px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(74,160,225,.25));animation:nplCrestFloat 4.5s ease-in-out infinite}
+.npl-table-team{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.npl-table-crest{width:26px;height:26px;object-fit:contain;vertical-align:middle;filter:drop-shadow(0 0 4px rgba(74,160,225,.2))}
+@media(max-width:520px){.npl-week-teamcrest{width:34px;height:34px;flex-basis:34px}.npl-table-crest{width:22px;height:22px}}
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
@@ -662,8 +669,7 @@ body.npl-theme-liga-mx-final .card{border-color:rgba(208,169,78,.5)}
 <script>
 (function(){
   try{
-    const logo=document.querySelector('.home-crest');
-    const src=logo?(logo.currentSrc||logo.src):'/favicon.svg';
+    const src='/favicon.svg';
     const add=(h,kind)=>{
       if(!h||h.querySelector(':scope > .npl-brand-crest')||h.closest('.section-brand,.teamhead'))return;
       const img=document.createElement('img');img.className='npl-brand-crest '+kind;img.src=src;img.alt='';img.setAttribute('aria-hidden','true');img.decoding='async';h.prepend(img);
