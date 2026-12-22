@@ -89,7 +89,7 @@ create policy competition_hub_comments_member_insert on public.competition_hub_c
       join public.team_members tm on tm.team_id=ce.team_id
       where p.id=post_id and p.status='published' and ce.status='registered'
         and tm.profile_id=(select auth.uid())
-    )
+    ) or (select private.is_nexus_admin())
   );
 drop policy if exists competition_hub_comments_admin_update on public.competition_hub_comments;
 create policy competition_hub_comments_admin_update on public.competition_hub_comments
@@ -146,6 +146,7 @@ declare
   v_admin uuid;
   v_entries integer;
   v_added integer := 0;
+  v_relegated integer := 0;
 begin
   if not private.is_nexus_admin() then raise exception 'Solo administración puede preparar ascensos y descensos.'; end if;
   v_admin:=auth.uid();
@@ -245,8 +246,8 @@ begin
     v_entries-r.reverse_position+1,r.points,r.gf-r.ga,r.gf,'pending',v_admin
   from ranked r where v_source.relegation_slots>0 and r.reverse_position<=v_source.relegation_slots
   on conflict(from_competition_id,to_competition_id,team_id) do nothing;
-  get diagnostics v_added = row_count + v_added;
-  return v_added;
+  get diagnostics v_relegated = row_count;
+  return v_added + v_relegated;
 end;
 $$;
 
