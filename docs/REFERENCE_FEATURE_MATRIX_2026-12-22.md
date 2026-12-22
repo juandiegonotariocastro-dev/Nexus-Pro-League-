@@ -1,0 +1,71 @@
+# Matriz consolidada de referencias e implementación NEXUS
+Fecha: 22 de diciembre de 2026
+
+## Criterio de integración
+
+NEXUS reutiliza los módulos existentes y agrega únicamente capacidades verificables que aportan valor nuevo. No se copian identidades visuales, nombres comerciales, cuotas, premios, reglas privadas ni economías de otras ligas. Los datos competitivos solo se presentan como oficiales cuando existen registros confirmados en NEXUS.
+
+## Matriz por referencia
+
+| Referencia | Capacidades públicas observadas | Estado NEXUS | Decisión |
+|---|---|---|---|
+| Virtualeagues | Ligas, copas, divisiones, BYOT, draft, calendario, tabla y estadísticas | Draft, Liga, Relámpagos, resultados y estadísticas ya existen; red global ahora expone alta y registro de competiciones | Integrado en módulos existentes; no crear otro draft ni otra liga |
+| TICOPA HUB | Centro de partidos, equipos, transmisiones, noticias y acceso público | Marcador/ticker y resultados ya existen; nuevo módulo de medios oficiales por competición | Enlaces de directos, VOD y prensa publicados por administración; no simular un directo |
+| VPN Mexico / Virtual Pro Network | Divisiones, jornadas, playoffs, plantillas, fichajes y estadísticas | Liga, playoffs, clubes, mercado, actas y estadísticas oficiales ya existen | Mantener el motor existente; completar red de divisiones y movimientos |
+| VPN Global | Alcance internacional, países, plataformas y rankings | Metadatos de país/región/plataforma ya existen; UI de red global añadida | Directorio internacional por competición; ranking global requiere fórmula pública antes de activarse |
+| XBL | Divisiones y tiers, ligas, relámpagos, rankings, XI semanal, salón de fama y reglamentos | Liga, Relámpagos, Equipo de la Semana, Vitrina de Leyendas y reglamentos ya existen | Añadir gestión auditable de ascenso/descenso; no importar cuotas ni premios |
+| LigaPRO | Gestión de clubes, mercado, scouting, comunidad, estadísticas y actividad en tiempo real | Gestión, mercado, scouting y realtime ya existen; nuevo hub moderado por competición | Integrado sin duplicar directorio ni mercado |
+| GO LATIN | Live Center, clubes/jugadores, mercado, fichajes, cesiones, reglamento y cartas | Mercado y perfiles ya existen; nuevo registro de cesiones, reglamentos versionados y avisos ya están en el centro competitivo | No copiar economía, precios, monedas, cartas ni tienda comercial |
+| VFL / Pro Clubs Nation | Referencias compartidas con acceso incompleto o contenido histórico no verificable | No se considera verificada la funcionalidad actual | No implementar características atribuidas sin evidencia actual |
+
+## Implementado en esta iteración
+
+### Centro competitivo
+- Reglamentos por competición con número de versión y aceptación registrada por usuario.
+- Comunicados oficiales asociados a una competición.
+- Expedientes disciplinarios, evidencia, resolución administrativa y apelaciones.
+- Scouting voluntario del jugador e invitaciones a pruebas de clubes.
+- Solicitudes de cesión temporal con límite de partidos y revisión administrativa.
+- Bandeja de notificaciones por cuenta.
+- Realtime para las nuevas tablas operativas.
+- Políticas RLS activadas; los usuarios solo acceden a los datos que les corresponden.
+
+### Red global
+- Directorio por ámbito local, nacional, regional e internacional.
+- País ISO, región, plataforma, modalidad de inscripción, división y jerarquía.
+- Creación de competición desde el Centro competitivo, con equipos existentes y aprobados.
+- Inscripción de clubes por su DT mediante RPC validada en servidor.
+- El generador de calendario actualmente habilitado sigue siendo liga y fase de grupos.
+
+### Comunidad y medios
+- Publicaciones y comentarios por competición con moderación previa.
+- Enlaces oficiales de transmisiones, repeticiones, prensa y noticias.
+- La plataforma no inventa canales, partidos transmitidos ni contenido externo.
+
+### Ascensos y descensos
+- Propuestas calculadas desde partidos con estado oficial finalizado.
+- Desempate de la propuesta: puntos, diferencia de goles, goles a favor, partidos jugados y nombre del club.
+- Cada movimiento requiere aprobación administrativa y deja registro.
+- No se mueven clubes automáticamente ni se borran sus resultados históricos.
+
+## Pendientes fundamentales antes de declarar la red competitiva completa
+
+1. Motor de eliminación directa con byes, avance de ganadores y resolución de empates.
+2. Motor de doble eliminación con cuadro superior/inferior y final.
+3. Motor suizo con emparejamientos por puntos y control de rematches.
+4. Cierre de temporada completo, campeón y publicación final de tabla.
+5. Ranking global persistente: definir y publicar fórmula, ponderaciones, elegibilidad y tratamiento de resultados entre países/plataformas antes de asignar puntos.
+6. Integración de estadísticas asistidas por IA/OCR solo como borrador que los DT confirman; nunca autopublicación.
+7. Integración automática de calendarios o retransmisiones externos solo cuando exista fuente oficial estable y validada.
+
+## Capacidades deliberadamente no copiadas
+
+- Economías, monedas, precios de fichajes, presupuestos, tokens y cuotas de GO LATIN u otras ligas.
+- Tiendas, sobres, cartas de pago, XP o progresión con fórmulas no verificadas.
+- Premios, reglamentos y horarios particulares de ligas externas.
+- Datos de jugadores, clubes, resultados o clasificaciones que no existan en NEXUS.
+- Características atribuidas a VFL o Pro Clubs Nation que no pudieron verificarse en sus sitios actuales.
+
+## Estado de publicación
+
+Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosystem` y en el PR #3. Las migraciones operativas y de red global se probaron dentro de una transacción antes de aplicarse al proyecto Supabase. La página pública no se ha desplegado con estos cambios y el PR no se ha fusionado.
