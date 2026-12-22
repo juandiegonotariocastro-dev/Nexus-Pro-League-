@@ -356,6 +356,45 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 #appShell .brand-crest-svg{display:block;width:46px;height:46px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.3));animation:nplCrestFloat 4.2s ease-in-out infinite;transform-origin:50% 50%}
 @media(max-width:520px){#appShell>header .brand-crest-svg{width:39px;height:39px}}
 @media(prefers-reduced-motion:reduce){#appShell .brand-crest-svg{animation:none!important}}
+
+/* NEXUS BRAND SYSTEM — escudo y animación consistentes en todas las vistas */
+.npl-brand-crest{display:inline-block;object-fit:contain;flex:0 0 auto;vertical-align:middle;filter:drop-shadow(0 0 8px rgba(53,153,226,.38));animation:nplCrestFloat 4.1s ease-in-out infinite,nexusGold 5.2s ease-in-out infinite;transform-origin:50% 50%}
+.npl-module-crest{width:42px;height:42px;margin-right:3px}.npl-card-crest{width:30px;height:30px;margin-right:2px}
+main .view>h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+main .view .card>h2,main .view .home-feature h3,main .view .card>.row>h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+main .view h1,main .view .card>h2,main .view .home-feature h3,main .view .card>.row>h3{background:linear-gradient(100deg,#f4f7ff 12%,#82caff 37%,#f2c86f 55%,#f4f7ff 78%);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nplTitleShine 9s linear infinite}
+@media(max-width:520px){.npl-module-crest{width:34px;height:34px}.npl-card-crest{width:25px;height:25px}main .view>h1{gap:7px}}
+@media(prefers-reduced-motion:reduce){.npl-brand-crest,main .view h1,main .view .card>h2,main .view .home-feature h3,main .view .card>.row>h3{animation:none!important;will-change:auto}}
+#nexusSeasonalAtmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.20;overflow:hidden}
+#nexusSeasonalAtmosphere:before,#nexusSeasonalAtmosphere:after{content:"";position:absolute;inset:-25%;background-repeat:repeat;animation:nplSeasonDrift 26s linear infinite}
+#nexusSeasonalAtmosphere:after{animation-duration:38s;opacity:.55;transform:rotate(12deg)}
+@keyframes nplSeasonDrift{from{transform:translate3d(0,-3%,0)}to{transform:translate3d(2%,3%,0)}}
+body.npl-theme-christmas{--npl-event-accent:#c64b5c;--npl-event-glow:rgba(29,150,91,.16)}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,#fff 1.2px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.75) 1px,transparent 2px);background-size:72px 72px,113px 113px;background-position:0 0,34px 27px}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:after{background-image:linear-gradient(115deg,transparent 48%,rgba(190,47,63,.45) 49%,transparent 50%),linear-gradient(65deg,transparent 48%,rgba(32,145,91,.42) 49%,transparent 50%);background-size:170px 190px,210px 230px}
+body.npl-theme-newyear{--npl-event-accent:#e4bd62;--npl-event-glow:rgba(66,145,226,.2)}
+body.npl-theme-newyear #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,#f4d27c 1.6px,transparent 2.5px),radial-gradient(circle,#7bc9ff 1.2px,transparent 2.2px),radial-gradient(circle,#fff 1px,transparent 2px);background-size:97px 111px,137px 151px,181px 173px}
+body.npl-theme-newyear #nexusSeasonalAtmosphere:after{background-image:linear-gradient(45deg,transparent 47%,rgba(245,198,94,.65) 48%,rgba(245,198,94,.65) 51%,transparent 52%),linear-gradient(-35deg,transparent 47%,rgba(89,177,242,.5) 48%,rgba(89,177,242,.5) 51%,transparent 52%);background-size:120px 140px,160px 180px}
+body.npl-theme-mexico,body.npl-theme-independence{--npl-event-accent:#159b68;--npl-event-glow:rgba(215,47,63,.17)}
+body.npl-theme-mexico #nexusSeasonalAtmosphere:before,body.npl-theme-independence #nexusSeasonalAtmosphere:before{background-image:linear-gradient(90deg,rgba(0,120,72,.42) 0 32%,transparent 32% 66%,rgba(205,43,57,.42) 66% 100%);background-size:220px 100%}
+body.npl-theme-mexico-match{--npl-event-accent:#168f5b;--npl-event-glow:rgba(255,255,255,.12)}
+body.npl-theme-mexico-match #nexusSeasonalAtmosphere:before{background-image:linear-gradient(90deg,rgba(0,116,67,.34),transparent 33% 66%,rgba(204,39,53,.34));background-size:100% 100%}
+body.npl-theme-world-cup{--npl-event-accent:#d5ae4e;--npl-event-glow:rgba(28,157,125,.2)}
+body.npl-theme-world-cup #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,rgba(225,188,93,.6) 1.3px,transparent 2px),linear-gradient(125deg,transparent 40%,rgba(26,151,123,.25) 50%,transparent 60%);background-size:91px 91px,100% 100%}
+body.npl-theme-champions-final{--npl-event-accent:#6c8ff0;--npl-event-glow:rgba(88,119,230,.2)}
+body.npl-theme-champions-final #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,rgba(176,195,255,.7) 1px,transparent 2px),linear-gradient(120deg,transparent 45%,rgba(74,104,211,.3) 50%,transparent 55%);background-size:76px 76px,100% 100%}
+body.npl-theme-liga-mx-final{--npl-event-accent:#d0a94e;--npl-event-glow:rgba(29,145,109,.2)}
+body.npl-theme-liga-mx-final #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,rgba(211,176,91,.7) 1.2px,transparent 2px),linear-gradient(90deg,rgba(19,121,91,.18),transparent 55%,rgba(191,153,64,.18));background-size:89px 89px,100% 100%}
+body.npl-theme-winter{--npl-event-accent:#78bde9;--npl-event-glow:rgba(110,184,232,.14)}
+body.npl-theme-rivalry{--npl-event-accent:#b779d5;--npl-event-glow:rgba(183,121,213,.15)}
+body.npl-theme-spring{--npl-event-accent:#55b995;--npl-event-glow:rgba(85,185,149,.15)}
+body.npl-theme-road-to-glory,body.npl-theme-finals,body.npl-theme-road-to-finals{--npl-event-accent:#d7ad55;--npl-event-glow:rgba(215,173,85,.16)}
+body.npl-theme-summer-cup{--npl-event-accent:#45bfc2;--npl-event-glow:rgba(69,191,194,.16)}
+body.npl-theme-new-season{--npl-event-accent:#4c9de0;--npl-event-glow:rgba(76,157,224,.16)}
+body.npl-theme-legends{--npl-event-accent:#d59a57;--npl-event-glow:rgba(213,154,87,.17)}
+body[class*="npl-theme-"] #appShell>header{border-bottom-color:var(--npl-event-accent,#24466d);box-shadow:0 5px 24px var(--npl-event-glow,transparent)}
+body[class*="npl-theme-"] .npl-hero{border-color:var(--npl-event-accent,#24466d);box-shadow:0 0 28px var(--npl-event-glow,transparent)}
+body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-event-glow,rgba(53,153,226,.25)))}
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
