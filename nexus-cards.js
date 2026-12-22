@@ -121,6 +121,7 @@
     const specialRarity=['totw','mvp','legend','champion','event'].includes(rarity);if((cardType!=='base'||specialRarity)&&(sourceRef.length<3||sourceType==='manual'))return alert('Las cartas especiales necesitan una fuente y referencia verificable de partido, premio, competición o evento.');
     let stats={};try{stats=JSON.parse($('nexusCardsStats').value||'{}');if(!stats||Array.isArray(stats)||typeof stats!=='object')throw new Error();}catch(_){return alert('Las estadísticas deben ser un objeto JSON válido.');}
     const e=edition(editionId);if(!e.id)return alert('Selecciona una edición válida.');
+    if(cardType==='event'||rarity==='event'){const activeTheme=currentThemeKey();if(e.theme_key!==activeTheme)return alert('Las cartas especiales de evento deben pertenecer a la temática activa de NEXUS ('+activeTheme+'). Crea o selecciona la edición de esa temática.');}
     const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:editionId,card_code:code,edition_title_snapshot:e.title,theme_key_snapshot:e.theme_key,visual_config_snapshot:e.visual_config||{},card_type:cardType,rarity,overall,position,stats,source_type:sourceType,source_ref:sourceRef||null,is_active:true});
     if(error)return alert(error.message);await load();alert('Carta creada y disponible en la colección.');
   }
