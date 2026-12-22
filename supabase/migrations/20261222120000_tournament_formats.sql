@@ -139,6 +139,7 @@ declare
   v_round_count integer:=0;
   v_match_count integer;
   v_round integer;
+  v_nodes integer;
   v_node_no integer;
   v_team_index integer;
   v_round_id uuid;
@@ -172,7 +173,8 @@ begin
       case when v_round=v_round_count then 'Final' else 'Eliminación directa · Ronda '||v_round end,
       'pending','knockout')
     returning id into v_round_id;
-    for v_node_no in 1..(v_bracket_size/(2^v_round)) loop
+    v_nodes:=v_bracket_size/(2^v_round)::integer;
+    for v_node_no in 1..v_nodes loop
       insert into public.competition_bracket_nodes(
         competition_id,round_id,round_number,match_number,status
       ) values(p_competition_id,v_round_id,v_round,v_node_no,'waiting');
@@ -182,11 +184,11 @@ begin
   update public.competition_bracket_nodes n
   set next_node_id=next.id,
       next_slot=case when mod(n.match_number,2)=1 then 'a' else 'b' end
-  from public.competition_bracket_nodes next
+  from public.competition_bracket_nodes n2
   where n.competition_id=p_competition_id
-    and next.competition_id=p_competition_id
-    and next.round_number=n.round_number+1
-    and next.match_number=((n.match_number+1)/2);
+    and n2.competition_id=p_competition_id
+    and n2.round_number=n.round_number+1
+    and n2.match_number=((n.match_number+1)/2);
 
   for v_node_no in 1..(v_bracket_size/2) loop
     if v_node_no<=v_match_count then
@@ -231,8 +233,9 @@ begin
   select * into v_node from public.competition_bracket_nodes where id=p_node_id for update;
   if not found or v_node.status<>'awaiting_tiebreak' then raise exception 'El partido no está pendiente de desempate.'; end if;
   if p_winner_team_id not in (v_node.team_a_id,v_node.team_b_id) then raise exception 'El ganador debe ser uno de los dos clubes del partido.'; end if;
-  update public.competition_bracket_nodes set winner_team_id=p_winner_team_id,status='completed' where id=p_node_id;
-  perform private.nexus_advance_bracket_node(p_node_id);
+  if v_node.match_id is null then raise exception 'El nodo no tiene partido asociado.'; end if;
+  update public.matches set winner_team_id=p_winner_team_id where id=v_node.match_id;
+
 end;
 $$;
 revoke all on function public.nexus_resolve_competition_bracket_tie(uuid,uuid) from public,anon;
@@ -273,24 +276,27 @@ begin
     where competition_id=p_competition_id and round_stage='swiss';
   if v_round>v_max_rounds then raise exception 'Ya se generaron todas las rondas suizas configuradas.'; end if;
 
-  with scored as (
+  with match_points as (
+    select home_team_id team_id,
+      case when home_goals>away_goals then 3 when home_goals=away_goals then 1 else 0 end points,
+      home_goals gf,away_goals ga
+    from public.matches where competition_id=p_competition_id and status='finished'
+    union all
+    select away_team_id,
+      case when away_goals>home_goals then 3 when away_goals=home_goals then 1 else 0 end,
+      away_goals,home_goals
+    from public.matches where competition_id=p_competition_id and status='finished'
+  ), byes as (
+    select team_id,sum(bye_points) as bye_score from public.competition_swiss_byes
+    where competition_id=p_competition_id group by team_id
+  ), scored as (
     select ce.team_id,
-      coalesce(sum(x.points),0)+coalesce(max(b.bye_points),0) as points,
+      coalesce(sum(x.points),0)+coalesce(max(b.bye_score),0) as points,
       coalesce(sum(x.gf-x.ga),0) as gd,
       coalesce(sum(x.gf),0) as gf
     from public.competition_entries ce
-    left join (
-      select home_team_id team_id,
-        case when home_goals>away_goals then 3 when home_goals=away_goals then 1 else 0 end points,
-        home_goals gf,away_goals ga
-      from public.matches where competition_id=p_competition_id and status='finished'
-      union all
-      select away_team_id,
-        case when away_goals>home_goals then 3 when away_goals=home_goals then 1 else 0 end,
-        away_goals,home_goals
-      from public.matches where competition_id=p_competition_id and status='finished'
-    ) x on x.team_id=ce.team_id
-    left join public.competition_swiss_byes b on b.competition_id=p_competition_id and b.team_id=ce.team_id
+    left join match_points x on x.team_id=ce.team_id
+    left join byes b on b.team_id=ce.team_id
     where ce.competition_id=p_competition_id and ce.status='registered'
     group by ce.team_id
   )
