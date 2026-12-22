@@ -182,7 +182,7 @@ begin
   end loop;
 
   update public.competition_bracket_nodes n
-  set next_node_id=next.id,
+  set next_node_id=n2.id,
       next_slot=case when mod(n.match_number,2)=1 then 'a' else 'b' end
   from public.competition_bracket_nodes n2
   where n.competition_id=p_competition_id
