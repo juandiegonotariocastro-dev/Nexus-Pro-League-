@@ -65,7 +65,7 @@
     const list=$(target);if(!list)return;
     list.innerHTML=state.media.filter(x=>x.media_type===type).map(x=>{
       const url=safeUrl(x.url),embed=type==='live_stream'||type==='press_release'||type==='highlight'?embedUrl(x.provider,x.url):'',scheduled=x.scheduled_at?'<p class="muted">Programado: '+dateLabel(x.scheduled_at)+'</p>':'';
-      const player=embed?'<div class="npl-media-embed"><iframe src="'+escapeHtml(embed)+'" title="'+escapeHtml(x.title)+'" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>':'';
+      const player=embed?'<div class="npl-media-embed"><iframe src="'+eh(embed)+'" title="'+eh(x.title)+'" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>':'';
       const link=url?'<a class="btn primary small" href="'+eh(url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live_stream'?'Ver transmisión':'Abrir contenido')+' · '+eh(providerLabel(x.provider))+'</a>':'';
       return card(x.title,competitionName(x.competition_id)+' · '+providerLabel(x.provider),'<p>'+eh(x.description||'')+'</p>'+player+'<small class="muted">'+dateLabel(x.created_at)+'</small>'+scheduled,link);
     }).join('')||'<div class="empty">'+empty+'</div>';
