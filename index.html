@@ -744,7 +744,8 @@ body.npl-theme-christmas #appShell>header .brand .crest{border-color:#e1c17b!imp
       if(!layer){layer=document.createElement('div');layer.id='nexusSeasonalAtmosphere';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
       layer.dataset.theme=theme;
       // El emblema conserva la N y el escudo NEXUS, pero adopta ornamentos de cada temporada.
-      const seasonalCrest=(t)=>{\n        // Se conserva íntegro el escudo original NEXUS del encabezado; solo se añaden adornos de temporada.
+      const seasonalCrest=(t)=>{
+        // Se conserva íntegro el escudo original NEXUS del encabezado; solo se añaden adornos de temporada.
         const ornaments={
           christmas:'<path d="M17 19 Q48 -1 79 19 L72 26 Q48 13 24 26Z" fill="#b9273d" stroke="#f4d28a" stroke-width="2"/><path d="M17 19 Q48 2 79 19" fill="none" stroke="#fff4df" stroke-width="5" stroke-linecap="round"/><circle cx="77" cy="14" r="5" fill="#f5d77b"/><path d="M22 31 Q13 23 9 33 Q19 39 26 34 M74 31 Q83 23 87 33 Q77 39 70 34" fill="#25834d" stroke="#d8b56b" stroke-width="1.5"/><circle cx="20" cy="32" r="3" fill="#c52d43"/><circle cx="76" cy="32" r="3" fill="#c52d43"/>',
           newyear:'<path d="M12 18L7 8 M84 18L89 8 M48 8V1 M17 7L11 2 M79 7L85 2" stroke="#f5d27b" stroke-width="2.5" stroke-linecap="round"/><circle cx="7" cy="7" r="2.5" fill="#f5d27b"/><circle cx="89" cy="7" r="2.5" fill="#77cfff"/><path d="M15 27l-5-4m75 4 5-4" stroke="#77cfff" stroke-width="2"/>',
