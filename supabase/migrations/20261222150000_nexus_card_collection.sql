@@ -1,0 +1,247 @@
+-- NEXUS CARD COLLECTION: collectible player cards, themed editions, packs, wallets and secure market.
+create table if not exists public.nexus_card_editions (
+  id uuid primary key default gen_random_uuid(),
+  edition_key text not null unique check (edition_key ~ '^[a-z0-9][a-z0-9_-]{2,79}$'),
+  title text not null check (length(btrim(title)) between 3 and 100),
+  theme_key text not null check (length(btrim(theme_key)) between 2 and 80),
+  description text,
+  visual_config jsonb not null default '{}'::jsonb check (jsonb_typeof(visual_config)='object'),
+  starts_at timestamptz,
+  ends_at timestamptz,
+  status text not null default 'active' check (status in ('active','archived','scheduled')),
+  created_at timestamptz not null default now(),
+  check (ends_at is null or starts_at is null or ends_at > starts_at)
+);
+create table if not exists public.nexus_player_cards (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete restrict,
+  edition_id uuid not null references public.nexus_card_editions(id) on delete restrict,
+  card_code text not null unique check (length(btrim(card_code)) between 3 and 100),
+  card_type text not null default 'base' check (card_type in ('base','totw','mvp','champion','legend','event','special')),
+  rarity text not null default 'normal' check (rarity in ('normal','silver','gold','elite','totw','mvp','legend','champion','event')),
+  overall smallint not null check (overall between 1 and 99),
+  position text not null check (length(btrim(position)) between 1 and 8),
+  stats jsonb not null default '{}'::jsonb check (jsonb_typeof(stats)='object'),
+  source_type text not null default 'manual' check (source_type in ('manual','verified_match','award','competition','event')),
+  source_ref text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists nexus_player_cards_edition_rarity_idx on public.nexus_player_cards(edition_id,rarity) where is_active;
+create index if not exists nexus_player_cards_profile_idx on public.nexus_player_cards(profile_id);
+create table if not exists public.nexus_card_packs (
+  id uuid primary key default gen_random_uuid(),
+  edition_id uuid not null references public.nexus_card_editions(id) on delete restrict,
+  name text not null check (length(btrim(name)) between 3 and 100),
+  description text,
+  price_credits integer not null default 0 check (price_credits >= 0),
+  cards_per_pack smallint not null default 1 check (cards_per_pack between 1 and 10),
+  rarity_weights jsonb not null default '{"normal":70,"silver":20,"gold":8,"elite":2}'::jsonb check (jsonb_typeof(rarity_weights)='object'),
+  starts_at timestamptz,
+  ends_at timestamptz,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (ends_at is null or starts_at is null or ends_at > starts_at)
+);
+create table if not exists public.nexus_card_wallets (
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  balance bigint not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.nexus_card_inventory (
+  id uuid primary key default gen_random_uuid(),
+  owner_profile_id uuid not null references public.profiles(id) on delete restrict,
+  player_card_id uuid not null references public.nexus_player_cards(id) on delete restrict,
+  acquired_via text not null check (acquired_via in ('pack','market','reward','admin')),
+  acquired_at timestamptz not null default now()
+);
+create index if not exists nexus_card_inventory_owner_idx on public.nexus_card_inventory(owner_profile_id,acquired_at desc);
+create table if not exists public.nexus_card_market_listings (
+  id uuid primary key default gen_random_uuid(),
+  inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
+  seller_profile_id uuid not null references public.profiles(id) on delete restrict,
+  price_credits bigint not null check (price_credits > 0),
+  status text not null default 'active' check (status in ('active','sold','cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists nexus_card_one_active_listing_idx on public.nexus_card_market_listings(inventory_id) where status='active';
+create index if not exists nexus_card_market_feed_idx on public.nexus_card_market_listings(status,created_at desc) where status='active';
+create table if not exists public.nexus_card_transactions (
+  id uuid primary key default gen_random_uuid(),
+  inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
+  buyer_profile_id uuid not null references public.profiles(id) on delete restrict,
+  seller_profile_id uuid references public.profiles(id) on delete restrict,
+  amount_credits bigint not null check (amount_credits >= 0),
+  transaction_type text not null check (transaction_type in ('pack','market','reward','admin')),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.nexus_card_pack_openings (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete restrict,
+  pack_id uuid not null references public.nexus_card_packs(id) on delete restrict,
+  total_cost bigint not null check (total_cost >= 0),
+  cards_awarded integer not null check (cards_awarded between 1 and 10),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.nexus_card_ownership_history (
+  id uuid primary key default gen_random_uuid(),
+  inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
+  previous_owner_id uuid references public.profiles(id) on delete restrict,
+  new_owner_id uuid not null references public.profiles(id) on delete restrict,
+  transfer_type text not null check (transfer_type in ('pack','market','reward','admin')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.nexus_card_editions enable row level security;
+alter table public.nexus_player_cards enable row level security;
+alter table public.nexus_card_packs enable row level security;
+alter table public.nexus_card_wallets enable row level security;
+alter table public.nexus_card_inventory enable row level security;
+alter table public.nexus_card_market_listings enable row level security;
+alter table public.nexus_card_transactions enable row level security;
+alter table public.nexus_card_pack_openings enable row level security;
+alter table public.nexus_card_ownership_history enable row level security;
+
+drop policy if exists nexus_card_editions_read on public.nexus_card_editions;
+create policy nexus_card_editions_read on public.nexus_card_editions for select to anon,authenticated using (status in ('active','scheduled') or private.is_nexus_admin());
+drop policy if exists nexus_card_editions_admin on public.nexus_card_editions;
+create policy nexus_card_editions_admin on public.nexus_card_editions for all to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
+drop policy if exists nexus_player_cards_read on public.nexus_player_cards;
+create policy nexus_player_cards_read on public.nexus_player_cards for select to anon,authenticated using (is_active or private.is_nexus_admin());
+drop policy if exists nexus_player_cards_admin on public.nexus_player_cards;
+create policy nexus_player_cards_admin on public.nexus_player_cards for all to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
+drop policy if exists nexus_card_packs_read on public.nexus_card_packs;
+create policy nexus_card_packs_read on public.nexus_card_packs for select to anon,authenticated using (is_active or private.is_nexus_admin());
+drop policy if exists nexus_card_packs_admin on public.nexus_card_packs;
+create policy nexus_card_packs_admin on public.nexus_card_packs for all to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
+drop policy if exists nexus_card_wallets_owner_read on public.nexus_card_wallets;
+create policy nexus_card_wallets_owner_read on public.nexus_card_wallets for select to authenticated using (profile_id=auth.uid() or private.is_nexus_admin());
+drop policy if exists nexus_card_inventory_owner_read on public.nexus_card_inventory;
+create policy nexus_card_inventory_owner_read on public.nexus_card_inventory for select to authenticated using (owner_profile_id=auth.uid() or private.is_nexus_admin());
+drop policy if exists nexus_card_market_public_read on public.nexus_card_market_listings;
+create policy nexus_card_market_public_read on public.nexus_card_market_listings for select to anon,authenticated using (status='active' or seller_profile_id=auth.uid() or private.is_nexus_admin());
+drop policy if exists nexus_card_transactions_involved_read on public.nexus_card_transactions;
+create policy nexus_card_transactions_involved_read on public.nexus_card_transactions for select to authenticated using (buyer_profile_id=auth.uid() or seller_profile_id=auth.uid() or private.is_nexus_admin());
+drop policy if exists nexus_card_pack_openings_owner_read on public.nexus_card_pack_openings;
+create policy nexus_card_pack_openings_owner_read on public.nexus_card_pack_openings for select to authenticated using (profile_id=auth.uid() or private.is_nexus_admin());
+drop policy if exists nexus_card_history_involved_read on public.nexus_card_ownership_history;
+create policy nexus_card_history_involved_read on public.nexus_card_ownership_history for select to authenticated using (previous_owner_id=auth.uid() or new_owner_id=auth.uid() or private.is_nexus_admin());
+
+grant select on public.nexus_card_editions,public.nexus_player_cards,public.nexus_card_packs,public.nexus_card_market_listings to anon,authenticated;
+grant select on public.nexus_card_wallets,public.nexus_card_inventory,public.nexus_card_transactions,public.nexus_card_pack_openings,public.nexus_card_ownership_history to authenticated;
+
+create or replace function public.nexus_open_card_pack(p_pack_id uuid)
+returns table(opening_id uuid, inventory_id uuid, player_card_id uuid, card_code text, rarity text, profile_id uuid)
+language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare
+  v_user uuid:=auth.uid();
+  v_pack public.nexus_card_packs%rowtype;
+  v_wallet bigint;
+  v_total numeric;
+  v_roll numeric;
+  v_weight record;
+  v_selected text;
+  v_card public.nexus_player_cards%rowtype;
+  v_opening uuid;
+  v_inventory uuid;
+  v_i integer;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión para abrir sobres.'; end if;
+  select * into v_pack from public.nexus_card_packs where id=p_pack_id and is_active
+    and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now()) for update;
+  if not found then raise exception 'Este sobre no está disponible.'; end if;
+  insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0) on conflict(profile_id) do nothing;
+  select balance into v_wallet from public.nexus_card_wallets where profile_id=v_user for update;
+  if v_wallet<v_pack.price_credits then raise exception 'No tienes créditos suficientes.'; end if;
+  select sum(value::numeric) into v_total from jsonb_each_text(v_pack.rarity_weights) where value::numeric>0;
+  if coalesce(v_total,0)<=0 then raise exception 'Las probabilidades de este sobre no están configuradas.'; end if;
+  update public.nexus_card_wallets set balance=balance-v_pack.price_credits,updated_at=now() where profile_id=v_user;
+  insert into public.nexus_card_pack_openings(profile_id,pack_id,total_cost,cards_awarded) values(v_user,p_pack_id,v_pack.price_credits,v_pack.cards_per_pack) returning id into v_opening;
+  for v_i in 1..v_pack.cards_per_pack loop
+    v_roll:=random()*v_total;v_selected:=null;
+    for v_weight in select key,value::numeric as weight from jsonb_each_text(v_pack.rarity_weights) where value::numeric>0 loop
+      v_roll:=v_roll-v_weight.weight;
+      if v_roll<=0 then v_selected:=v_weight.key;exit;end if;
+    end loop;
+    select * into v_card from public.nexus_player_cards
+      where edition_id=v_pack.edition_id and rarity=v_selected and is_active
+      order by random() limit 1;
+    if not found then
+      update public.nexus_card_wallets set balance=balance+v_pack.price_credits,updated_at=now() where profile_id=v_user;
+      raise exception 'No hay cartas disponibles para la rareza % de este sobre.',v_selected;
+    end if;
+    insert into public.nexus_card_inventory(owner_profile_id,player_card_id,acquired_via) values(v_user,v_card.id,'pack') returning id into v_inventory;
+    insert into public.nexus_card_ownership_history(inventory_id,previous_owner_id,new_owner_id,transfer_type) values(v_inventory,null,v_user,'pack');
+    return query select v_opening,v_inventory,v_card.id,v_card.card_code,v_card.rarity,v_card.profile_id;
+  end loop;
+end;$$;
+
+create or replace function public.nexus_admin_adjust_card_credits(p_profile_id uuid,p_delta bigint,p_reason text)
+returns bigint language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_balance bigint;
+begin
+  if not private.is_nexus_admin() then raise exception 'Solo administración puede ajustar créditos.'; end if;
+  if p_delta=0 or length(btrim(coalesce(p_reason,'')))<3 then raise exception 'Indica un ajuste y un motivo válido.'; end if;
+  insert into public.nexus_card_wallets(profile_id,balance) values(p_profile_id,0) on conflict(profile_id) do nothing;
+  update public.nexus_card_wallets set balance=balance+p_delta,updated_at=now()
+    where profile_id=p_profile_id and balance+p_delta>=0 returning balance into v_balance;
+  if v_balance is null then raise exception 'El ajuste dejaría un saldo negativo o el jugador no existe.'; end if;
+  return v_balance;
+end;$$;
+
+create or replace function public.nexus_list_card_for_sale(p_inventory_id uuid,p_price bigint)
+returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_user uuid:=auth.uid();v_listing uuid;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.';end if;
+  if p_price<1 or p_price>100000000 then raise exception 'Precio fuera del rango permitido.';end if;
+  if not exists(select 1 from public.nexus_card_inventory where id=p_inventory_id and owner_profile_id=v_user) then raise exception 'Esta carta no te pertenece.';end if;
+  if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_inventory_id and status='active') then raise exception 'La carta ya está publicada.';end if;
+  insert into public.nexus_card_market_listings(inventory_id,seller_profile_id,price_credits) values(p_inventory_id,v_user,p_price) returning id into v_listing;
+  return v_listing;
+end;$$;
+
+create or replace function public.nexus_cancel_card_listing(p_listing_id uuid)
+returns boolean language plpgsql security definer set search_path=public,private,pg_temp as $$
+begin
+  update public.nexus_card_market_listings set status='cancelled',updated_at=now()
+    where id=p_listing_id and seller_profile_id=auth.uid() and status='active';
+  return found;
+end;$$;
+
+create or replace function public.nexus_buy_card_listing(p_listing_id uuid)
+returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare
+  v_user uuid:=auth.uid();v_listing public.nexus_card_market_listings%rowtype;v_buyer_balance bigint;v_seller_balance bigint;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.';end if;
+  select * into v_listing from public.nexus_card_market_listings where id=p_listing_id and status='active' for update;
+  if not found then raise exception 'Esta publicación ya no está disponible.';end if;
+  if v_listing.seller_profile_id=v_user then raise exception 'No puedes comprar tu propia carta.';end if;
+  if not exists(select 1 from public.nexus_card_inventory where id=v_listing.inventory_id and owner_profile_id=v_listing.seller_profile_id) then raise exception 'La carta ya no pertenece al vendedor.';end if;
+  insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0),(v_listing.seller_profile_id,0) on conflict(profile_id) do nothing;
+  perform 1 from public.nexus_card_wallets where profile_id in (v_user,v_listing.seller_profile_id) order by profile_id for update;
+  select balance into v_buyer_balance from public.nexus_card_wallets where profile_id=v_user;
+  if v_buyer_balance<v_listing.price_credits then raise exception 'No tienes créditos suficientes.';end if;
+  update public.nexus_card_wallets set balance=balance-v_listing.price_credits,updated_at=now() where profile_id=v_user;
+  update public.nexus_card_wallets set balance=balance+v_listing.price_credits,updated_at=now() where profile_id=v_listing.seller_profile_id;
+  update public.nexus_card_inventory set owner_profile_id=v_user,acquired_via='market',acquired_at=now() where id=v_listing.inventory_id;
+  update public.nexus_card_market_listings set status='sold',updated_at=now() where id=v_listing.id;
+  insert into public.nexus_card_transactions(inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type)
+    values(v_listing.inventory_id,v_user,v_listing.seller_profile_id,v_listing.price_credits,'market');
+  insert into public.nexus_card_ownership_history(inventory_id,previous_owner_id,new_owner_id,transfer_type)
+    values(v_listing.inventory_id,v_listing.seller_profile_id,v_user,'market');
+  return v_listing.inventory_id;
+end;$$;
+
+revoke all on function public.nexus_open_card_pack(uuid) from public;
+revoke all on function public.nexus_admin_adjust_card_credits(uuid,bigint,text) from public;
+revoke all on function public.nexus_list_card_for_sale(uuid,bigint) from public;
+revoke all on function public.nexus_cancel_card_listing(uuid) from public;
+revoke all on function public.nexus_buy_card_listing(uuid) from public;
+grant execute on function public.nexus_open_card_pack(uuid) to authenticated;
+grant execute on function public.nexus_admin_adjust_card_credits(uuid,bigint,text) to authenticated;
+grant execute on function public.nexus_list_card_for_sale(uuid,bigint) to authenticated;
+grant execute on function public.nexus_cancel_card_listing(uuid) to authenticated;
+grant execute on function public.nexus_buy_card_listing(uuid) to authenticated;
