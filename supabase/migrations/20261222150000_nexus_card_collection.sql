@@ -223,7 +223,8 @@ begin
     'award','TOTW:'||tw.id::text,true
   from public.team_of_week_selections tw
   join public.profiles pr on pr.id=tw.profile_id
-  left join public.player_match_stats ms on ms.player_id=tw.profile_id and coalesce(ms.match_played_at,tw.week_start::timestamptz)>=tw.week_start::timestamptz and coalesce(ms.match_played_at,tw.week_start::timestamptz)<(tw.week_start+7)::timestamptz
+  left join public.player_match_stats ms on ms.player_id=tw.profile_id
+  left join public.matches mt on mt.id=ms.match_id and mt.status='finished' and coalesce(ms.match_played_at,mt.match_date)>=tw.week_start::timestamptz and coalesce(ms.match_played_at,mt.match_date)<(tw.week_start+7)::timestamptz
   where not exists(select 1 from public.nexus_player_cards c where c.source_ref='TOTW:'||tw.id::text)
   group by tw.id,tw.profile_id,tw.week_start,tw.position,pr.primary_position
   on conflict do nothing;
@@ -233,7 +234,7 @@ begin
     greatest(1,least(99,coalesce(round(ms.rating*10)::integer,90))),coalesce(nullif(pr.primary_position,''),'MC'),
     jsonb_build_object('goals',ms.goals,'assists',ms.assists,'clean_sheets_gk',ms.clean_sheets_gk,'clean_sheets_def',ms.clean_sheets_def,'match_rating',ms.rating,'red_cards',ms.red_cards),
     'verified_match','MVP:'||ms.match_id::text||':'||ms.player_id::text,true
-  from public.player_match_stats ms join public.profiles pr on pr.id=ms.player_id
+  from public.player_match_stats ms join public.profiles pr on pr.id=ms.player_id join public.matches m on m.id=ms.match_id and m.status='finished'
   where ms.mvp is true and not exists(select 1 from public.nexus_player_cards c where c.source_ref='MVP:'||ms.match_id::text||':'||ms.player_id::text)
   on conflict do nothing;
   get diagnostics v_mvp=row_count;
