@@ -85,13 +85,32 @@ create table if not exists public.nexus_card_market_listings (
 );
 create unique index if not exists nexus_card_one_active_listing_idx on public.nexus_card_market_listings(inventory_id) where status='active';
 create index if not exists nexus_card_market_feed_idx on public.nexus_card_market_listings(status,created_at desc) where status='active';
+
+create table if not exists public.nexus_card_trade_offers (
+  id uuid primary key default gen_random_uuid(),
+  proposer_profile_id uuid not null references public.profiles(id) on delete restrict,
+  recipient_profile_id uuid not null references public.profiles(id) on delete restrict,
+  offered_inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
+  requested_player_card_id uuid not null references public.nexus_player_cards(id) on delete restrict,
+  message text check (message is null or length(message)<=500),
+  status text not null default 'pending' check (status in ('pending','accepted','rejected','cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (proposer_profile_id<>recipient_profile_id)
+);
+create index if not exists nexus_card_trade_offers_involved_idx on public.nexus_card_trade_offers(proposer_profile_id,recipient_profile_id,status,created_at desc);
+alter table public.nexus_card_trade_offers enable row level security;
+drop policy if exists nexus_card_trade_offers_involved_read on public.nexus_card_trade_offers;
+create policy nexus_card_trade_offers_involved_read on public.nexus_card_trade_offers for select to authenticated using (proposer_profile_id=auth.uid() or recipient_profile_id=auth.uid() or private.is_nexus_admin());
+grant select on public.nexus_card_trade_offers to authenticated;
+
 create table if not exists public.nexus_card_transactions (
   id uuid primary key default gen_random_uuid(),
   inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
   buyer_profile_id uuid not null references public.profiles(id) on delete restrict,
   seller_profile_id uuid references public.profiles(id) on delete restrict,
   amount_credits bigint not null check (amount_credits >= 0),
-  transaction_type text not null check (transaction_type in ('pack','market','reward','admin','duplicate_exchange')),
+  transaction_type text not null check (transaction_type in ('pack','market','reward','admin','duplicate_exchange','trade')),
   created_at timestamptz not null default now()
 );
 create table if not exists public.nexus_card_pack_openings (
@@ -107,7 +126,7 @@ create table if not exists public.nexus_card_ownership_history (
   inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
   previous_owner_id uuid references public.profiles(id) on delete restrict,
   new_owner_id uuid not null references public.profiles(id) on delete restrict,
-  transfer_type text not null check (transfer_type in ('pack','market','reward','admin','duplicate_exchange')),
+  transfer_type text not null check (transfer_type in ('pack','market','reward','admin','duplicate_exchange','trade')),
   created_at timestamptz not null default now()
 );
 
@@ -344,6 +363,63 @@ drop policy if exists nexus_card_challenge_claims_owner_read on public.nexus_car
 create policy nexus_card_challenge_claims_owner_read on public.nexus_card_challenge_claims for select to authenticated using (profile_id=auth.uid() or private.is_nexus_admin());
 grant select on public.nexus_card_challenges to anon,authenticated;
 grant select on public.nexus_card_challenge_claims to authenticated;
+
+
+create or replace function public.nexus_create_card_trade_offer(p_recipient_profile_id uuid,p_offered_inventory_id uuid,p_requested_player_card_id uuid,p_message text default null)
+returns uuid language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_user uuid:=auth.uid();v_offer uuid;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.';end if;
+  if p_recipient_profile_id=v_user then raise exception 'No puedes intercambiar cartas contigo mismo.';end if;
+  if length(coalesce(p_message,''))>500 then raise exception 'El mensaje no puede superar 500 caracteres.';end if;
+  perform 1 from public.nexus_card_inventory where id=p_offered_inventory_id and owner_profile_id=v_user and status='owned' for update;
+  if not found then raise exception 'La carta ofrecida no te pertenece.';end if;
+  if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_offered_inventory_id and status='active') then raise exception 'Retira del mercado la carta que quieres ofrecer.';end if;
+  if not exists(select 1 from public.nexus_card_inventory where owner_profile_id=p_recipient_profile_id and player_card_id=p_requested_player_card_id and status='owned') then raise exception 'El jugador seleccionado ya no tiene esa carta.';end if;
+  if exists(select 1 from public.nexus_card_market_listings l join public.nexus_card_inventory i on i.id=l.inventory_id where i.owner_profile_id=p_recipient_profile_id and i.player_card_id=p_requested_player_card_id and i.status='owned' and l.status='active') then raise exception 'La carta solicitada está publicada en el mercado.';end if;
+  insert into public.nexus_card_trade_offers(proposer_profile_id,recipient_profile_id,offered_inventory_id,requested_player_card_id,message)
+    values(v_user,p_recipient_profile_id,p_offered_inventory_id,p_requested_player_card_id,nullif(btrim(p_message),'')) returning id into v_offer;
+  return v_offer;
+end;$$;
+
+create or replace function public.nexus_respond_card_trade_offer(p_offer_id uuid,p_accept boolean)
+returns boolean language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_user uuid:=auth.uid();v_offer public.nexus_card_trade_offers%rowtype;v_offered public.nexus_card_inventory%rowtype;v_requested public.nexus_card_inventory%rowtype;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.';end if;
+  select * into v_offer from public.nexus_card_trade_offers where id=p_offer_id and recipient_profile_id=v_user and status='pending' for update;
+  if not found then raise exception 'La propuesta ya no está pendiente o no te pertenece.';end if;
+  if not p_accept then update public.nexus_card_trade_offers set status='rejected',updated_at=now() where id=p_offer_id;return true;end if;
+  select * into v_offered from public.nexus_card_inventory where id=v_offer.offered_inventory_id and owner_profile_id=v_offer.proposer_profile_id and status='owned' for update;
+  if not found then raise exception 'La carta ofrecida ya no está disponible.';end if;
+  if exists(select 1 from public.nexus_card_market_listings where inventory_id=v_offered.id and status='active') then raise exception 'La carta ofrecida está publicada en el mercado.';end if;
+  select * into v_requested from public.nexus_card_inventory where owner_profile_id=v_user and player_card_id=v_offer.requested_player_card_id and status='owned'
+    and not exists(select 1 from public.nexus_card_market_listings l where l.inventory_id=nexus_card_inventory.id and l.status='active')
+    order by acquired_at limit 1 for update;
+  if not found then raise exception 'Ya no tienes una copia libre de la carta solicitada.';end if;
+  update public.nexus_card_inventory set owner_profile_id=v_user,acquired_via='market',acquired_at=now() where id=v_offered.id;
+  update public.nexus_card_inventory set owner_profile_id=v_offer.proposer_profile_id,acquired_via='market',acquired_at=now() where id=v_requested.id;
+  update public.nexus_card_trade_offers set status='accepted',updated_at=now() where id=p_offer_id;
+  insert into public.nexus_card_ownership_history(inventory_id,previous_owner_id,new_owner_id,transfer_type)
+    values(v_offered.id,v_offer.proposer_profile_id,v_user,'trade'),(v_requested.id,v_user,v_offer.proposer_profile_id,'trade');
+  insert into public.nexus_card_transactions(inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type)
+    values(v_offered.id,v_user,v_offer.proposer_profile_id,0,'trade'),(v_requested.id,v_offer.proposer_profile_id,v_user,0,'trade');
+  return true;
+end;$$;
+
+create or replace function public.nexus_cancel_card_trade_offer(p_offer_id uuid)
+returns boolean language plpgsql security definer set search_path=public,private,pg_temp as $$
+begin
+  update public.nexus_card_trade_offers set status='cancelled',updated_at=now()
+    where id=p_offer_id and proposer_profile_id=auth.uid() and status='pending';
+  return found;
+end;$$;
+revoke all on function public.nexus_create_card_trade_offer(uuid,uuid,uuid,text) from public;
+revoke all on function public.nexus_respond_card_trade_offer(uuid,boolean) from public;
+revoke all on function public.nexus_cancel_card_trade_offer(uuid) from public;
+grant execute on function public.nexus_create_card_trade_offer(uuid,uuid,uuid,text) to authenticated;
+grant execute on function public.nexus_respond_card_trade_offer(uuid,boolean) to authenticated;
+grant execute on function public.nexus_cancel_card_trade_offer(uuid) to authenticated;
 
 create or replace function public.nexus_claim_card_challenge(p_challenge_id uuid)
 returns jsonb language plpgsql security definer set search_path=public,private,pg_temp as $$
