@@ -128,7 +128,7 @@ begin
 
   insert into public.competition_swiss_decisions(competition_id,champion_team_id,decision_type,reason,decided_by)
   values(p_competition_id,v_winner,v_decision,v_reason,auth.uid());
-  update public.competitions set champion_team_id=v_winner,status='finished' where id=p_competition_id;
+  update public.competitions set champion_team_id=v_winner,status='finished',finished_at=coalesce(finished_at,now()) where id=p_competition_id;
   return v_winner;
 end;
 $$;
