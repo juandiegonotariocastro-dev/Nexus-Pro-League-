@@ -35,7 +35,10 @@ Fecha: 2026-12-22 (UTC)
 - Estado observado: ACTIVE_HEALTHY
 - 37 migraciones registradas en el proyecto; los archivos de migración están incluidos en el snapshot Git.
 - El proyecto tiene 30 tablas en el esquema public, con RLS activo según la inspección previa.
-- No se generó un dump completo de PostgreSQL ni de Auth/Storage; el respaldo integral de Supabase queda pendiente.
+- Organización Supabase: plan FREE. No hay copias diarias descargables del proyecto en este plan.
+- Se archivó el código de la Edge Function activa `fc27-ea-test` y se generaron tipos TypeScript de `public` dentro de esta carpeta.
+- No se generó un dump PostgreSQL completo de roles, esquema y datos ni copia de objetos Storage. Este punto sigue pendiente porque el conector disponible no expone `pg_dump` ni el archivo de backup descargable; se documentó el procedimiento oficial con Supabase CLI en `SUPABASE_EXPORT_REQUIRED.md`.
+- No se copiaron usuarios, hashes de contraseña, tokens de sesión ni datos personales al repositorio público.
 
 ## Alcance
 Este respaldo es preventivo. No se ejecutaron cambios de esquema, datos, autenticación, Worker, Pages ni configuración de producción.
