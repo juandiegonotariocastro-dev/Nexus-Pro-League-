@@ -767,9 +767,14 @@ body.npl-theme-christmas #appShell>header .brand .crest{border-color:#e1c17b!imp
       if(brandBox){
         let themedLogo=brandBox.querySelector('img.brand-crest-svg');
         if(!themedLogo){themedLogo=document.createElement('img');themedLogo.className='brand-crest-svg';}
-        themedLogo.src=crestUrl;themedLogo.alt='Escudo navideño NEXUS PRO LEAGUE';themedLogo.decoding='async';themedLogo.loading='eager';themedLogo.setAttribute('role','img');
+        const centerBrand=document.querySelector('.brand-crest-img, .home-crest');
+        const originalBrandSrc=centerBrand?.currentSrc||centerBrand?.src||'';
+        themedLogo.src=originalBrandSrc||crestUrl;themedLogo.alt='Emblema original navideño NEXUS PRO LEAGUE';themedLogo.decoding='async';themedLogo.loading='eager';themedLogo.setAttribute('role','img');
+        themedLogo.classList.add('npl-original-full-crest');
         if(themedLogo.parentElement!==brandBox)brandBox.replaceChildren(themedLogo);
-        brandBox.setAttribute('aria-label','Escudo NEXUS PRO LEAGUE');
+        brandBox.classList.add('npl-christmas-logo');
+        brandBox.setAttribute('aria-label','Emblema original NEXUS PRO LEAGUE con decoración navideña');
+        if(!document.getElementById('nplOriginalHeaderCrestStyle')){const st=document.createElement('style');st.id='nplOriginalHeaderCrestStyle';st.textContent='#appShell>header .brand .crest.npl-christmas-logo{position:relative!important;overflow:visible!important}#appShell>header .brand .crest.npl-christmas-logo:after{content:"🎅";position:absolute;right:-7px;top:-11px;font-size:19px;line-height:1;filter:drop-shadow(0 1px 2px #000);z-index:3;pointer-events:none}#appShell>header .brand .crest img.npl-original-full-crest{width:46px!important;height:46px!important;object-fit:contain!important;border-radius:5px;filter:drop-shadow(0 2px 5px #000)!important}@media(max-width:520px){#appShell>header .brand .crest img.npl-original-full-crest{width:34px!important;height:34px!important}}';document.head.appendChild(st);}
       }
       let ribbon=document.getElementById('nplSeasonalRibbon');
       if(!ribbon){ribbon=document.createElement('div');ribbon.id='nplSeasonalRibbon';const header=document.querySelector('#appShell > header');if(header)header.insertAdjacentElement('afterend',ribbon);else document.querySelector('#appShell')?.prepend(ribbon);}
