@@ -294,6 +294,49 @@ revoke all on function public.nexus_apply_division_movement(uuid,boolean) from p
 grant execute on function public.nexus_prepare_division_movements(uuid,uuid,uuid) to authenticated;
 grant execute on function public.nexus_apply_division_movement(uuid,boolean) to authenticated;
 
+
+create or replace function public.nexus_register_team_for_competition(
+  p_competition_id uuid,
+  p_team_id uuid
+) returns uuid
+language plpgsql
+security definer
+set search_path=public,private,pg_temp
+as $
+declare
+  v_comp public.competitions%rowtype;
+  v_entry_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión para inscribir un club.'; end if;
+  select * into v_comp from public.competitions where id=p_competition_id for update;
+  if not found then raise exception 'La competición no existe.'; end if;
+  if v_comp.status<>'registration' then raise exception 'El registro de esta competición está cerrado.'; end if;
+  if v_comp.registration_mode='invite' and not private.is_nexus_admin() then
+    raise exception 'Esta competición funciona por invitación.';
+  end if;
+  if not private.is_nexus_admin() and not private.is_team_coach(p_team_id) then
+    raise exception 'Solo el DT del club puede inscribirlo.';
+  end if;
+  if not exists(select 1 from public.teams where id=p_team_id and coalesce(approval_status,'approved')='approved') then
+    raise exception 'Solo se pueden inscribir clubes aprobados.';
+  end if;
+  if exists(select 1 from public.competition_entries where competition_id=p_competition_id and team_id=p_team_id) then
+    raise exception 'El club ya está inscrito en esta competición.';
+  end if;
+  if v_comp.max_teams is not null and (
+    select count(*) from public.competition_entries where competition_id=p_competition_id and status='registered'
+  )>=v_comp.max_teams then
+    raise exception 'La competición alcanzó el máximo de clubes.';
+  end if;
+  insert into public.competition_entries(competition_id,team_id,status)
+  values(p_competition_id,p_team_id,'registered')
+  returning id into v_entry_id;
+  return v_entry_id;
+end;
+$;
+revoke all on function public.nexus_register_team_for_competition(uuid,uuid) from public,anon;
+grant execute on function public.nexus_register_team_for_competition(uuid,uuid) to authenticated;
+
 -- Restrict the inbox update surface to its read timestamp only.
 revoke update on public.notifications from authenticated;
 grant update(read_at) on public.notifications to authenticated;
