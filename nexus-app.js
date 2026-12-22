@@ -387,6 +387,17 @@ async function nexusEnsurePlayerDraftRegistration(profileId){
   if(!existing.data){const inserted=await supabase.from('draft_registrations').insert({season_id:season.data.id,profile_id:profileId,status:'registered'});if(inserted.error)throw inserted.error;}
 }
 async function nexusSyncPlayerMembership(profileId,player){if(!profileId||!player)return;try{const [teamRes,premiumRes]=await Promise.all([supabase.from('team_members').select('team_id,membership_role').eq('profile_id',profileId),supabase.from('player_memberships').select('status,ends_at').eq('profile_id',profileId).eq('status','active').order('created_at',{ascending:false}).limit(1).maybeSingle()]);if(teamRes.error)throw teamRes.error;if(premiumRes.error)throw premiumRes.error;const memberships=teamRes.data||[],playerMembership=memberships.find(x=>x.membership_role==='player'),coachMembership=memberships.find(x=>x.membership_role==='head_coach'||x.membership_role==='co_coach');player.team=playerMembership?.team_id||coachMembership?.team_id||null;player.isHeadCoach=!!coachMembership;player.coachTeamId=coachMembership?.team_id||null;if(playerMembership)player.status='picked';player.membership=premiumRes.data&&(!premiumRes.data.ends_at||new Date(premiumRes.data.ends_at)>new Date())?'premium':'free';}catch(e){console.warn('No se pudo sincronizar membresía del jugador:',e.message||e);}}
+function showPlayerAuth(mode){
+  const register=mode!=='login';
+  const registerScreen=$('playerRegisterScreen'),loginScreen=$('playerLoginScreen');
+  if(!registerScreen||!loginScreen)return;
+  registerScreen.hidden=!register;
+  loginScreen.hidden=register;
+  $('playerAuthTitle').textContent=register?'Crea tu cuenta':'Bienvenido de nuevo';
+  $('playerAuthSubtitle').textContent=register?'Regístrate como jugador para inscribirte y competir.':'Inicia sesión para entrar a tu perfil y continuar compitiendo.';
+  const focusId=register?'playerRegName':'playerLoginName';
+  setTimeout(()=>$(focusId)?.focus(),0);
+}
 async function registerPlayerAccount(){
   const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
   const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
