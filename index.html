@@ -1521,7 +1521,7 @@ async function renderGlobalCompetitions(){
   const teamNames=new Map(db.teams.map(t=>[t.id,t.name]));
   const parentNames=new Map((parentsRes.data||[]).map(p=>[p.id,p.name]));
   const roundNames=new Map((roundsRes.data||[]).map(r=>[r.id,r.round_name]));
-  const bracketNodes=new Map((nodesRes.data||[]).map(n=>[n.match_id,n]));
+  const bracketNodes=new Map((bracketsRes.data||[]).map(n=>[n.match_id,n]));
   const parent=$('globalCompParent');
   if(parent){const previous=parent.value;parent.innerHTML='<option value="">Ninguna · competición independiente</option>'+comps.filter(c=>c.competition_type==='league').map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(comps.some(c=>c.id===previous))parent.value=previous;}
   if(!comps.length){list.innerHTML='<div class="empty">Todavía no hay ligas o competiciones registradas. No se muestran torneos ficticios.</div>';return;}
