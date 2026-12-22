@@ -73,7 +73,7 @@ Los cambios de interfaz permanecen en la rama `feature/global-pro-clubs-ecosyste
 
 ### Capacidades añadidas en la rama de desarrollo
 
-- **Comparador de jugadores:** integrado junto a las estadísticas de temporada. Compara goles, asistencias, G+A, MVP, porterías imbatidas registradas y cantidad de registros estadísticos, usando `player_match_stats` y perfiles existentes. No genera puntuaciones estimadas ni crea perfiles nuevos.
+- **Comparador de jugadores:** integrado junto a las estadísticas de temporada. Compara goles, asistencias, G+A, MVP, porterías imbatidas registradas, valoración media oficial y cantidad de registros estadísticos, usando `player_match_stats` y perfiles existentes. No genera puntuaciones estimadas ni crea perfiles nuevos.
 - **Centro de partidos:** vista integrada en Liga/Competición con filtros para todos, en vivo, programados y finalizados. Lee `matches`, nombres de competiciones y rondas; el estado EN VIVO solo se muestra cuando el estado almacenado corresponde a un partido en curso.
 - **Historial de campeones:** añadido al palmarés existente. Solo muestra competiciones con `status='finished'` y `champion_team_id` registrado; incluye temporada y fecha cuando están disponibles.
 - **Historial de transferencias:** se amplió el panel existente de Mercado, sin crear otra tabla ni otro flujo. Ahora permite buscar por jugador/club y filtrar por estado y tipo de movimiento; consulta los 100 movimientos recientes.
