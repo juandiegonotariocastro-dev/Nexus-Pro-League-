@@ -14,7 +14,7 @@ begin
  select new.id,e.id,'EVT-'||upper(substr(replace(new.id::text,'-',''),1,12))||
   case e.edition_key when 'womens-world-cup-brazil-2027' then '-WWC27' else '-WC30' end,
   e.title,e.theme_key,e.visual_config,'event','event',60,coalesce(nullif(new.primary_position,''),'MC'),'{}'::jsonb,'event',
-  case e.edition_key when 'womens-world-cup-brazil-2027' then 'nexus-womens-world-cup-brazil-2027' else 'nexus-mens-world-cup-2030' end,true
+  (case e.edition_key when 'womens-world-cup-brazil-2027' then 'nexus-womens-world-cup-brazil-2027' else 'nexus-mens-world-cup-2030' end)||':'||new.id::text,true
  from public.nexus_card_editions e where e.edition_key in ('womens-world-cup-brazil-2027','mens-world-cup-2030')
  on conflict do nothing;
  return new;
@@ -26,7 +26,7 @@ insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_ti
 select p.id,e.id,'EVT-'||upper(substr(replace(p.id::text,'-',''),1,12))||
  case e.edition_key when 'womens-world-cup-brazil-2027' then '-WWC27' else '-WC30' end,
  e.title,e.theme_key,e.visual_config,'event','event',60,coalesce(nullif(p.primary_position,''),'MC'),'{}'::jsonb,'event',
- case e.edition_key when 'womens-world-cup-brazil-2027' then 'nexus-womens-world-cup-brazil-2027' else 'nexus-mens-world-cup-2030' end,true
+ (case e.edition_key when 'womens-world-cup-brazil-2027' then 'nexus-womens-world-cup-brazil-2027' else 'nexus-mens-world-cup-2030' end)||':'||new.id::text,true
 from public.profiles p cross join public.nexus_card_editions e
 where e.edition_key in ('womens-world-cup-brazil-2027','mens-world-cup-2030')
 and not exists(select 1 from public.nexus_player_cards c where c.profile_id=p.id and c.edition_id=e.id and c.card_type='event')
