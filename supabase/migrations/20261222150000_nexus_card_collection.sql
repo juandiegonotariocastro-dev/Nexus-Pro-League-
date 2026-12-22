@@ -543,7 +543,7 @@ grant execute on function public.nexus_refresh_dynamic_player_cards(uuid) to aut
 
 create or replace function public.nexus_apply_dynamic_cards_for_match(p_match_id uuid)
 returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
-declare r record;v_overall smallint;v_stats jsonb;v_card record;
+declare r record;v_overall smallint;v_stats jsonb;v_card record;v_matches integer;v_goals integer;v_assists integer;v_gk integer;v_def integer;v_red integer;v_avg numeric;
 begin
   if not exists(select 1 from public.matches where id=p_match_id and status='finished') then return;end if;
   for r in select distinct player_id from public.player_match_stats where match_id=p_match_id loop
@@ -555,12 +555,12 @@ begin
       select count(ms.id),coalesce(sum(ms.goals),0),coalesce(sum(ms.assists),0),
         coalesce(sum(ms.clean_sheets_gk),0),coalesce(sum(ms.clean_sheets_def),0),
         coalesce(sum(ms.red_cards),0),avg(ms.rating)
-      into r.matches,r.goals,r.assists,r.clean_sheets_gk,r.clean_sheets_def,r.red_cards,r.average_rating
+      into v_matches,v_goals,v_assists,v_gk,v_def,v_red,v_avg
       from public.player_match_stats ms join public.matches m on m.id=ms.match_id and m.status='finished'
       where ms.player_id=r.player_id;
-      if r.average_rating is null then continue;end if;
-      v_overall:=greatest(60,least(99,round(r.average_rating*10)::integer))::smallint;
-      v_stats:=jsonb_build_object('matches',r.matches,'goals',r.goals,'assists',r.assists,'clean_sheets_gk',r.clean_sheets_gk,'clean_sheets_def',r.clean_sheets_def,'red_cards',r.red_cards,'average_match_rating',round(r.average_rating,2));
+      if v_avg is null then continue;end if;
+      v_overall:=greatest(60,least(99,round(v_avg*10)::integer))::smallint;
+      v_stats:=jsonb_build_object('matches',v_matches,'goals',v_goals,'assists',v_assists,'clean_sheets_gk',v_gk,'clean_sheets_def',v_def,'red_cards',v_red,'average_match_rating',round(v_avg,2));
       if v_overall<>v_card.overall then
         insert into public.nexus_card_rating_history(player_card_id,previous_overall,new_overall,stats_snapshot,reason)
           values(v_card.id,v_card.overall,v_overall,v_stats,'Actualización automática por partido oficial finalizado');
@@ -573,7 +573,9 @@ revoke all on function public.nexus_apply_dynamic_cards_for_match(uuid) from pub
 create or replace function public.nexus_match_finish_refresh_cards()
 returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
 begin
-  if new.status='finished' and (tg_op='INSERT' or old.status is distinct from new.status) then
+  if tg_op='INSERT' then
+    if new.status='finished' then perform public.nexus_apply_dynamic_cards_for_match(new.id);end if;
+  elsif new.status='finished' and old.status is distinct from new.status then
     perform public.nexus_apply_dynamic_cards_for_match(new.id);
   end if;
   return new;
