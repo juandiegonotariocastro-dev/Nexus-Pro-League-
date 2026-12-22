@@ -63,8 +63,8 @@ begin
         and r.status in ('submitted','confirmed')
         and m.status not in ('finished','cancelled')
         and exists(
-          select 1 from jsonb_array_elements(r.player_stats) existing_stat
-          where existing_stat->>'player_id'=v_player::text
+          select 1 from jsonb_array_elements(r.player_stats) as existing_stat(value)
+          where existing_stat.value->>'player_id'=v_player::text
         );
       if v_loan.matches_used+v_pending>=v_loan.match_limit then
         raise exception 'La cesión de este jugador alcanzó su límite de partidos o ya está convocado en otro partido pendiente.';
