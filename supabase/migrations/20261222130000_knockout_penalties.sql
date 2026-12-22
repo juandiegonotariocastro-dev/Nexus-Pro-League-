@@ -54,7 +54,7 @@ returns integer
 language plpgsql
 security definer
 set search_path=public,private,pg_temp
-as $
+as $nexus_bracket$
 declare
   v_comp public.competitions%rowtype;
   v_teams uuid[];
@@ -139,8 +139,7 @@ begin
   select count(*)::integer into v_matches from public.matches where competition_id=p_competition_id;
   return v_matches;
 end;
-$;
-
+$nexus_bracket$;
 revoke all on function public.nexus_generate_single_elimination_bracket(uuid) from public,anon;
 grant execute on function public.nexus_generate_single_elimination_bracket(uuid) to authenticated;
 
