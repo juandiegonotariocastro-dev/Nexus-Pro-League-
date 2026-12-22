@@ -147,4 +147,8 @@ La cesión se resuelve mediante una función que autoriza al DT del club recepto
 - src/index.js e index.html quedaron sincronizados en la rama para que el Worker entregue la misma interfaz.
 - Las dos migraciones nuevas se ejecutaron en una transacción de prueba con ROLLBACK; se verificó después que las tablas nuevas no existen en la base de producción. Por tanto, las funciones de base de datos todavía no están activas en producción.
 - No se fusionó ni desplegó la rama.
-- Siguen pendientes el motor de llaves de eliminación directa/doble eliminación, emparejamientos Swiss, cierre de temporada y ascensos/descensos automáticos, feed social moderado y pruebas integrales de cada flujo. No se presentan como terminados.
+- Se implementó en la rama el motor de eliminación directa con byes, avance automático de ganadores, validación de penales en empates y registro de campeón; su SQL pasó prueba transaccional, pero aún necesita pruebas funcionales con fixtures controlados. Siguen pendientes doble eliminación, emparejamientos Swiss, cierre de temporada y ascensos/descensos automáticos, feed social moderado y pruebas integrales de cada flujo. No se presentan como terminados.
+
+### Motor de eliminación directa
+
+Se añadió la migración supabase/migrations/20261222120000_single_elimination_bracket_engine.sql. Reutiliza matches y competition_rounds, crea relaciones de progresión para el bracket, genera rondas y byes, avanza automáticamente a los ganadores, exige desempate por penales cuando el marcador termina igualado y guarda el campeón en competitions.champion_team_id. La interfaz administrativa permite generar el bracket y registrar penales. El generador se probó en una transacción de validación con ROLLBACK; todavía falta la prueba funcional con clubes de prueba aislados.
