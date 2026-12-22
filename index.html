@@ -414,6 +414,22 @@ body.npl-theme-liga-mx-final .card{border-color:rgba(208,169,78,.5)}
 .npl-table-team{display:inline-flex;align-items:center;gap:8px;min-width:0}
 .npl-table-crest{width:26px;height:26px;object-fit:contain;vertical-align:middle;filter:drop-shadow(0 0 4px rgba(74,160,225,.2))}
 @media(max-width:520px){.npl-week-teamcrest{width:34px;height:34px;flex-basis:34px}.npl-table-crest{width:22px;height:22px}}
+
+/* Temporada visible: Navidad 2026 */
+#nplSeasonalRibbon{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;gap:10px;min-height:38px;padding:8px 14px;text-align:center;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#fff;background:linear-gradient(100deg,#651522,#a9273d 38%,#145b3b 72%,#0c3929);border-top:1px solid rgba(255,220,160,.38);border-bottom:1px solid rgba(255,220,160,.38);box-shadow:0 7px 22px rgba(0,0,0,.24)}
+#nplSeasonalRibbon .npl-ribbon-star{color:#f4d17b;font-size:16px;text-shadow:0 0 10px rgba(255,220,130,.8)}
+body.npl-theme-christmas{--npl-event-accent:#d64b5e;--npl-event-glow:rgba(25,145,82,.22)}
+body.npl-theme-christmas #nexusSeasonalAtmosphere{opacity:.20!important}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:before{background-image:radial-gradient(circle,#fff 1.4px,transparent 2.4px),radial-gradient(circle,rgba(255,255,255,.9) 1px,transparent 2px);background-size:58px 64px,91px 103px;background-position:0 0,29px 37px}
+body.npl-theme-christmas #nexusSeasonalAtmosphere:after{background-image:linear-gradient(115deg,transparent 47%,rgba(190,37,57,.38) 48%,transparent 50%),linear-gradient(65deg,transparent 47%,rgba(24,137,78,.34) 48%,transparent 50%);background-size:145px 165px,185px 205px}
+body.npl-theme-christmas header{border-bottom:1px solid rgba(214,75,94,.65);box-shadow:0 5px 24px rgba(20,120,68,.13)}
+body.npl-theme-christmas .npl-hero{border-color:rgba(214,75,94,.72);box-shadow:0 0 30px rgba(22,133,76,.18)}
+body.npl-theme-christmas .card{border-color:rgba(36,139,83,.42)}
+body.npl-theme-christmas .btn.gold{background:linear-gradient(110deg,#a9273d,#d6a94f);border-color:#e3b65b;color:#fff}
+body.npl-theme-christmas .npl-module-crest,body.npl-theme-christmas .npl-card-crest{filter:drop-shadow(0 0 7px rgba(214,75,94,.42))}
+@media(max-width:520px){#nplSeasonalRibbon{font-size:10px;letter-spacing:.08em;min-height:34px;padding:7px 8px}}
+@media(prefers-reduced-motion:reduce){#nexusSeasonalAtmosphere:before,#nexusSeasonalAtmosphere:after{animation:none!important}}
+
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
@@ -690,6 +706,9 @@ body.npl-theme-liga-mx-final .card{border-color:rgba(208,169,78,.5)}
       let layer=document.getElementById('nexusSeasonalAtmosphere');
       if(!layer){layer=document.createElement('div');layer.id='nexusSeasonalAtmosphere';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
       layer.dataset.theme=theme;
+      let ribbon=document.getElementById('nplSeasonalRibbon');
+      if(!ribbon){ribbon=document.createElement('div');ribbon.id='nplSeasonalRibbon';const header=document.querySelector('#appShell > header');if(header)header.insertAdjacentElement('afterend',ribbon);else document.querySelector('#appShell')?.prepend(ribbon);}
+      if(ribbon){const labels={christmas:'✦ TEMPORADA NAVIDEÑA NEXUS · FELICES FIESTAS ✦',newyear:'✦ NEXUS · NUEVO AÑO, NUEVOS RETOS ✦','mexico-match':'✦ HOY JUEGA MÉXICO · VAMOS TRI ✦','world-cup':'✦ ESPECIAL COPA DEL MUNDO ✦','champions-final':'✦ NOCHE DE FINAL · UEFA CHAMPIONS LEAGUE ✦','liga-mx-final':'✦ GRAN FINAL · LIGA MX ✦'};ribbon.innerHTML='<span class="npl-ribbon-star">✦</span><span>'+(labels[theme]||'NEXUS PRO LEAGUE · COMPITE · DEMUESTRA · HAZ HISTORIA')+'</span><span class="npl-ribbon-star">✦</span>';ribbon.style.display=theme==='christmas'||theme==='newyear'||theme==='mexico-match'||theme==='world-cup'||theme==='champions-final'||theme==='liga-mx-final'?'flex':'none';}
     };
     applyTheme();window.setInterval(applyTheme,3600000);
   }catch(e){console.warn('NEXUS visual system:',e);}
