@@ -207,7 +207,7 @@ function applyPermissions(){
   if(!teamButton){
     teamButton=document.createElement('button');teamButton.id='navMyTeam';teamButton.dataset.view='miEquipo';
     teamButton.textContent='Mi equipo · Panel DT';teamButton.onclick=()=>show('miEquipo');
-    document.getElementById('nav').appendChild(teamButton);
+    document.querySelector('#nav .nav-group[data-group="manage"]').appendChild(teamButton);
   }
   teamButton.style.display=role==='dt'?'':'none';
   document.querySelectorAll('nav button[data-view]').forEach(b=>{
@@ -218,6 +218,8 @@ function applyPermissions(){
   const approval=$('dtApprovalCard');if(approval)approval.style.display='none';
   renderDTRequests();
   if(role==='dt')renderMyTeam();
+  nexusDecorateInterface();
+  nexusRefreshNavGroups();
 }
 function renderDTRequests(){
   const el=$('dtRequestsList');if(!el)return;
@@ -326,6 +328,33 @@ async function disputeDTMatchReport(matchId){
 function submitDTStats(){alert('Las estadísticas oficiales solo se registran mediante el acta del partido y la confirmación del DT contrario.');}
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
 const NEXUS_PUBLIC_VIEWS=['inicio','draft','liga','relampagos','jugadores','equipos','mercado','perfilJugador','membresias'];
+
+function nexusDecorateInterface(){
+  const icons={inicio:'home',draft:'draft',liga:'league',relampagos:'cup',jugadores:'players',equipos:'teams',mercado:'market',perfilJugador:'profile',membresias:'membership',ajustes:'settings',miEquipo:'team-panel',bajas:'market'};
+  document.querySelectorAll('#nav button[data-view]').forEach(button=>{
+    const id=button.dataset.view,icon=icons[id]||'teams';
+    if(button.querySelector('.npl-nav-icon'))return;
+    const label=button.textContent.trim();
+    button.innerHTML='<svg class="npl-nav-icon" aria-hidden="true"><use href="#npl-icon-'+icon+'"></use></svg><span>'+label+'</span>';
+  });
+  document.querySelectorAll('main .view').forEach(section=>{
+    const heading=section.querySelector('h1');
+    if(!heading||heading.querySelector('.npl-module-mark'))return;
+    const icon=icons[section.id]||'teams';
+    const mark=document.createElement('span');
+    mark.className='npl-module-mark';
+    mark.setAttribute('aria-hidden','true');
+    mark.innerHTML='<svg><use href="#npl-icon-'+icon+'"></use></svg>';
+    heading.prepend(mark);
+  });
+}
+function nexusRefreshNavGroups(){
+  document.querySelectorAll('#nav .nav-group').forEach(group=>{
+    const visible=[...group.querySelectorAll('button[data-view]')].some(button=>getComputedStyle(button).display!=='none');
+    group.style.display=visible?'':'none';
+  });
+}
+
 function show(id){
   const role=session?.role;
   if((role==='visitor'||role==='player')&&!NEXUS_PUBLIC_VIEWS.includes(id))return;
@@ -335,6 +364,8 @@ function show(id){
   renderAll();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.view));
+nexusDecorateInterface();
+nexusRefreshNavGroups();
 function nexusUpdateMexicoClock(){
   const el=$('nexusMexicoClock');if(!el)return;
   try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
