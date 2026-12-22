@@ -32,6 +32,7 @@ create table if not exists public.nexus_player_cards (
 );
 create index if not exists nexus_player_cards_edition_rarity_idx on public.nexus_player_cards(edition_id,rarity) where is_active;
 create index if not exists nexus_player_cards_profile_idx on public.nexus_player_cards(profile_id);
+create unique index if not exists nexus_player_cards_one_base_per_edition_idx on public.nexus_player_cards(profile_id,edition_id) where card_type='base';
 create table if not exists public.nexus_card_packs (
   id uuid primary key default gen_random_uuid(),
   edition_id uuid not null references public.nexus_card_editions(id) on delete restrict,
@@ -253,6 +254,41 @@ begin
     values(v_listing.inventory_id,v_listing.seller_profile_id,v_user,'market');
   return v_listing.inventory_id;
 end;$$;
+
+
+create or replace function public.nexus_generate_base_cards(p_edition_id uuid)
+returns integer language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_edition public.nexus_card_editions%rowtype;v_count integer;
+begin
+  if not private.is_nexus_admin() then raise exception 'Solo administración puede generar cartas base.';end if;
+  select * into v_edition from public.nexus_card_editions where id=p_edition_id and status='active';
+  if not found then raise exception 'La edición debe estar activa.';end if;
+  insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,visual_config_snapshot,card_type,rarity,overall,position,stats,source_type,is_active)
+  select p.id,p_edition_id,'BASE-'||upper(substr(replace(p.id::text,'-',''),1,12))||'-'||upper(substr(v_edition.edition_key,1,12)),v_edition.title,v_edition.theme_key,v_edition.visual_config,'base','normal',60,coalesce(nullif(p.primary_position,''),'MC'),'{}'::jsonb,'manual',true
+  from public.profiles p
+  where not exists(select 1 from public.nexus_player_cards c where c.profile_id=p.id and c.edition_id=p_edition_id and c.card_type='base')
+  on conflict do nothing;
+  get diagnostics v_count=row_count;
+  return v_count;
+end;$$;
+create or replace function public.nexus_create_base_card_for_new_profile()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_edition public.nexus_card_editions%rowtype;
+begin
+  select * into v_edition from public.nexus_card_editions
+  where status='active' and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now())
+  order by created_at desc limit 1;
+  if found then
+    insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,visual_config_snapshot,card_type,rarity,overall,position,stats,source_type,is_active)
+    values(new.id,v_edition.id,'BASE-'||upper(substr(replace(new.id::text,'-',''),1,12))||'-'||upper(substr(v_edition.edition_key,1,12)),v_edition.title,v_edition.theme_key,v_edition.visual_config,'base','normal',60,coalesce(nullif(new.primary_position,''),'MC'),'{}'::jsonb,'manual',true)
+    on conflict do nothing;
+  end if;
+  return new;
+end;$$;
+drop trigger if exists nexus_profiles_create_base_card on public.profiles;
+create trigger nexus_profiles_create_base_card after insert on public.profiles for each row execute function public.nexus_create_base_card_for_new_profile();
+revoke all on function public.nexus_generate_base_cards(uuid) from public;
+grant execute on function public.nexus_generate_base_cards(uuid) to authenticated;
 
 revoke all on function public.nexus_open_card_pack(uuid) from public;
 revoke all on function public.nexus_admin_adjust_card_credits(uuid,bigint,text) from public;
