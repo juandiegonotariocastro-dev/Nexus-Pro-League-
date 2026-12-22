@@ -158,6 +158,7 @@ begin
   v_admin:=auth.uid();
   select * into v_source from public.competitions where id=p_source_competition_id for update;
   if not found then raise exception 'No existe la competición de origen.'; end if;
+  if v_source.status<>'finished' then raise exception 'La temporada debe estar cerrada antes de preparar ascensos y descensos.'; end if;
   if exists(select 1 from public.matches where competition_id=v_source.id and coalesce(status,'') not in ('finished','cancelled')) then
     raise exception 'No se puede cerrar la tabla: hay partidos sin resultado oficial confirmado.';
   end if;
@@ -166,6 +167,7 @@ begin
   end if;
   select count(*) into v_entries from public.competition_entries where competition_id=v_source.id and status='registered';
   if v_entries < v_source.min_teams then raise exception 'No hay suficientes equipos inscritos para calcular movimientos.'; end if;
+  if v_source.promotion_slots+v_source.relegation_slots>v_entries then raise exception 'Las plazas de ascenso y descenso superan el número de clubes inscritos.'; end if;
 
   if v_source.promotion_slots>0 then
     if p_promotion_target_id is null then raise exception 'Selecciona la división de ascenso.'; end if;
@@ -277,6 +279,12 @@ begin
   select * into v from public.competition_division_movements where id=p_movement_id for update;
   if not found then raise exception 'No existe la propuesta de movimiento.'; end if;
   if v.status<>'pending' then raise exception 'La propuesta ya fue resuelta.'; end if;
+  if not exists(select 1 from public.competitions where id=v.from_competition_id and status='finished') then
+    raise exception 'La competición de origen debe estar cerrada.';
+  end if;
+  if not exists(select 1 from public.competitions where id=v.to_competition_id and status in ('registration','upcoming')) then
+    raise exception 'La competición de destino ya no acepta movimientos.';
+  end if;
   if exists(select 1 from public.matches where competition_id=v.from_competition_id and coalesce(status,'') not in ('finished','cancelled')) then
     raise exception 'No se puede aplicar el movimiento: la competición de origen tiene partidos pendientes.';
   end if;
