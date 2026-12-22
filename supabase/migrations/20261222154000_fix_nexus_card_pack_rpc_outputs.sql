@@ -1,3 +1,4 @@
+drop function if exists public.nexus_open_card_pack(uuid);
 create or replace function public.nexus_open_card_pack(p_pack_id uuid)
 returns table(opening_id uuid, inventory_id uuid, player_card_id uuid, card_code text, card_rarity text, represented_player_id uuid)
 language plpgsql security definer set search_path=public,private,pg_temp as $$
