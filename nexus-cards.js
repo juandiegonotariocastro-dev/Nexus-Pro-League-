@@ -9,9 +9,10 @@
   const edition=id=>state.editionById.get(id)||{};
   const cardMarkup=(c,inventoryId)=>{
     const e=edition(c.edition_id),player=state.players.find(p=>p.id===c.profile_id)||{};
-    const visual=e.visual_config||{},theme=String(e.theme_key||'').toLowerCase().replace(/[^a-z0-9_-]/g,'');
+    const visual=c.visual_config_snapshot||e.visual_config||{},theme=String(c.theme_key_snapshot||e.theme_key||'').toLowerCase().replace(/[^a-z0-9_-]/g,'');
+    const editionTitle=c.edition_title_snapshot||e.title||'NEXUS EDITION';
     const stats=c.stats&&typeof c.stats==='object'?Object.entries(c.stats).slice(0,4):[];
-    return '<article class="npl-collect-card rarity-'+(rarityClass[c.rarity]||'normal')+' theme-'+theme+'"><div class="npl-card-top"><span>'+escCard(e.title||'NEXUS EDITION')+'</span><b>'+escCard(c.overall)+'</b></div><div class="npl-card-player"><div class="npl-card-position">'+escCard(c.position)+'</div><div class="npl-card-avatar">'+(player.avatar_url?'<img src="'+escCard(player.avatar_url)+'" alt="">':'<span>✦</span>')+'</div><strong>'+escCard(player.gamertag||'Jugador NEXUS')+'</strong><small>'+escCard(rarityLabel[c.rarity]||c.rarity)+'</small></div><div class="npl-card-stats">'+stats.map(([k,v])=>'<span><b>'+escCard(v)+'</b><small>'+escCard(k)+'</small></span>').join('')+'</div><div class="npl-card-foot"><span>'+escCard(c.card_code)+'</span><span>'+escCard(e.theme_key||'NEXUS')+'</span></div>'+(inventoryId?'<button class="btn small" onclick="nexusCardsList(\''+inventoryId+'\')">Poner en mercado</button>':'')+'</article>';
+    return '<article class="npl-collect-card rarity-'+(rarityClass[c.rarity]||'normal')+' theme-'+theme+'"><div class="npl-card-top"><span>'+escCard(editionTitle)+'</span><b>'+escCard(c.overall)+'</b></div><div class="npl-card-player"><div class="npl-card-position">'+escCard(c.position)+'</div><div class="npl-card-avatar">'+(player.avatar_url?'<img src="'+escCard(player.avatar_url)+'" alt="">':'<span>✦</span>')+'</div><strong>'+escCard(player.gamertag||'Jugador NEXUS')+'</strong><small>'+escCard(rarityLabel[c.rarity]||c.rarity)+'</small></div><div class="npl-card-stats">'+stats.map(([k,v])=>'<span><b>'+escCard(v)+'</b><small>'+escCard(k)+'</small></span>').join('')+'</div><div class="npl-card-foot"><span>'+escCard(c.card_code)+'</span><span>'+escCard(e.theme_key||'NEXUS')+'</span></div>'+(inventoryId?'<button class="btn small" onclick="nexusCardsList(\''+inventoryId+'\')">Poner en mercado</button>':'')+'</article>';
   };
   function render(){
     const wallet=$('nexusCardsWallet');if(wallet)wallet.textContent=fmt(state.wallet)+' créditos';
@@ -38,7 +39,7 @@
       const [e,p,c,players]=await Promise.all([
         supabase.from('nexus_card_editions').select('*').in('status',['active','scheduled']).order('starts_at',{ascending:false}),
         supabase.from('nexus_card_packs').select('*').eq('is_active',true).order('created_at',{ascending:false}),
-        supabase.from('nexus_player_cards').select('*').eq('is_active',true).order('overall',{ascending:false}),
+        supabase.from('nexus_player_cards').select('*').eq('is_active',true).order('overall',{ascending:false}).limit(1000),
         supabase.from('public_player_directory').select('id,gamertag,avatar_url,primary_position,team_name').limit(500)
       ]);
       for(const r of [e,p,c,players])if(r.error)throw r.error;
@@ -84,7 +85,7 @@
   async function cancel(id){const {error}=await supabase.rpc('nexus_cancel_card_listing',{p_listing_id:id});if(error)return alert(error.message);await load();}
   async function createEdition(){
     if(session?.role!=='admin')return;
-    const key=$('nexusCardsEditionKey').value.trim(),title=$('nexusCardsEditionTitle').value.trim(),theme=$('nexusCardsThemeKey').value.trim();
+    const key=$('nexusCardsEditionKey').value.trim(),title=$('nexusCardsEditionTitle').value.trim(),theme=currentThemeKey();
     if(key.length<3||title.length<3||theme.length<2)return alert('Completa clave, nombre y tema visual.');
     const {error}=await supabase.from('nexus_card_editions').insert({edition_key:key,title,theme_key:theme,description:$('nexusCardsEditionDescription').value.trim()||null,status:'active',visual_config:{}});
     if(error)return alert(error.message);await load();alert('Edición creada. Usa el mismo identificador de tema visual que utiliza la página.');
@@ -95,7 +96,8 @@
     const overall=Number($('nexusCardsOverall').value),position=$('nexusCardsPosition').value,rarity=$('nexusCardsRarity').value,cardType=$('nexusCardsType').value;
     if(!code||!profile||!edition||!Number.isInteger(overall)||overall<1||overall>99)return alert('Completa los datos de la carta.');
     let stats={};try{stats=JSON.parse($('nexusCardsStats').value||'{}');if(!stats||Array.isArray(stats)||typeof stats!=='object')throw new Error();}catch(_){return alert('Las estadísticas deben ser un objeto JSON válido.');}
-    const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:edition,card_code:code,card_type:cardType,rarity,overall,position,stats,source_type:'manual',is_active:true});
+    const e=edition(edition);if(!e.id)return alert('Selecciona una edición válida.');
+    const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:edition,card_code:code,edition_title_snapshot:e.title,theme_key_snapshot:e.theme_key,visual_config_snapshot:e.visual_config||{},card_type:cardType,rarity,overall,position,stats,source_type:'manual',is_active:true});
     if(error)return alert(error.message);await load();alert('Carta creada y disponible en la colección.');
   }
   async function createPack(){
@@ -113,7 +115,12 @@
     const {data,error}=await supabase.rpc('nexus_admin_adjust_card_credits',{p_profile_id:profile,p_delta:delta,p_reason:reason});
     if(error)return alert(error.message);alert('Saldo actualizado: '+fmt(data)+' créditos.');await load();
   }
+  function currentThemeKey(){const found=[...document.body.classList].find(x=>x.startsWith('npl-theme-'));return found||'npl-theme-default';}
+  function themeLabel(key){return ({'npl-theme-christmas':'Christmas Edition','npl-theme-newyear':'New Year Edition','npl-theme-mexico':'Mexico Edition','npl-theme-world-cup':'World Cup Edition','npl-theme-champions-final':'Champions Final Edition','npl-theme-liga-mx-final':'Liga MX Final Edition','npl-theme-winter':'Winter Edition','npl-theme-spring':'Spring Edition','npl-theme-summer-cup':'Summer Cup Edition','npl-theme-new-season':'New Season Edition','npl-theme-road-to-glory':'Road to Glory Edition'})[key]||'NEXUS Themed Edition';}
+  function syncThemeField(){const key=currentThemeKey(),field=$('nexusCardsThemeKey'),name=$('nexusCardsEditionTitle');if(field)field.value=key;if(name&&!name.value.trim())name.value=themeLabel(key);}
   function bind(){
+    syncThemeField();
+    new MutationObserver(syncThemeField).observe(document.body,{attributes:true,attributeFilter:['class']});
     $('nexusCardsRefresh')?.addEventListener('click',load);
     $('nexusCardsSearch')?.addEventListener('input',render);
     $('nexusCardsRarityFilter')?.addEventListener('change',render);
