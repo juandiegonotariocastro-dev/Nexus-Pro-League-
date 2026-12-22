@@ -1509,14 +1509,15 @@ async function renderGlobalCompetitions(){
   const {data,error}=await supabase.from('competitions').select('id,name,competition_type,game_version,format,status,start_date,season_id,competition_scope,country_code,region_code,platform,registration_mode,rules_url,min_teams,max_teams,parent_competition_id,division_tier,promotion_slots,relegation_slots,competition_policy').order('created_at',{ascending:false});
   if(error)throw error;
   const comps=data||[],ids=comps.map(c=>c.id),parentIds=comps.map(c=>c.parent_competition_id).filter(Boolean);
-  const [entriesRes,parentsRes,matchesRes,roundsRes,byesRes]=await Promise.all([
+  const [entriesRes,parentsRes,matchesRes,roundsRes,byesRes,bracketsRes]=await Promise.all([
    ids.length?supabase.from('competition_entries').select('competition_id,team_id,status').in('competition_id',ids):Promise.resolve({data:[],error:null}),
    parentIds.length?supabase.from('competitions').select('id,name').in('id',parentIds):Promise.resolve({data:[],error:null}),
    ids.length?supabase.from('matches').select('id,competition_id,home_team_id,away_team_id,status,home_goals,away_goals,home_penalties,away_penalties,winner_team_id,match_number,competition_round_id').in('competition_id',ids).order('match_number',{ascending:true}):Promise.resolve({data:[],error:null}),
    ids.length?supabase.from('competition_rounds').select('id,competition_id,round_name,round_stage,round_number').in('competition_id',ids):Promise.resolve({data:[],error:null}),
-   ids.length?supabase.from('competition_swiss_byes').select('competition_id,round_id,team_id,points_awarded').in('competition_id',ids):Promise.resolve({data:[],error:null})
+   ids.length?supabase.from('competition_swiss_byes').select('competition_id,round_number,team_id,bye_points').in('competition_id',ids):Promise.resolve({data:[],error:null}),
+   ids.length?supabase.from('competition_bracket_nodes').select('id,competition_id,round_number,match_number,team_a_id,team_b_id,winner_team_id,status,match_id').in('competition_id',ids).order('round_number',{ascending:true}).order('match_number',{ascending:true}):Promise.resolve({data:[],error:null})
   ]);
-  for(const r of [entriesRes,parentsRes,matchesRes,roundsRes,byesRes])if(r.error)throw r.error;
+  for(const r of [entriesRes,parentsRes,matchesRes,roundsRes,byesRes,bracketsRes])if(r.error)throw r.error;
   const teamNames=new Map(db.teams.map(t=>[t.id,t.name]));
   const parentNames=new Map((parentsRes.data||[]).map(p=>[p.id,p.name]));
   const roundNames=new Map((roundsRes.data||[]).map(r=>[r.id,r.round_name]));
@@ -1527,7 +1528,7 @@ async function renderGlobalCompetitions(){
   list.innerHTML=comps.map(c=>{
    const entries=(entriesRes.data||[]).filter(e=>e.competition_id===c.id&&e.status==='registered');
    const myEntry=teamId&&entries.some(e=>e.team_id===teamId);
-   const compMatches=(matchesRes.data||[]).filter(m=>m.competition_id===c.id),compByes=(byesRes.data||[]).filter(b=>b.competition_id===c.id),hasSchedule=compMatches.length>0||compByes.length>0;
+   const compMatches=(matchesRes.data||[]).filter(m=>m.competition_id===c.id),compByes=(byesRes.data||[]).filter(b=>b.competition_id===c.id),compBrackets=(bracketsRes.data||[]).filter(b=>b.competition_id===c.id),hasSchedule=compMatches.length>0||compByes.length>0||compBrackets.length>0;
    const canJoin=teamId&&['club','byot'].includes(c.registration_mode)&&['registration'].includes(c.status)&&!myEntry&&(c.max_teams==null||entries.length<Number(c.max_teams));
    const incompleteMatches=compMatches.some(m=>!['finished','cancelled'].includes(m.status));
    const swissRounds=(roundsRes.data||[]).filter(r=>r.competition_id===c.id&&r.round_stage==='swiss').length;
@@ -1549,6 +1550,21 @@ async function renderGlobalCompetitions(){
     return '<div><small>'+label+' · '+esc(teamNames.get(m.home_team_id)||'Pendiente')+' '+score+' '+esc(teamNames.get(m.away_team_id)||'Pendiente')+pens+'</small>'+decide+'</div>';
    }).join('');
    const byeHtml=compByes.map(b=>'<small>'+esc(('Ronda '+b.round_number))+' · '+esc(teamNames.get(b.team_id)||'Club')+' recibe bye · +'+Number(b.bye_points)+' puntos</small>').join('');
+   const bracketByeHtml=compBrackets.filter(b=>b.status==='bye').map(b=>'<small>Eliminación directa · Ronda '+b.round_number+' · '+esc(teamNames.get(b.team_a_id)||'Club')+' avanza por bye</small>').join('');
+   const swissStats=new Map(entries.map(e=>[e.team_id,{id:e.team_id,name:teamNames.get(e.team_id)||'Club',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0,byes:0}]));
+   if(c.format==='swiss'){
+    for(const m of compMatches.filter(x=>x.status==='finished')){
+     const home=swissStats.get(m.home_team_id),away=swissStats.get(m.away_team_id);if(!home||!away)continue;
+     home.pj++;away.pj++;home.gf+=Number(m.home_goals||0);home.gc+=Number(m.away_goals||0);away.gf+=Number(m.away_goals||0);away.gc+=Number(m.home_goals||0);
+     if(m.home_goals>m.away_goals){home.g++;home.pts+=3;away.p++;}
+     else if(m.home_goals<m.away_goals){away.g++;away.pts+=3;home.p++;}
+     else{home.e++;away.e++;home.pts++;away.pts++;}
+    }
+    for(const b of compByes){const row=swissStats.get(b.team_id);if(row){row.pts+=Number(b.bye_points||0);row.byes++;}}
+   }
+   const swissTable=[...swissStats.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf||a.name.localeCompare(b.name));
+   const swissHtml=c.format==='swiss'?'<div class="card"><b>Clasificación suiza</b><div class="tablewrap"><table><thead><tr><th>#</th><th>Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th><th>Byes</th></tr></thead><tbody>'+swissTable.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x.name)+'</td><td>'+x.pj+'</td><td>'+x.g+'</td><td>'+x.e+'</td><td>'+x.p+'</td><td>'+x.gf+'</td><td>'+x.gc+'</td><td><b>'+x.pts+'</b></td><td>'+x.byes+'</td></tr>').join('')+'</tbody></table></div><small class="muted">Puntuación: victoria 3, empate 1, derrota 0; se suman los puntos de bye definidos en el reglamento.</small></div>':'';
+
    const unsupportedSchedule=['double_elimination'].includes(c.format)&&!hasSchedule;
    const policy=c.competition_policy||{};
    const schedule=policy.schedule||{};
@@ -1565,7 +1581,7 @@ async function renderGlobalCompetitions(){
    if(policy.platform_policy?.mode==='console_only')policyBits.push('Solo consolas · PC no permitido');
    if(policy.eligibility?.max_players_active_or_registered_in_other_competitive_leagues)policyBits.push('Máximo '+esc(policy.eligibility.max_players_active_or_registered_in_other_competitive_leagues)+' jugadores activos/registrados en otras ligas');
    const policyHtml=policyBits.length?'<div class="notice" style="margin-top:9px">'+policyBits.join(' · ')+(policy.source_url&&policy.source_url.startsWith('https://')?' · <a href="'+esc(policy.source_url)+'" target="_blank" rel="noopener noreferrer">Fuente XBL</a>':'')+'</div>':'';
-   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+policyHtml+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">'+(c.format==='swiss'&&hasSchedule?'Generar siguiente ronda Swiss':c.format==='single_elimination'?'Generar bracket oficial':'Generar calendario oficial')+'</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+byeHtml+'</div>':'')+'</div>';
+   return '<div class="player" style="display:block;margin:10px 0"><div class="row"><div><b>'+esc(c.name)+'</b><small>'+esc(type)+' · '+esc(scope)+(c.country_code?' · '+esc(c.country_code):'')+(c.region_code?' · '+esc(c.region_code):'')+' · '+esc(c.platform)+'</small></div><span class="pill">'+esc(c.status)+'</span></div><small>'+esc(format)+' · '+esc(c.game_version)+' · '+entries.length+' equipos registrados'+(c.max_teams?' / '+c.max_teams:'')+' · Inicio: '+esc(date)+'</small>'+(c.parent_competition_id?'<small>División '+Number(c.division_tier)+' de '+esc(parentNames.get(c.parent_competition_id)||'competición principal')+' · Ascenso: '+Number(c.promotion_slots)+' · Descenso: '+Number(c.relegation_slots)+'</small>':'')+policyHtml+(clubs?'<small>Clubes: '+esc(clubs)+'</small>':'')+(c.rules_url?'<small><a href="'+esc(c.rules_url)+'" target="_blank" rel="noopener noreferrer">Consultar reglamento</a></small>':'')+(canJoin?'<div style="margin-top:8px"><button class="btn small primary" type="button" onclick="registerTeamGlobalCompetition(\''+esc(c.id)+'\')">Inscribir mi club</button></div>':myEntry?'<small class="pill">Tu club está inscrito</small>':'')+(canGenerate?'<div style="margin-top:8px"><button class="btn small gold" type="button" onclick="generateGlobalCompetitionSchedule(\''+esc(c.id)+'\')">'+(c.format==='swiss'&&hasSchedule?'Generar siguiente ronda Swiss':c.format==='single_elimination'?'Generar bracket oficial':'Generar calendario oficial')+'</button></div>':'')+(unsupportedSchedule?'<small class="muted">El calendario para este formato se habilitará en una siguiente fase.</small>':'')+(hasSchedule?'<div style="margin-top:8px"><b>Calendario · '+compMatches.length+' partidos</b>'+matchHtml+byeHtml+bracketByeHtml+swissHtml+'</div>':'')+'</div>';
   }).join('');
  }catch(e){list.innerHTML='<div class="empty">No se pudieron cargar las competiciones: '+esc(e.message||e)+'</div>';}
 }
