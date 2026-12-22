@@ -445,6 +445,20 @@ body.npl-theme-christmas #nexusSeasonalAtmosphere:before{background-image:radial
 body.npl-theme-christmas #nexusSeasonalAtmosphere:after{background-image:linear-gradient(115deg,transparent 47%,rgba(190,37,57,.28) 48%,transparent 50%),linear-gradient(65deg,transparent 47%,rgba(24,137,78,.26) 48%,transparent 50%);background-size:145px 165px,185px 205px}
 body.npl-theme-christmas h1,body.npl-theme-christmas h2{ text-shadow:0 0 18px rgba(200,59,77,.13)}
 
+
+/* Optimización móvil: conserva la identidad estacional y reduce pintura decorativa */
+@media (max-width:700px){
+  #nexusSeasonalAtmosphere{display:none!important}
+  main .view .card h2,main .view .card h3,main .view .home-feature h3,
+  main .view h1,.npl-brand-crest,.npl-week-teamcrest{
+    animation:none!important;
+  }
+  .npl-brand-crest,.npl-week-teamcrest{filter:none!important}
+}
+@media (prefers-reduced-motion:reduce){
+  #nexusSeasonalAtmosphere{display:none!important}
+  .npl-brand-crest,.npl-week-teamcrest{animation:none!important}
+}
 </style><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
