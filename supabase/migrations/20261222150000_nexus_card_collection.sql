@@ -28,10 +28,12 @@ create table if not exists public.nexus_player_cards (
   source_type text not null default 'manual' check (source_type in ('manual','verified_match','award','competition','event')),
   source_ref text,
   is_active boolean not null default true,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (card_type='base' or source_ref is not null)
 );
 create index if not exists nexus_player_cards_edition_rarity_idx on public.nexus_player_cards(edition_id,rarity) where is_active;
 create index if not exists nexus_player_cards_profile_idx on public.nexus_player_cards(profile_id);
+create unique index if not exists nexus_player_cards_source_ref_unique_idx on public.nexus_player_cards(source_ref) where source_ref is not null;
 create unique index if not exists nexus_player_cards_one_base_per_edition_idx on public.nexus_player_cards(profile_id,edition_id) where card_type='base';
 create table if not exists public.nexus_card_packs (
   id uuid primary key default gen_random_uuid(),
@@ -214,7 +216,8 @@ begin
   join public.profiles pr on pr.id=tw.profile_id
   left join public.player_match_stats ms on ms.player_id=tw.profile_id and coalesce(ms.match_played_at,tw.week_start::timestamptz)>=tw.week_start::timestamptz and coalesce(ms.match_played_at,tw.week_start::timestamptz)<(tw.week_start+7)::timestamptz
   where not exists(select 1 from public.nexus_player_cards c where c.source_ref='TOTW:'||tw.id::text)
-  group by tw.id,tw.profile_id,tw.week_start,tw.position,pr.primary_position;
+  group by tw.id,tw.profile_id,tw.week_start,tw.position,pr.primary_position
+  on conflict do nothing;
   get diagnostics v_totw=row_count;
   insert into public.nexus_player_cards(profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,visual_config_snapshot,card_type,rarity,overall,position,stats,source_type,source_ref,is_active)
   select ms.player_id,p_edition_id,'MVP-'||upper(substr(replace(ms.match_id::text,'-',''),1,8))||'-'||upper(substr(replace(ms.player_id::text,'-',''),1,8)),v_edition.title,v_edition.theme_key,v_edition.visual_config,'mvp','mvp',
@@ -222,7 +225,8 @@ begin
     jsonb_build_object('goals',ms.goals,'assists',ms.assists,'clean_sheets_gk',ms.clean_sheets_gk,'clean_sheets_def',ms.clean_sheets_def,'match_rating',ms.rating,'red_cards',ms.red_cards),
     'verified_match','MVP:'||ms.match_id::text||':'||ms.player_id::text,true
   from public.player_match_stats ms join public.profiles pr on pr.id=ms.player_id
-  where ms.mvp is true and not exists(select 1 from public.nexus_player_cards c where c.source_ref='MVP:'||ms.match_id::text||':'||ms.player_id::text);
+  where ms.mvp is true and not exists(select 1 from public.nexus_player_cards c where c.source_ref='MVP:'||ms.match_id::text||':'||ms.player_id::text)
+  on conflict do nothing;
   get diagnostics v_mvp=row_count;
   return jsonb_build_object('totw_cards_created',v_totw,'mvp_cards_created',v_mvp);
 end;$$;
