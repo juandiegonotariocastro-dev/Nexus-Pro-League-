@@ -670,7 +670,7 @@ body.npl-theme-liga-mx-final .card{border-color:rgba(208,169,78,.5)}
     };
     document.querySelectorAll('main .view h1').forEach(h=>{if(!h.closest('.npl-hero'))add(h,'npl-module-crest');});
     document.querySelectorAll('main .view .card h2,main .view .card h3,main .view .home-feature h3,#myTeamPanel .card h2,#myTeamPanel .card h3').forEach(h=>add(h,'npl-card-crest'));
-    window.NEXUS_EVENT_CALENDAR=Array.isArray(window.NEXUS_EVENT_CALENDAR)?window.NEXUS_EVENT_CALENDAR:[];
+    window.NEXUS_EVENT_CALENDAR=Array.isArray(window.NEXUS_EVENT_CALENDAR)&&window.NEXUS_EVENT_CALENDAR.length?window.NEXUS_EVENT_CALENDAR:[{type:'liga-mx-final',start:'2027-05-27',end:'2027-05-30',priority:20,label:'Final Liga MX Clausura 2027'},{type:'champions-final',start:'2027-06-05',end:'2027-06-05',priority:30,label:'Final UEFA Champions League 2027'}];
     const applyTheme=()=>{
       const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
       const get=k=>parts.find(x=>x.type===k)?.value||'00';
