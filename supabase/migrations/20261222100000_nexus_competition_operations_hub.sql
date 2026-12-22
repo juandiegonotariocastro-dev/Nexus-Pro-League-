@@ -179,7 +179,10 @@ grant select, insert on public.competition_rule_acceptances to authenticated;
 grant select, insert, update, delete on public.competition_rules, public.competition_announcements to authenticated;
 grant select, insert, update on public.disciplinary_cases, public.disciplinary_appeals to authenticated;
 grant select, insert, update, delete on public.scouting_profiles to authenticated;
-grant select, insert, update on public.scouting_requests, public.player_loans to authenticated;
+grant select, insert on public.scouting_requests to authenticated;
+grant update(status,response,updated_at) on public.scouting_requests to authenticated;
+grant select, insert on public.player_loans to authenticated;
+grant update(status,reviewed_by,reviewed_at) on public.player_loans to authenticated;
 grant select, update on public.notifications to authenticated;
 
 drop policy if exists competition_rules_public_read on public.competition_rules;
@@ -297,9 +300,13 @@ drop policy if exists player_loans_coach_insert on public.player_loans;
 create policy player_loans_coach_insert on public.player_loans
   for insert to authenticated with check (
     requested_by=(select auth.uid()) and (
-      (select private.is_nexus_admin()) or
-      (select private.is_team_coach(from_team_id)) or
-      (select private.is_team_coach(to_team_id))
+      (select private.is_nexus_admin()) or (
+        (select private.is_team_coach(from_team_id)) and exists (
+          select 1 from public.team_members tm
+          where tm.team_id=from_team_id and tm.profile_id=player_id
+            and tm.membership_role not in ('coach','dt')
+        )
+      )
     )
   );
 drop policy if exists player_loans_admin_update on public.player_loans;
