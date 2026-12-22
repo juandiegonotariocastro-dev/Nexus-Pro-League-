@@ -687,7 +687,7 @@ async function nexusOpsPublishMedia(){if(!nexusOpsIsAdmin())return alert('Solo a
 <div><label>Versión del juego</label><select id="globalCompGame"><option>EA SPORTS FC 27</option><option>EA SPORTS FC 26</option><option>EA SPORTS FC 25</option></select></div>
 <div><label>Fecha de inicio</label><input id="globalCompStart" type="datetime-local"></div>
 <div><label>Equipos mínimos</label><input id="globalCompMin" type="number" min="2" max="256" value="2"></div>
-<div><label>Equipos máximos (opcional)</label><input id="globalCompMax" type="number" min="2" max="256" placeholder="Sin límite"></div>
+<div><label>Equipos máximos (opcional)</label><input id="globalCompMax" type="number" min="2" max="256" placeholder="Sin límite"></div><div><label>Rondas suizas</label><input id="globalCompSwissRounds" type="number" min="1" max="20" value="5"></div><div><label>Puntos por bye suizo</label><input id="globalCompSwissByePoints" type="number" min="0" max="10" value="3"></div>
 <div><label>Competición principal (si es división)</label><select id="globalCompParent"><option value="">Ninguna · competición independiente</option></select></div>
 <div><label>Nivel de división</label><input id="globalCompTier" type="number" min="1" max="20" value="1"></div>
 <div><label>Plazas de ascenso</label><input id="globalCompPromotion" type="number" min="0" max="20" value="0"></div>
@@ -1543,7 +1543,7 @@ async function renderGlobalCompetitions(){
     const decide=session?.role==='admin'&&c.format==='single_elimination'&&m.status==='finished'&&m.home_team_id&&m.away_team_id&&m.home_goals===m.away_goals&&!m.winner_team_id?'<button class="btn small" onclick="nexusResolveKnockoutPenalties(\''+m.id+'\',\''+m.home_team_id+'\',\''+m.away_team_id+'\')">Resolver penales</button>':'';
     return '<div><small>'+label+' · '+esc(teamNames.get(m.home_team_id)||'Pendiente')+' '+score+' '+esc(teamNames.get(m.away_team_id)||'Pendiente')+pens+'</small>'+decide+'</div>';
    }).join('');
-   const byeHtml=compByes.map(b=>'<small>'+esc(roundNames.get(b.round_id)||'Ronda Swiss')+' · '+esc(teamNames.get(b.team_id)||'Club')+' recibe bye · +'+Number(b.points_awarded)+' puntos</small>').join('');
+   const byeHtml=compByes.map(b=>'<small>'+esc(('Ronda '+b.round_number))+' · '+esc(teamNames.get(b.team_id)||'Club')+' recibe bye · +'+Number(b.bye_points)+' puntos</small>').join('');
    const unsupportedSchedule=['double_elimination'].includes(c.format)&&!hasSchedule;
    const policy=c.competition_policy||{};
    const schedule=policy.schedule||{};
@@ -1607,7 +1607,7 @@ async function createGlobalCompetition(){
   p_division_tier:Number($('globalCompTier').value||1),
   p_promotion_slots:Number($('globalCompPromotion').value||0),
   p_relegation_slots:Number($('globalCompRelegation').value||0),p_team_ids:teamIds,
-  p_policy:nexusXblPresetPolicy($('globalCompPreset')?.value||'')
+  p_policy:{...nexusXblPresetPolicy($('globalCompPreset')?.value||''),swiss_rounds:Math.max(1,Math.min(20,Number($('globalCompSwissRounds')?.value)||5)),swiss_bye_points:Math.max(0,Math.min(10,Number($('globalCompSwissByePoints')?.value)||0))}
  };
  try{
   const {data,error}=await supabase.rpc('nexus_create_global_competition_with_policy',args);
@@ -1623,7 +1623,7 @@ async function generateGlobalCompetitionSchedule(competitionId){
  try{
   const {data:competition,error:lookupError}=await supabase.from('competitions').select('format').eq('id',competitionId).single();
   if(lookupError)throw lookupError;
-  const rpcName=competition.format==='single_elimination'?'nexus_generate_single_elimination_bracket':competition.format==='swiss'?'nexus_generate_next_swiss_round':'nexus_generate_global_competition_schedule_with_policy';
+  const rpcName='nexus_generate_global_competition_schedule_v2';
   const {data,error}=await supabase.rpc(rpcName,{p_competition_id:competitionId});
   if(error)throw error;
   await renderGlobalCompetitions();
