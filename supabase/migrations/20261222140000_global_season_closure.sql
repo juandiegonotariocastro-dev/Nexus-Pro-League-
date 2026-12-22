@@ -88,7 +88,7 @@ begin
         case when away_goals>home_goals then 1 else 0 end
       from public.matches where competition_id=p_competition_id and status='finished' and away_team_id is not null
       union all
-      select team_id,points_awarded,0,0,0 from public.competition_swiss_byes
+      select team_id,bye_points,0,0,0 from public.competition_swiss_byes
       where competition_id=p_competition_id
     ), standings as (
       select ce.team_id,coalesce(sum(r.points),0)::integer as points,
