@@ -158,3 +158,15 @@ Se añadió la migración supabase/migrations/20261222120000_single_elimination_
 - Migración supabase/migrations/20261222130000_swiss_round_engine.sql: crea rondas Swiss por puntos, diferencia de goles y goles a favor; evita enfrentamientos repetidos; registra el bye en una tabla separada para no alterar estadísticas de partidos.
 - Migración supabase/migrations/20261222140000_global_season_closure.sql: valida que no haya partidos pendientes y calcula campeón para liga, round-robin, Swiss y eliminación directa. La fase de grupos requiere playoffs y la doble eliminación se mantiene bloqueada hasta completar su motor.
 - La interfaz de competiciones permite generar rondas Swiss sucesivas y el Centro competitivo permite cerrar la temporada y preparar propuestas de ascenso/descenso.
+
+
+## Actualización de estado — 22 de diciembre de 2026
+
+Se amplió el inventario de NEXUS sin duplicar las capacidades ya existentes:
+
+1. Comparador de jugadores conectado a las estadísticas oficiales de temporada.
+2. Centro de partidos con filtros de estado y lectura de partidos oficiales.
+3. Historial de campeones conectado al cierre oficial de competiciones.
+4. Historial de transferencias ampliado con búsqueda y filtros sobre `league_transfers`.
+
+Las cuatro mejoras están en la rama `feature/global-pro-clubs-ecosystem`, con `src/index.js` e `index.html` sincronizados. El código Worker y los scripts inline pasaron validación sintáctica. No se han fusionado ni desplegado estos cambios. Quedan pendientes las pruebas funcionales en navegador, los formatos de doble eliminación y playoffs de grupos, la reconciliación de migraciones y la auditoría de seguridad descrita arriba.
