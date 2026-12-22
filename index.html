@@ -370,6 +370,21 @@ body[data-nexus-season="christmas"] .npl-hero{background:radial-gradient(ellipse
 body[data-nexus-season="halloween"] .npl-hero{background:radial-gradient(ellipse at 50% 0%,rgba(120,61,135,.2),transparent 70%),linear-gradient(135deg,#0b1425,#1c1725)}
 @media(prefers-reduced-motion:reduce){body[data-nexus-season="christmas"]::before{animation:none!important}}
 
+
+/* NEXUS — eventos futbolísticos especiales (fuente ESPN pública; sin tocar datos de liga). */
+body[data-nexus-event-theme="mexico-match"]{--nexus-season-accent:#59d18b;--nexus-season-glow:rgba(24,132,77,.25);--nexus-season-line:rgba(226,66,75,.55)}
+body[data-nexus-event-theme="champions-final"]{--nexus-season-accent:#8bc5ff;--nexus-season-glow:rgba(45,95,210,.28);--nexus-season-line:rgba(145,180,255,.55)}
+body[data-nexus-event-theme="ligamx-final"]{--nexus-season-accent:#f4cb68;--nexus-season-glow:rgba(196,143,39,.24);--nexus-season-line:rgba(244,203,104,.52)}
+body[data-nexus-event-theme="world-cup"]{--nexus-season-accent:#f3d36b;--nexus-season-glow:rgba(33,135,99,.26);--nexus-season-line:rgba(243,211,107,.55)}
+body[data-nexus-event-theme]::before{opacity:.8;transition:background .7s ease,opacity .7s ease}
+body[data-nexus-event-theme="mexico-match"]::before{background-image:linear-gradient(115deg,rgba(18,125,73,.22),transparent 38%,rgba(210,45,58,.2)),radial-gradient(ellipse at 50% 0%,rgba(245,245,245,.09),transparent 60%)}
+body[data-nexus-event-theme="champions-final"]::before{background-image:radial-gradient(ellipse at 50% 0%,rgba(54,111,231,.28),transparent 52%),radial-gradient(ellipse at 100% 100%,rgba(150,190,255,.13),transparent 45%)}
+body[data-nexus-event-theme="ligamx-final"]::before{background-image:radial-gradient(ellipse at 50% 0%,rgba(244,194,82,.2),transparent 48%),linear-gradient(135deg,rgba(20,75,56,.13),transparent 55%)}
+body[data-nexus-event-theme="world-cup"]::before{background-image:radial-gradient(ellipse at 15% 5%,rgba(37,160,112,.22),transparent 42%),radial-gradient(ellipse at 85% 95%,rgba(62,125,215,.2),transparent 45%),radial-gradient(ellipse at 50% 0%,rgba(243,211,107,.2),transparent 48%)}
+body[data-nexus-event-theme] header{border-bottom-color:var(--nexus-season-line);box-shadow:0 4px 28px var(--nexus-season-glow)}
+body[data-nexus-event-theme] nav button.active,body[data-nexus-event-theme] .btn.primary{background:var(--nexus-season-accent);border-color:var(--nexus-season-accent);color:#07131b}
+body[data-nexus-event-theme] .npl-hero{border-color:var(--nexus-season-line);box-shadow:inset 0 0 42px var(--nexus-season-glow),0 8px 28px rgba(0,0,0,.16)}
+@media(prefers-reduced-motion:reduce){body[data-nexus-event-theme]::before{animation:none!important}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body>
 
@@ -1438,33 +1453,119 @@ async function nexusLoadScoreTicker(force=false){
 }
 
 
-/* Tema mensual según calendario local de México; no altera datos ni permisos. */
+/* Tema mensual según calendario local de México; los eventos especiales tienen prioridad temporal. */
 function nexusApplyMonthlyTheme(){
  const themes=[
-  {key:'new-year',label:'Año Nuevo',month:1},
-  {key:'february',label:'Temporada de febrero',month:2},
-  {key:'spring',label:'Primavera',month:3},
-  {key:'spring',label:'Primavera',month:4},
-  {key:'tournament',label:'Temporada competitiva',month:5},
-  {key:'summer',label:'Verano',month:6},
-  {key:'summer',label:'Verano',month:7},
-  {key:'kickoff',label:'Nueva temporada',month:8},
-  {key:'mexico',label:'México',month:9},
-  {key:'halloween',label:'Halloween',month:10},
-  {key:'muertos',label:'Día de Muertos',month:11},
-  {key:'christmas',label:'Navidad',month:12}
+  {key:'new-year',label:'Año Nuevo',month:1},{key:'february',label:'Temporada de febrero',month:2},
+  {key:'spring',label:'Primavera',month:3},{key:'spring',label:'Primavera',month:4},
+  {key:'tournament',label:'Temporada competitiva',month:5},{key:'summer',label:'Verano',month:6},
+  {key:'summer',label:'Verano',month:7},{key:'kickoff',label:'Nueva temporada',month:8},
+  {key:'mexico',label:'México',month:9},{key:'halloween',label:'Halloween',month:10},
+  {key:'muertos',label:'Día de Muertos',month:11},{key:'christmas',label:'Navidad',month:12}
  ];
  try{
   const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Mexico_City',month:'numeric'}).formatToParts(new Date());
   const month=Number(parts.find(p=>p.type==='month')?.value)||new Date().getMonth()+1;
   const theme=themes.find(t=>t.month===month)||themes[0];
+  document.body.dataset.nexusMonthlySeason=theme.key;
   document.body.dataset.nexusSeason=theme.key;
   document.body.dataset.nexusSeasonLabel=theme.label;
   document.documentElement.style.setProperty('--nexus-season-name',JSON.stringify(theme.label));
   document.documentElement.dataset.nexusSeason=theme.key;
  }catch(e){console.warn('NEXUS monthly theme:',e.message||e);}
 }
+let nexusSpecialEventsCache=[],nexusSpecialEventsCheckedAt=0,nexusSpecialEventsLoading=false;
+const NEXUS_ESPN_BASE='https://site.api.espn.com/apis/site/v2/sports/soccer';
+const NEXUS_MEXICO_TEAM_ID='203';
+const NEXUS_SPECIAL_THEME_REFRESH=30*60*1000;
+function nexusEventDate(value){const d=new Date(value||'');return Number.isNaN(d.getTime())?null:d;}
+function nexusEventParts(event,leagueKey){
+ const comp=(event?.competitions||[])[0]||{};
+ const competitors=comp.competitors||[];
+ const names=competitors.map(x=>String(x.team?.displayName||x.team?.name||''));
+ const notes=[...(event?.notes||[]),...(comp?.notes||[])].map(x=>typeof x==='string'?x:(x?.headline||x?.text||'')).join(' ');
+ const round=[event?.season?.name,event?.season?.slug,event?.week?.text,event?.name,event?.shortName,comp?.status?.type?.detail,notes].filter(Boolean).join(' ');
+ return {id:event?.id||'',leagueKey,date:nexusEventDate(event?.date||comp?.date),state:String(comp?.status?.type?.state||event?.status?.type?.state||'').toLowerCase(),status:String(comp?.status?.type?.name||event?.status?.type?.name||'').toLowerCase(),names,round,season:event?.season||null,raw:event};
+}
+function nexusIsFinalEvent(item,kind){
+ const text=(item.round+' '+item.names.join(' ')).toLowerCase();
+ if(kind==='champions')return /final/.test(text)&&/(champions|uefa|ucl)/.test(text);
+ if(kind==='ligamx')return /final/.test(text)&&/(liga mx|ligamx|mex\.1|apertura|clausura)/.test(text);
+ return false;
+}
+async function nexusFetchEspn(path){
+ const response=await fetch(NEXUS_ESPN_BASE+'/'+path,{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'});
+ if(!response.ok)throw new Error('ESPN HTTP '+response.status+' · '+path);
+ return response.json();
+}
+function nexusExtractEvents(payload,leagueKey){
+ const list=Array.isArray(payload?.events)?payload.events:[];
+ return list.map(e=>nexusEventParts(e,leagueKey)).filter(x=>x.date);
+}
+async function nexusLoadSpecialEventThemes(force=false){
+ if(nexusSpecialEventsLoading||(!force&&Date.now()-nexusSpecialEventsCheckedAt<NEXUS_SPECIAL_THEME_REFRESH))return;
+ nexusSpecialEventsLoading=true;
+ try{
+  const requests=await Promise.allSettled([
+   nexusFetchEspn('all/teams/'+NEXUS_MEXICO_TEAM_ID+'/schedule?fixture=true'),
+   nexusFetchEspn('uefa.champions/scoreboard?limit=500'),
+   nexusFetchEspn('mex.1/scoreboard?limit=500'),
+   nexusFetchEspn('fifa.world/scoreboard?limit=500')
+  ]);
+  const payloads=requests.map(x=>x.status==='fulfilled'?x.value:null);
+  const mexicoPayload=payloads[0];
+  const mexicoList=Array.isArray(mexicoPayload?.events)?mexicoPayload.events:(Array.isArray(mexicoPayload?.schedule)?mexicoPayload.schedule:[]);
+  const mexicoEvents=mexicoList.map(e=>nexusEventParts(e,'mexico')).filter(x=>x.date&&(/203/.test(JSON.stringify((e=>e?.competitions?.[0]?.competitors||[])(x.raw)))||x.names.some(n=>/mexico|méxico/i.test(n))));
+  const championsEvents=nexusExtractEvents(payloads[1],'champions');
+  const ligaEvents=nexusExtractEvents(payloads[2],'ligamx');
+  const worldPayload=payloads[3];
+  const worldEvents=nexusExtractEvents(worldPayload,'worldcup');
+  nexusSpecialEventsCache=[
+   ...mexicoEvents.map(x=>({...x,kind:'mexico'})),
+   ...championsEvents.filter(x=>nexusIsFinalEvent(x,'champions')).map(x=>({...x,kind:'champions-final'})),
+   ...ligaEvents.filter(x=>nexusIsFinalEvent(x,'ligamx')).map(x=>({...x,kind:'ligamx-final'})),
+   ...worldEvents.map(x=>({...x,kind:'worldcup-match'}))
+  ];
+  nexusSpecialEventsCheckedAt=Date.now();
+  nexusApplySpecialEventTheme();
+ }catch(e){console.warn('NEXUS special football calendar:',e.message||e);nexusApplySpecialEventTheme();}
+ finally{nexusSpecialEventsLoading=false;}
+}
+function nexusApplySpecialEventTheme(){
+ const now=Date.now(),H=3600000;
+ const active=[];
+ for(const e of nexusSpecialEventsCache){
+  if(!e.date)continue;
+  const t=e.date.getTime();
+  if(e.kind==='mexico'&&t-3*H<=now&&now<=t+4*H&&e.state!=='post')active.push({key:'mexico-match',label:'MÉXICO JUEGA',priority:1});
+  if((e.kind==='champions-final'||e.kind==='ligamx-final')&&t-18*H<=now&&now<=t+8*H&&e.state!=='post')active.push({key:e.kind,label:e.kind==='champions-final'?'FINAL DE CHAMPIONS':'FINAL DE LIGA MX',priority:2});
+ }
+ const worldSeason=worldEventsSeasonWindow();
+ if(worldSeason&&now>=worldSeason.start&&now<=worldSeason.end)active.push({key:'world-cup',label:'COPA MUNDIAL',priority:3});
+ const chosen=active.sort((a,b)=>b.priority-a.priority)[0];
+ if(chosen){
+  document.body.dataset.nexusEventTheme=chosen.key;
+  document.body.dataset.nexusEventLabel=chosen.label;
+ }else{
+  delete document.body.dataset.nexusEventTheme;
+  delete document.body.dataset.nexusEventLabel;
+ }
+}
+function worldEventsSeasonWindow(){
+ const payloadEvent=nexusSpecialEventsCache.find(x=>x.kind==='worldcup'&&x.season)?.season;
+ const start=nexusEventDate(payloadEvent?.startDate||payloadEvent?.startDateTime);
+ const end=nexusEventDate(payloadEvent?.endDate||payloadEvent?.endDateTime);
+ if(start&&end)return {start:start.getTime(),end:end.getTime()+24*3600000};
+ const dates=nexusSpecialEventsCache.filter(x=>x.kind==='worldcup'&&x.date).map(x=>x.date.getTime()).sort((a,b)=>a-b);
+ if(dates.length>=2&&Date.now()>=dates[0]-24*HOURS_MS&&Date.now()<=dates[dates.length-1]+24*HOURS_MS)return {start:dates[0],end:dates[dates.length-1]+24*HOURS_MS};
+ return null;
+}
+const HOURS_MS=3600000;
 nexusApplyMonthlyTheme();
+nexusLoadSpecialEventThemes(true);
+setInterval(()=>nexusLoadSpecialEventThemes(true),NEXUS_SPECIAL_THEME_REFRESH);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)nexusLoadSpecialEventThemes(true);});
+
 
 function renderAll(){nexusRenderScoreTicker();nexusLoadScoreTicker();$('mTeams').textContent=db.teams.length;$('mFree').textContent=db.players.filter(p=>p.status==='available'||p.status==='free').length;$('mPicked').textContent=db.picks.length;$('mTurn').textContent=current()?.name||'—';$('homeStatus').textContent=db.started?'Draft en curso · turno de '+(current()?.name||'—'):`${db.teams.length} equipos y ${db.players.length} jugadores registrados. ${db.started?'':'Draft listo para configurar.'}`;$('activity').innerHTML=db.activity.map(x=>`<div class="player">${esc(x)}</div>`).join('')||'Todavía no hay movimientos.';renderDraft();renderPlayers();renderTeams();renderMarket();renderTransferRequests();renderMembershipRequests();renderLeague();renderGlobalCompetitions();if($('relampagos')?.classList.contains('active'))renderRelampagos();renderDTRequests();renderPublicRecent();renderPlayerProfile();if(session?.role==='dt')renderMyTeam();$('duration').value=db.settings.duration;if($('currentSeason'))$('currentSeason').value=db.settings.currentSeason||'Temporada 1';if($('seasonStart'))$('seasonStart').value=db.settings.seasonStart||'';if($('seasonEnd'))$('seasonEnd').value=db.settings.seasonEnd||'';if($('membershipStats'))$('membershipStats').textContent='Las solicitudes y activaciones se consultan desde los registros de Supabase. Los beneficios solo se activan después de que administración confirme el pago.';if($('membershipAdmin'))$('membershipAdmin').style.display=session?.role==='admin'?'':'none';$('duration').value=db.settings.duration;$('rounds').value=db.settings.rounds;$('draftMode').value=db.settings.mode;$('timeoutMode').value=db.settings.timeout}
 // Vista pública completa: abre la página principal y deja disponibles todos los apartados.
