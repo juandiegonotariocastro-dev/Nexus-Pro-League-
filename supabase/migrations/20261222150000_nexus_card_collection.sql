@@ -185,7 +185,7 @@ grant select on public.nexus_card_editions,public.nexus_player_cards,public.nexu
 grant select on public.nexus_card_wallets,public.nexus_card_inventory,public.nexus_card_transactions,public.nexus_card_pack_openings,public.nexus_card_ownership_history to authenticated;
 
 create or replace function public.nexus_open_card_pack(p_pack_id uuid)
-returns table(opening_id uuid, inventory_id uuid, player_card_id uuid, card_code text, rarity text, profile_id uuid)
+returns table(opening_id uuid, inventory_id uuid, player_card_id uuid, card_code text, card_rarity text, represented_player_id uuid)
 language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare
   v_user uuid:=auth.uid();
