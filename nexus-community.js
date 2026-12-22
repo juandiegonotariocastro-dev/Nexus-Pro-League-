@@ -74,7 +74,7 @@
     const panel=$('nexusMediaPublisher');if(!panel)return;
     panel.style.display=session?.role==='admin'?'':'none';
     const select=$('nexusMediaCompetition');if(select&&state.competitions.length){
-      const current=select.value;select.innerHTML=state.competitions.map(c=>'<option value="'+eh(c.id)+'">'+eh(c.name)+'</option>').join('');
+      const current=select.value;select.innerHTML='<option value="">NEXUS PRO LEAGUE · Publicación general</option>'+state.competitions.map(c=>'<option value="'+eh(c.id)+'">'+eh(c.name)+'</option>').join('');
       if(state.competitions.some(c=>c.id===current))select.value=current;
     }
   }
