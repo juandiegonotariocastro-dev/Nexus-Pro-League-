@@ -252,10 +252,10 @@ begin
   if v_match.home_goals is distinct from v_match.away_goals then
     raise exception 'Los penales solo se registran cuando el marcador termina empatado.';
   end if;
-  if p_home_penalties is null or p_away_penalties is null or p_home_penalties=p_away_penalties then
+  if p_home_penalties is null or p_away_penalties is null or p_home_penalties<0 or p_away_penalties<0 or p_home_penalties=p_away_penalties then
     raise exception 'La tanda de penales debe tener un ganador.';
   end if;
-  if p_winner_team_id not in (v_match.home_team_id,v_match.away_team_id) then
+  if p_winner_team_id is null or p_winner_team_id not in (v_match.home_team_id,v_match.away_team_id) then
     raise exception 'El ganador debe ser uno de los clubes del partido.';
   end if;
   if (p_home_penalties>p_away_penalties and p_winner_team_id<>v_match.home_team_id)
