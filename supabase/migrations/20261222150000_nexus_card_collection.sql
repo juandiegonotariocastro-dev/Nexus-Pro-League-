@@ -68,6 +68,7 @@ create table if not exists public.nexus_card_inventory (
   owner_profile_id uuid not null references public.profiles(id) on delete restrict,
   player_card_id uuid not null references public.nexus_player_cards(id) on delete restrict,
   acquired_via text not null check (acquired_via in ('pack','market','reward','admin')),
+  status text not null default 'owned' check (status in ('owned','exchanged')),
   acquired_at timestamptz not null default now()
 );
 create index if not exists nexus_card_inventory_owner_idx on public.nexus_card_inventory(owner_profile_id,acquired_at desc);
@@ -88,7 +89,7 @@ create table if not exists public.nexus_card_transactions (
   buyer_profile_id uuid not null references public.profiles(id) on delete restrict,
   seller_profile_id uuid references public.profiles(id) on delete restrict,
   amount_credits bigint not null check (amount_credits >= 0),
-  transaction_type text not null check (transaction_type in ('pack','market','reward','admin')),
+  transaction_type text not null check (transaction_type in ('pack','market','reward','admin','duplicate_exchange')),
   created_at timestamptz not null default now()
 );
 create table if not exists public.nexus_card_pack_openings (
@@ -104,7 +105,7 @@ create table if not exists public.nexus_card_ownership_history (
   inventory_id uuid not null references public.nexus_card_inventory(id) on delete restrict,
   previous_owner_id uuid references public.profiles(id) on delete restrict,
   new_owner_id uuid not null references public.profiles(id) on delete restrict,
-  transfer_type text not null check (transfer_type in ('pack','market','reward','admin')),
+  transfer_type text not null check (transfer_type in ('pack','market','reward','admin','duplicate_exchange')),
   created_at timestamptz not null default now()
 );
 
@@ -293,6 +294,99 @@ begin
   return v_listing.inventory_id;
 end;$$;
 
+
+
+create table if not exists public.nexus_card_challenges (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(btrim(title)) between 3 and 120),
+  description text,
+  challenge_type text not null check (challenge_type in ('total_cards','unique_cards','rarity','card_type','collection_set')),
+  target_value integer not null default 1 check (target_value>0),
+  filter_value text,
+  required_card_ids uuid[] not null default '{}',
+  reward_credits bigint not null check (reward_credits>0),
+  starts_at timestamptz,
+  ends_at timestamptz,
+  is_active boolean not null default true,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check (ends_at is null or starts_at is null or ends_at>starts_at),
+  check ((challenge_type not in ('rarity','card_type')) or filter_value is not null),
+  check ((challenge_type<>'collection_set') or cardinality(required_card_ids)>0)
+);
+create table if not exists public.nexus_card_challenge_claims (
+  id uuid primary key default gen_random_uuid(),
+  challenge_id uuid not null references public.nexus_card_challenges(id) on delete restrict,
+  profile_id uuid not null references public.profiles(id) on delete restrict,
+  progress integer not null,
+  reward_credits bigint not null,
+  created_at timestamptz not null default now(),
+  unique(challenge_id,profile_id)
+);
+alter table public.nexus_card_challenges enable row level security;
+alter table public.nexus_card_challenge_claims enable row level security;
+drop policy if exists nexus_card_challenges_read on public.nexus_card_challenges;
+create policy nexus_card_challenges_read on public.nexus_card_challenges for select to anon,authenticated using (is_active or private.is_nexus_admin());
+drop policy if exists nexus_card_challenges_admin on public.nexus_card_challenges;
+create policy nexus_card_challenges_admin on public.nexus_card_challenges for all to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
+drop policy if exists nexus_card_challenge_claims_owner_read on public.nexus_card_challenge_claims;
+create policy nexus_card_challenge_claims_owner_read on public.nexus_card_challenge_claims for select to authenticated using (profile_id=auth.uid() or private.is_nexus_admin());
+grant select on public.nexus_card_challenges to anon,authenticated;
+grant select on public.nexus_card_challenge_claims to authenticated;
+
+create or replace function public.nexus_claim_card_challenge(p_challenge_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_user uuid:=auth.uid();v_challenge public.nexus_card_challenges%rowtype;v_progress integer:=0;v_balance bigint;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.';end if;
+  select * into v_challenge from public.nexus_card_challenges where id=p_challenge_id and is_active
+    and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now()) for update;
+  if not found then raise exception 'Este desafío no está disponible.';end if;
+  if v_challenge.challenge_type='total_cards' then
+    select count(*) into v_progress from public.nexus_card_inventory where owner_profile_id=v_user and status='owned';
+  elsif v_challenge.challenge_type='unique_cards' then
+    select count(distinct player_card_id) into v_progress from public.nexus_card_inventory where owner_profile_id=v_user and status='owned';
+  elsif v_challenge.challenge_type='rarity' then
+    select count(*) into v_progress from public.nexus_card_inventory i join public.nexus_player_cards c on c.id=i.player_card_id where i.owner_profile_id=v_user and i.status='owned' and c.rarity=v_challenge.filter_value;
+  elsif v_challenge.challenge_type='card_type' then
+    select count(*) into v_progress from public.nexus_card_inventory i join public.nexus_player_cards c on c.id=i.player_card_id where i.owner_profile_id=v_user and i.status='owned' and c.card_type=v_challenge.filter_value;
+  elsif v_challenge.challenge_type='collection_set' then
+    select count(distinct player_card_id) into v_progress from public.nexus_card_inventory where owner_profile_id=v_user and status='owned' and player_card_id=any(v_challenge.required_card_ids);
+  end if;
+  if v_progress<v_challenge.target_value then raise exception 'Aún no completas el desafío. Progreso: % de %.',v_progress,v_challenge.target_value;end if;
+  insert into public.nexus_card_challenge_claims(challenge_id,profile_id,progress,reward_credits)
+    values(p_challenge_id,v_user,v_progress,v_challenge.reward_credits);
+  insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0) on conflict(profile_id) do nothing;
+  update public.nexus_card_wallets set balance=balance+v_challenge.reward_credits,updated_at=now() where profile_id=v_user returning balance into v_balance;
+  insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id)
+    values(v_user,v_challenge.reward_credits,'Recompensa del desafío: '||v_challenge.title,v_user);
+  return jsonb_build_object('progress',v_progress,'reward_credits',v_challenge.reward_credits,'balance',v_balance);
+end;$$;
+
+create or replace function public.nexus_exchange_duplicate_card(p_inventory_id uuid)
+returns bigint language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare v_user uuid:=auth.uid();v_inventory public.nexus_card_inventory%rowtype;v_card public.nexus_player_cards%rowtype;v_copies integer;v_reward bigint;v_balance bigint;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.';end if;
+  select * into v_inventory from public.nexus_card_inventory where id=p_inventory_id and owner_profile_id=v_user and status='owned' for update;
+  if not found then raise exception 'No se encontró esta carta en tu colección.';end if;
+  if exists(select 1 from public.nexus_card_market_listings where inventory_id=p_inventory_id and status='active') then raise exception 'Retira la carta del mercado antes de intercambiarla.';end if;
+  select * into v_card from public.nexus_player_cards where id=v_inventory.player_card_id;
+  select count(*) into v_copies from public.nexus_card_inventory where owner_profile_id=v_user and player_card_id=v_inventory.player_card_id and status='owned';
+  if v_copies<2 then raise exception 'Solo puedes intercambiar una copia duplicada; conserva al menos una carta de cada jugador.';end if;
+  v_reward:=case v_card.rarity when 'normal' then 5 when 'silver' then 10 when 'gold' then 20 when 'elite' then 40 when 'totw' then 60 when 'mvp' then 75 when 'champion' then 100 when 'legend' then 125 when 'event' then 35 else 5 end;
+  update public.nexus_card_inventory set status='exchanged' where id=p_inventory_id;
+  insert into public.nexus_card_transactions(inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type) values(p_inventory_id,v_user,null,v_reward,'duplicate_exchange');
+  insert into public.nexus_card_ownership_history(inventory_id,previous_owner_id,new_owner_id,transfer_type) values(p_inventory_id,v_user,v_user,'duplicate_exchange');
+  insert into public.nexus_card_wallets(profile_id,balance) values(v_user,0) on conflict(profile_id) do nothing;
+  update public.nexus_card_wallets set balance=balance+v_reward,updated_at=now() where profile_id=v_user returning balance into v_balance;
+  insert into public.nexus_card_credit_ledger(profile_id,delta,reason,actor_profile_id) values(v_user,v_reward,'Intercambio de carta duplicada: '||v_card.card_code,v_user);
+  return v_reward;
+end;$$;
+revoke all on function public.nexus_claim_card_challenge(uuid) from public;
+revoke all on function public.nexus_exchange_duplicate_card(uuid) from public;
+grant execute on function public.nexus_claim_card_challenge(uuid) to authenticated;
+grant execute on function public.nexus_exchange_duplicate_card(uuid) to authenticated;
 
 create or replace function public.nexus_generate_base_cards(p_edition_id uuid)
 returns integer language plpgsql security definer set search_path=public,private,pg_temp as $$
