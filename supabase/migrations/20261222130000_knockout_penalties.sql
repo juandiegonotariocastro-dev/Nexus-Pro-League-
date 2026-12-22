@@ -143,5 +143,58 @@ $nexus_bracket$;
 revoke all on function public.nexus_generate_single_elimination_bracket(uuid) from public,anon;
 grant execute on function public.nexus_generate_single_elimination_bracket(uuid) to authenticated;
 
+create or replace function private.nexus_advance_bracket_node(p_node_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path=public,private,pg_temp
+as $nexus_advance$
+declare
+  v_node public.competition_bracket_nodes%rowtype;
+  v_next public.competition_bracket_nodes%rowtype;
+  v_match_id uuid;
+begin
+  select * into v_node from public.competition_bracket_nodes where id=p_node_id for update;
+  if not found or v_node.winner_team_id is null then return; end if;
+  if v_node.next_node_id is null then
+    update public.competitions
+      set champion_team_id=v_node.winner_team_id,status='finished'
+      where id=v_node.competition_id;
+    return;
+  end if;
+
+  select * into v_next from public.competition_bracket_nodes where id=v_node.next_node_id for update;
+  if not found then raise exception 'Siguiente nodo de bracket no encontrado.'; end if;
+  if v_node.next_slot='a' then
+    if v_next.team_a_id is not null and v_next.team_a_id<>v_node.winner_team_id then
+      raise exception 'Conflicto de equipo en la plaza A del bracket.';
+    end if;
+    update public.competition_bracket_nodes set team_a_id=v_node.winner_team_id where id=v_next.id returning * into v_next;
+  else
+    if v_next.team_b_id is not null and v_next.team_b_id<>v_node.winner_team_id then
+      raise exception 'Conflicto de equipo en la plaza B del bracket.';
+    end if;
+    update public.competition_bracket_nodes set team_b_id=v_node.winner_team_id where id=v_next.id returning * into v_next;
+  end if;
+
+  if v_next.team_a_id is not null and v_next.team_b_id is not null and v_next.match_id is null then
+    insert into public.matches(
+      season_id,home_team_id,away_team_id,status,competition_id,
+      competition_round_id,match_number
+    )
+    select c.season_id,v_next.team_a_id,v_next.team_b_id,'scheduled',
+      v_next.competition_id,v_next.round_id,
+      (v_next.round_number*1000)+v_next.match_number
+    from public.competitions c where c.id=v_next.competition_id
+    returning id into v_match_id;
+    update public.competition_bracket_nodes
+      set match_id=v_match_id,status='scheduled'
+      where id=v_next.id;
+  end if;
+end;
+$nexus_advance$;
+
+revoke all on function private.nexus_advance_bracket_node(uuid) from public,anon,authenticated;
+
 comment on column public.matches.home_penalties is 'Penalty shootout score for knockout matches.';
 comment on column public.matches.away_penalties is 'Penalty shootout score for knockout matches.';
