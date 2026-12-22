@@ -191,6 +191,7 @@ begin
     end if;
     insert into public.nexus_card_inventory(owner_profile_id,player_card_id,acquired_via) values(v_user,v_card.id,'pack') returning id into v_inventory;
     insert into public.nexus_card_ownership_history(inventory_id,previous_owner_id,new_owner_id,transfer_type) values(v_inventory,null,v_user,'pack');
+    insert into public.nexus_card_transactions(inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type) values(v_inventory,v_user,null,0,'pack');
     return query select v_opening,v_inventory,v_card.id,v_card.card_code,v_card.rarity,v_card.profile_id;
   end loop;
 end;$$;
