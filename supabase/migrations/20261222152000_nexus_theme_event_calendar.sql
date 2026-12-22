@@ -21,5 +21,7 @@ alter table public.nexus_theme_events enable row level security;
 drop policy if exists nexus_theme_events_public_read on public.nexus_theme_events;
 create policy nexus_theme_events_public_read on public.nexus_theme_events for select to anon,authenticated using ((status='published' and ends_at>now()) or private.is_nexus_admin());
 drop policy if exists nexus_theme_events_admin_write on public.nexus_theme_events;
-create policy nexus_theme_events_admin_write on public.nexus_theme_events for all to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
+create policy nexus_theme_events_admin_insert on public.nexus_theme_events for insert to authenticated with check (private.is_nexus_admin());
+create policy nexus_theme_events_admin_update on public.nexus_theme_events for update to authenticated using (private.is_nexus_admin()) with check (private.is_nexus_admin());
+create policy nexus_theme_events_admin_delete on public.nexus_theme_events for delete to authenticated using (private.is_nexus_admin());
 grant select on public.nexus_theme_events to anon,authenticated;
