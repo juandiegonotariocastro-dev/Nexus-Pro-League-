@@ -16,10 +16,10 @@
     window.dispatchEvent(new CustomEvent('nexus:themechange',{detail:{theme:selected,event:event||null}}));
   }
   async function refresh(){
-    if(busy||!window.supabase?.from)return;busy=true;
+    if(busy||typeof supabase==='undefined'||!supabase?.from)return;busy=true;
     try{
       const now=new Date().toISOString();
-      const {data,error}=await window.supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,priority,timezone,source_url,description,status').eq('status','published').lte('starts_at',now).gt('ends_at',now).order('priority',{ascending:false}).order('starts_at',{ascending:false}).limit(1);
+      const {data,error}=await supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,priority,timezone,source_url,description,status').eq('status','published').lte('starts_at',now).gt('ends_at',now).order('priority',{ascending:false}).order('starts_at',{ascending:false}).limit(1);
       if(error)throw error;
       applyTheme(data?.[0]||null);
     }catch(e){console.warn('NEXUS theme calendar:',e);applyTheme(null);}
@@ -35,7 +35,7 @@
     const label=$('nexusThemeActiveLabel');if(label&&!label.textContent)label.textContent='Tema de temporada automático';
   }
   async function loadEvents(){
-    const {data,error}=await window.supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,priority,timezone,source_url,description,status').order('starts_at',{ascending:false}).limit(100);
+    const {data,error}=await supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,priority,timezone,source_url,description,status').order('starts_at',{ascending:false}).limit(100);
     if(error){const el=$('nexusThemeEventsPublicList');if(el)el.innerHTML='<div class="empty">No se pudo cargar el calendario temático.</div>';return;}
     events=data||[];render();
   }
