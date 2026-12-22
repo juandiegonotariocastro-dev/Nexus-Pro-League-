@@ -1521,6 +1521,7 @@ async function renderGlobalCompetitions(){
   const teamNames=new Map(db.teams.map(t=>[t.id,t.name]));
   const parentNames=new Map((parentsRes.data||[]).map(p=>[p.id,p.name]));
   const roundNames=new Map((roundsRes.data||[]).map(r=>[r.id,r.round_name]));
+  const bracketNodes=new Map((nodesRes.data||[]).map(n=>[n.match_id,n]));
   const parent=$('globalCompParent');
   if(parent){const previous=parent.value;parent.innerHTML='<option value="">Ninguna · competición independiente</option>'+comps.filter(c=>c.competition_type==='league').map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(comps.some(c=>c.id===previous))parent.value=previous;}
   if(!comps.length){list.innerHTML='<div class="empty">Todavía no hay ligas o competiciones registradas. No se muestran torneos ficticios.</div>';return;}
@@ -1546,7 +1547,8 @@ async function renderGlobalCompetitions(){
     const label=esc(roundNames.get(m.competition_round_id)||('Partido '+(m.match_number||'')));
     const score=m.status==='finished'?Number(m.home_goals)+' - '+Number(m.away_goals):'vs';
     const pens=m.home_penalties!==null&&m.home_penalties!==undefined?' (pen. '+m.home_penalties+' - '+m.away_penalties+')':'';
-    const decide=session?.role==='admin'&&c.format==='single_elimination'&&m.status==='finished'&&m.home_team_id&&m.away_team_id&&m.home_goals===m.away_goals&&!m.winner_team_id?'<button class="btn small" onclick="nexusResolveKnockoutPenalties(\''+m.id+'\',\''+m.home_team_id+'\',\''+m.away_team_id+'\')">Resolver penales</button>':'';
+    const node=bracketNodes.get(m.id);
+    const decide=session?.role==='admin'&&c.format==='single_elimination'&&m.status==='finished'&&m.home_team_id&&m.away_team_id&&m.home_goals===m.away_goals&&!m.winner_team_id&&node?.status==='awaiting_tiebreak'?'<button class="btn small" onclick="nexusResolveKnockoutPenalties(\''+m.id+'\',\''+node.id+'\',\''+m.home_team_id+'\',\''+m.away_team_id+'\')">Resolver penales</button>':'';
     return '<div><small>'+label+' · '+esc(teamNames.get(m.home_team_id)||'Pendiente')+' '+score+' '+esc(teamNames.get(m.away_team_id)||'Pendiente')+pens+'</small>'+decide+'</div>';
    }).join('');
    const byeHtml=compByes.map(b=>'<small>'+esc(('Ronda '+b.round_number))+' · '+esc(teamNames.get(b.team_id)||'Club')+' recibe bye · +'+Number(b.bye_points)+' puntos</small>').join('');
@@ -1651,13 +1653,13 @@ async function generateGlobalCompetitionSchedule(competitionId){
   alert('Calendario generado y guardado en Supabase: '+data+' partidos.');
  }catch(e){console.error('NEXUS competition schedule:',e);alert('No se pudo generar el calendario: '+(e.message||e));}
 }
-async function nexusResolveKnockoutPenalties(matchId,homeTeamId,awayTeamId){
+async function nexusResolveKnockoutPenalties(matchId,nodeId,homeTeamId,awayTeamId){
  if(session?.role!=='admin')return alert('Solo administración puede validar penales.');
  const home=Number(prompt('Goles de '+(db.teams.find(t=>t.id===homeTeamId)?.name||'local')+' en penales:'));
  const away=Number(prompt('Goles de '+(db.teams.find(t=>t.id===awayTeamId)?.name||'visitante')+' en penales:'));
  if(!Number.isInteger(home)||!Number.isInteger(away)||home<0||away<0||home===away)return alert('La tanda debe tener marcadores enteros distintos.');
  const winner=home>away?homeTeamId:awayTeamId;
- try{const {data,error}=await supabase.rpc('nexus_set_competition_match_winner',{p_match_id:matchId,p_winner_team_id:winner,p_home_penalties:home,p_away_penalties:away});if(error)throw error;await renderGlobalCompetitions();alert(data||'Ganador validado.');}
+ try{const {data,error}=await supabase.rpc('nexus_resolve_competition_bracket_tie_with_penalties',{p_node_id:nodeId,p_winner_team_id:winner,p_home_penalties:home,p_away_penalties:away});if(error)throw error;await renderGlobalCompetitions();alert(data||'Ganador validado.');}
  catch(e){alert('No se pudo validar el ganador: '+(e.message||e));}
 }
 async function registerTeamGlobalCompetition(competitionId){
