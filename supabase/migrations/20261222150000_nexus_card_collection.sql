@@ -29,7 +29,9 @@ create table if not exists public.nexus_player_cards (
   source_ref text,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
-  check (card_type='base' or source_ref is not null)
+  check (card_type='base' or source_ref is not null),
+  check ((card_type='base' and rarity in ('normal','silver','gold','elite')) or source_ref is not null),
+  check (card_type='base' or source_type<>'manual')
 );
 create index if not exists nexus_player_cards_edition_rarity_idx on public.nexus_player_cards(edition_id,rarity) where is_active;
 create index if not exists nexus_player_cards_profile_idx on public.nexus_player_cards(profile_id);
