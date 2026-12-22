@@ -5,7 +5,8 @@ let remaining=Number(db.settings.duration)||60, ticker=null;
 let session=null;
 const SUPABASE_URL='https://phokjrbkdtmkpwqxrjte.supabase.co';
 const SUPABASE_KEY='sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd';
-var supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const nexusRealtimeTransport=typeof WebSocket==='undefined'?class NexusNoopRealtimeTransport{}:WebSocket;
+var supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{realtime:{transport:nexusRealtimeTransport}});
 if(db&&Object.prototype.hasOwnProperty.call(db,'accounts'))db.accounts=[];
 let nexusRealtimeChannel=null,nexusRefreshTimer=null;
 function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer);nexusRefreshTimer=setTimeout(async()=>{try{if(session?.role==='admin')await nexusLoadAdminData();else{await nexusLoadPublicData();if(session?.role==='dt')await nexusLoadMyTeamData();if(session?.role==='player'&&playerSessionId){const p=db.players.find(x=>x.id===playerSessionId);if(p){await nexusSyncPlayerMembership(playerSessionId,p);renderAll();}}}}catch(e){console.warn('NEXUS realtime refresh:',e.message||e);}},300);}
