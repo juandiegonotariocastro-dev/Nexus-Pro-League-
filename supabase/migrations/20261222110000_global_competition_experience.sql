@@ -60,11 +60,13 @@ create policy competition_hub_posts_read on public.competition_hub_posts
 drop policy if exists competition_hub_posts_member_insert on public.competition_hub_posts;
 create policy competition_hub_posts_member_insert on public.competition_hub_posts
   for insert to authenticated with check (
-    author_profile_id=(select auth.uid()) and exists (
-      select 1 from public.competition_entries ce
-      join public.team_members tm on tm.team_id=ce.team_id
-      where ce.competition_id=competition_id and ce.status='registered'
-        and tm.profile_id=(select auth.uid())
+    author_profile_id=(select auth.uid()) and (
+      (select private.is_nexus_admin()) or exists (
+        select 1 from public.competition_entries ce
+        join public.team_members tm on tm.team_id=ce.team_id
+        where ce.competition_id=competition_hub_posts.competition_id and ce.status='registered'
+          and tm.profile_id=(select auth.uid())
+      )
     )
   );
 drop policy if exists competition_hub_posts_admin_update on public.competition_hub_posts;
