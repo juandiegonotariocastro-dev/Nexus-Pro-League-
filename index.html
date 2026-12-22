@@ -1458,6 +1458,31 @@ function renderNexusPlayerComparison(){
  const metrics=[['Goles',av.goals,bv.goals],['Asistencias',av.assists,bv.assists],['Goles + asistencias',av.goals+av.assists,bv.goals+bv.assists],['MVP',av.mvp,bv.mvp],['Porterías imbatidas registradas',av.clean,bv.clean],['Valoración media',av.rating===null?'—':av.rating.toFixed(2),bv.rating===null?'—':bv.rating.toFixed(2)],['Registros estadísticos',av.records,bv.records]];
  out.innerHTML='<div class="muted" style="margin-bottom:10px">'+esc(a.name)+' · '+esc(a.pos||'Posición no indicada')+' · '+esc(db.teams.find(t=>t.id===a.team)?.name||'Sin equipo')+' <b>VS</b> '+esc(b.name)+' · '+esc(b.pos||'Posición no indicada')+' · '+esc(db.teams.find(t=>t.id===b.team)?.name||'Sin equipo')+'</div><div class="table-wrap"><table><thead><tr><th>Indicador</th><th>'+esc(a.name)+'</th><th>'+esc(b.name)+'</th></tr></thead><tbody>'+metrics.map(x=>'<tr><td>'+x[0]+'</td><td><b>'+x[1]+'</b></td><td><b>'+x[2]+'</b></td></tr>').join('')+'</tbody></table></div><small class="muted">Datos calculados a partir de los registros estadísticos disponibles en la vista actual de NEXUS. Los registros faltantes no se estiman.</small>';
 }
+let nexusChampionHistoryCache=[],nexusChampionHistoryLoadedAt=0,nexusChampionHistoryLoading=false;
+function nexusRenderChampionHistoryRows(panel){
+ const teamNames=new Map((db.teams||[]).map(t=>[t.id,t.name]));
+ panel.innerHTML='<div class="eyebrow">PALMARÉS OFICIAL</div><h2>Historial de campeones</h2><p class="muted">Campeones de competiciones cerradas y validadas en NEXUS. Solo se muestran títulos guardados en el registro oficial.</p>'+(nexusChampionHistoryCache.length?nexusChampionHistoryCache.map(c=>{const type={league:'Liga / División',cup:'Copa',byot:'BYOT',draft:'Draft',qualifier:'Clasificatorio',night_session:'Night Session',midnight_session:'Midnight Session'}[c.competition_type]||c.competition_type||'Competición';const season=c.season_name||'Temporada sin indicar';const date=c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium'}).format(new Date(c.start_date)):'No registrada';return '<div class="player"><div><b>🏆 '+esc(teamNames.get(c.champion_team_id)||'Club no disponible')+'</b><small>'+esc(c.name)+' · '+esc(type)+' · '+esc(season)+'</small><small>Inicio: '+esc(date)+'</small></div><span class="pill gold">CAMPEÓN</span></div>';}).join(''):'<div class="empty">Aún no hay campeones oficiales registrados. Los títulos aparecerán cuando una competición se cierre correctamente.</div>');
+}
+async function nexusRenderChampionHistory(force=false){
+ const awards=$('hallOfFame');if(!awards)return;
+ let panel=$('nexusChampionHistory');
+ if(!panel){const anchor=awards.closest('.card');if(!anchor)return;panel=document.createElement('div');panel.className='card';panel.id='nexusChampionHistory';panel.style.marginTop='12px';anchor.insertAdjacentElement('afterend',panel);}
+ if(nexusChampionHistoryLoading)return;
+ if(!force&&Date.now()-nexusChampionHistoryLoadedAt<60000){nexusRenderChampionHistoryRows(panel);return;}
+ nexusChampionHistoryLoading=true;panel.innerHTML='<div class="muted">Consultando el palmarés oficial…</div>';
+ try{
+  const {data,error}=await supabase.from('competitions').select('id,name,season_id,champion_team_id,start_date,status,competition_type').eq('status','finished').not('champion_team_id','is',null).order('start_date',{ascending:false,nullsFirst:false}).limit(100);
+  if(error)throw error;
+  const rows=data||[],seasonIds=[...new Set(rows.map(x=>x.season_id).filter(Boolean))];
+  const seasonsRes=seasonIds.length?await supabase.from('seasons').select('id,name').in('id',seasonIds):{data:[],error:null};
+  if(seasonsRes.error)throw seasonsRes.error;
+  const seasons=new Map((seasonsRes.data||[]).map(x=>[x.id,x.name]));
+  nexusChampionHistoryCache=rows.map(x=>({...x,season_name:seasons.get(x.season_id)||''}));
+  nexusChampionHistoryLoadedAt=Date.now();
+  nexusRenderChampionHistoryRows(panel);
+ }catch(e){console.warn('NEXUS champion history:',e.message||e);panel.innerHTML='<div class="eyebrow">PALMARÉS OFICIAL</div><h2>Historial de campeones</h2><div class="empty">No se pudo consultar el historial oficial. Inténtalo de nuevo más tarde.</div>';}
+ finally{nexusChampionHistoryLoading=false;}
+}
 function renderLeagueHonors(){
  nexusEnsurePlayerComparisonCard();
  const awards=$('hallOfFame'); if(!awards)return;
