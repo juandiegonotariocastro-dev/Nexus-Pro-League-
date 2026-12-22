@@ -722,3 +722,5 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
 
+
+window.addEventListener('load',()=>{const requested=new URLSearchParams(window.location.search).get('view');if(requested&&NEXUS_PUBLIC_VIEWS.includes(requested))window.show?.(requested);},{once:true});
