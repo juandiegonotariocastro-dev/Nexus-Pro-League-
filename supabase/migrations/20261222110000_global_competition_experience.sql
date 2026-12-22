@@ -304,7 +304,7 @@ create or replace function public.nexus_register_team_for_competition(
 language plpgsql
 security definer
 set search_path=public,private,pg_temp
-as $
+as $nexus_register$
 declare
   v_comp public.competitions%rowtype;
   v_entry_id uuid;
@@ -335,7 +335,7 @@ begin
   returning id into v_entry_id;
   return v_entry_id;
 end;
-$;
+$nexus_register$;
 revoke all on function public.nexus_register_team_for_competition(uuid,uuid) from public,anon;
 grant execute on function public.nexus_register_team_for_competition(uuid,uuid) to authenticated;
 
