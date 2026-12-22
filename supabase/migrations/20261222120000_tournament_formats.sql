@@ -391,3 +391,42 @@ grant execute on function public.nexus_generate_global_competition_schedule_v2(u
 
 comment on table public.competition_bracket_nodes is 'Public single-elimination bracket progression with byes and official match winners.';
 comment on table public.competition_swiss_byes is 'Swiss round byes and policy-configured bye points.';
+
+
+-- Store the official penalty shootout score alongside the canonical match result.
+alter table public.matches
+  add column if not exists home_penalties integer,
+  add column if not exists away_penalties integer;
+
+create or replace function public.nexus_resolve_competition_bracket_tie_with_penalties(
+  p_node_id uuid,p_winner_team_id uuid,p_home_penalties integer,p_away_penalties integer
+) returns text
+language plpgsql
+security definer
+set search_path=public,private,pg_temp
+as $$
+declare v_node public.competition_bracket_nodes%rowtype; v_match public.matches%rowtype;
+begin
+  if not private.is_nexus_admin() then raise exception 'Solo administración puede validar penales.'; end if;
+  select * into v_node from public.competition_bracket_nodes where id=p_node_id for update;
+  if not found or v_node.status<>'awaiting_tiebreak' then raise exception 'El nodo no está pendiente de desempate.'; end if;
+  if v_node.match_id is null then raise exception 'El nodo no tiene partido asociado.'; end if;
+  select * into v_match from public.matches where id=v_node.match_id for update;
+  if not found or v_match.status<>'finished' then raise exception 'El partido debe estar finalizado.'; end if;
+  if v_match.home_goals is distinct from v_match.away_goals then raise exception 'Solo se registran penales cuando el marcador está empatado.'; end if;
+  if p_home_penalties is null or p_away_penalties is null or p_home_penalties<0 or p_away_penalties<0 or p_home_penalties=p_away_penalties then
+    raise exception 'La tanda debe tener marcadores enteros distintos.';
+  end if;
+  if p_winner_team_id is null or p_winner_team_id not in (v_match.home_team_id,v_match.away_team_id) then
+    raise exception 'El ganador debe ser uno de los clubes del partido.';
+  end if;
+  if (p_home_penalties>p_away_penalties and p_winner_team_id<>v_match.home_team_id)
+     or (p_away_penalties>p_home_penalties and p_winner_team_id<>v_match.away_team_id) then
+    raise exception 'El ganador no coincide con el resultado de los penales.';
+  end if;
+  update public.matches set home_penalties=p_home_penalties,away_penalties=p_away_penalties,winner_team_id=p_winner_team_id where id=v_match.id;
+  return 'Ganador validado por penales y avance del bracket actualizado.';
+end;
+$$;
+revoke all on function public.nexus_resolve_competition_bracket_tie_with_penalties(uuid,uuid,integer,integer) from public,anon;
+grant execute on function public.nexus_resolve_competition_bracket_tie_with_penalties(uuid,uuid,integer,integer) to authenticated;
