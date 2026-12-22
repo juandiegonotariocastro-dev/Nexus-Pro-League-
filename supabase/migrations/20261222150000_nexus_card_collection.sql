@@ -320,8 +320,12 @@ begin
     values(v_listing.inventory_id,v_user,v_listing.seller_profile_id,v_listing.price_credits,'market');
   insert into public.nexus_card_ownership_history(inventory_id,previous_owner_id,new_owner_id,transfer_type)
     values(v_listing.inventory_id,v_listing.seller_profile_id,v_user,'market');
+  insert into public.notifications(profile_id,notification_type,title,body,reference_id,href) values
+    (v_user,'card_market_purchase','Carta adquirida','Tu compra se completó y la carta ya está en tu galería.',v_listing.inventory_id,'/?view=galeria'),
+    (v_listing.seller_profile_id,'card_market_sale','Carta vendida','Una de tus cartas fue comprada en el mercado NEXUS.',v_listing.inventory_id,'/?view=galeria')
+    on conflict(profile_id,notification_type,reference_id) do nothing;
   return v_listing.inventory_id;
-end;$$;
+end;$;
 
 
 
@@ -379,6 +383,9 @@ begin
   if not exists(select 1 from public.nexus_card_inventory i where i.owner_profile_id=p_recipient_profile_id and i.player_card_id=p_requested_player_card_id and i.status='owned' and not exists(select 1 from public.nexus_card_market_listings l where l.inventory_id=i.id and l.status='active')) then raise exception 'El jugador seleccionado no tiene una copia libre de esa carta.';end if;
   insert into public.nexus_card_trade_offers(proposer_profile_id,recipient_profile_id,offered_inventory_id,requested_player_card_id,message)
     values(v_user,p_recipient_profile_id,p_offered_inventory_id,p_requested_player_card_id,nullif(btrim(p_message),'')) returning id into v_offer;
+  insert into public.notifications(profile_id,notification_type,title,body,reference_id,href)
+    values(p_recipient_profile_id,'card_trade_offer','Nueva propuesta de intercambio','Un jugador te envió una propuesta de intercambio de cartas.',v_offer,'/?view=galeria')
+    on conflict(profile_id,notification_type,reference_id) do nothing;
   return v_offer;
 end;$$;
 
@@ -389,7 +396,11 @@ begin
   if v_user is null then raise exception 'Debes iniciar sesión.';end if;
   select * into v_offer from public.nexus_card_trade_offers where id=p_offer_id and recipient_profile_id=v_user and status='pending' for update;
   if not found then raise exception 'La propuesta ya no está pendiente o no te pertenece.';end if;
-  if not p_accept then update public.nexus_card_trade_offers set status='rejected',updated_at=now() where id=p_offer_id;return true;end if;
+  if not p_accept then
+    update public.nexus_card_trade_offers set status='rejected',updated_at=now() where id=p_offer_id;
+    insert into public.notifications(profile_id,notification_type,title,body,reference_id,href) values(v_offer.proposer_profile_id,'card_trade_response','Propuesta rechazada','Tu propuesta de intercambio fue rechazada.',v_offer.id,'/?view=galeria') on conflict(profile_id,notification_type,reference_id) do nothing;
+    return true;
+  end if;
   select * into v_offered from public.nexus_card_inventory where id=v_offer.offered_inventory_id and owner_profile_id=v_offer.proposer_profile_id and status='owned' for update;
   if not found then raise exception 'La carta ofrecida ya no está disponible.';end if;
   if exists(select 1 from public.nexus_card_market_listings where inventory_id=v_offered.id and status='active') then raise exception 'La carta ofrecida está publicada en el mercado.';end if;
@@ -404,6 +415,7 @@ begin
     values(v_offered.id,v_offer.proposer_profile_id,v_user,'trade'),(v_requested.id,v_user,v_offer.proposer_profile_id,'trade');
   insert into public.nexus_card_transactions(inventory_id,buyer_profile_id,seller_profile_id,amount_credits,transaction_type)
     values(v_offered.id,v_user,v_offer.proposer_profile_id,0,'trade'),(v_requested.id,v_offer.proposer_profile_id,v_user,0,'trade');
+  insert into public.notifications(profile_id,notification_type,title,body,reference_id,href) values(v_offer.proposer_profile_id,'card_trade_response','Intercambio aceptado','Tu propuesta fue aceptada y las cartas cambiaron de propietario.',v_offer.id,'/?view=galeria') on conflict(profile_id,notification_type,reference_id) do nothing;
   return true;
 end;$$;
 
