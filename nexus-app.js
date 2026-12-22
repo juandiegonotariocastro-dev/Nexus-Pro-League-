@@ -329,6 +329,44 @@ function submitDTStats(){alert('Las estadísticas oficiales solo se registran me
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
 const NEXUS_PUBLIC_VIEWS=['inicio','draft','liga','relampagos','jugadores','equipos','mercado','perfilJugador','membresias'];
 
+function nexusBrandLogoSource(){
+  return document.querySelector('.home-crest')?.currentSrc||document.querySelector('.home-crest')?.src||'/favicon.svg';
+}
+function nexusAddBrandCrest(heading,kind){
+  if(!heading||heading.querySelector(':scope > .npl-brand-crest'))return;
+  const img=document.createElement('img');
+  img.className='npl-brand-crest'+(kind?' '+kind:'');
+  img.src=nexusBrandLogoSource();
+  img.alt='';
+  img.setAttribute('aria-hidden','true');
+  img.decoding='async';
+  heading.prepend(img);
+}
+function nexusApplySeasonalTheme(){
+  try{
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+    const get=k=>parts.find(x=>x.type===k)?.value||'00';
+    const today=get('year')+'-'+get('month')+'-'+get('day'),month=Number(get('month')),day=Number(get('day'));
+    const monthly={
+      1:day<=7?'newyear':'winter',2:'rivalry',3:'spring',4:'road-to-glory',5:'finals',6:'summer-cup',
+      7:'summer-cup',8:'new-season',9:day>=10&&day<=20?'mexico':'independence',
+      10:'legends',11:'road-to-finals',12:day>=27?'newyear':'christmas'
+    };
+    let theme=monthly[month]||'classic';
+    // El calendario de eventos especiales puede suministrar fechas oficiales futuras.
+    // Cada elemento debe tener {type,start,end}; las fechas se expresan como YYYY-MM-DD.
+    const events=Array.isArray(window.NEXUS_EVENT_CALENDAR)?window.NEXUS_EVENT_CALENDAR:[];
+    const active=events.filter(e=>e&&e.type&&e.start&&e.end&&today>=e.start&&today<=e.end)
+      .sort((a,b)=>(Number(b.priority)||0)-(Number(a.priority)||0))[0];
+    if(active&&['mexico-match','world-cup','champions-final','liga-mx-final'].includes(active.type))theme=active.type;
+    document.body.classList.remove(...[...document.body.classList].filter(x=>x.startsWith('npl-theme-')));
+    document.body.classList.add('npl-theme-'+theme);
+    document.body.dataset.nplTheme=theme;
+    let layer=document.getElementById('nexusSeasonalAtmosphere');
+    if(!layer){layer=document.createElement('div');layer.id='nexusSeasonalAtmosphere';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);}
+    layer.dataset.theme=theme;
+  }catch(e){console.warn('NEXUS seasonal theme:',e);}
+}
 function nexusDecorateInterface(){
   const icons={inicio:'home',draft:'draft',liga:'league',relampagos:'cup',jugadores:'players',equipos:'teams',mercado:'market',perfilJugador:'profile',membresias:'membership',ajustes:'settings',miEquipo:'team-panel',bajas:'market'};
   document.querySelectorAll('#nav button[data-view]').forEach(button=>{
@@ -337,16 +375,9 @@ function nexusDecorateInterface(){
     const label=button.textContent.trim();
     button.innerHTML='<svg class="npl-nav-icon" aria-hidden="true"><use href="#npl-icon-'+icon+'"></use></svg><span>'+label+'</span>';
   });
-  document.querySelectorAll('main .view').forEach(section=>{
-    const heading=section.querySelector('h1');
-    if(!heading||heading.querySelector('.npl-module-mark'))return;
-    const icon=icons[section.id]||'teams';
-    const mark=document.createElement('span');
-    mark.className='npl-module-mark';
-    mark.setAttribute('aria-hidden','true');
-    mark.innerHTML='<svg><use href="#npl-icon-'+icon+'"></use></svg>';
-    heading.prepend(mark);
-  });
+  document.querySelectorAll('main .view h1').forEach(heading=>nexusAddBrandCrest(heading,'npl-module-crest'));
+  document.querySelectorAll('main .view .card > h2,main .view .home-feature h3,main .view .card > .row > h3').forEach(heading=>nexusAddBrandCrest(heading,'npl-card-crest'));
+  nexusApplySeasonalTheme();
 }
 function nexusRefreshNavGroups(){
   document.querySelectorAll('#nav .nav-group').forEach(group=>{
@@ -676,7 +707,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function renderPublicRecent(){const el=$('publicRecent');if(!el)return;$('publicRecent').innerHTML=[...db.players].filter(p=>p.source==='public').slice(-8).reverse().map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · ${esc(p.psn||'')}</small></div><span class="pill">${p.status==='available'?'Disponible':p.status==='picked'?'Fichado':'Agente libre'}</span></div>`).join('')||'<div class="empty">Todavía no hay inscripciones.</div>'}
 async function renderMembershipRequests(){const el=$('membershipRequests');if(!el)return;if(session?.role!=='admin'){el.innerHTML='';return;}el.textContent='Consultando solicitudes…';try{const [prem,slots]=await Promise.all([supabase.from('player_memberships').select('*').order('created_at',{ascending:false}).limit(50),supabase.from('team_extra_slots').select('*').order('created_at',{ascending:false}).limit(50)]);for(const r of [prem,slots])if(r.error)throw r.error;const profileIds=(prem.data||[]).map(x=>x.profile_id);const prof=profileIds.length?await supabase.from('profiles').select('id,gamertag').in('id',profileIds):{data:[],error:null};if(prof.error)throw prof.error;const pn=new Map((prof.data||[]).map(x=>[x.id,x.gamertag]));const teamNames=new Map(db.teams.map(x=>[x.id,x.name]));el.innerHTML='<h3>Solicitudes NEXUS PREMIUM</h3>'+((prem.data||[]).map(x=>`<div class="player"><div><b>${esc(pn.get(x.profile_id)||'Jugador')}</b><small>$99 MXN/mes · ${esc(x.status)}</small></div>${x.status==='pending'?`<button class="btn small primary" onclick="resolveMembership('${x.id}','premium',true)">Confirmar pago y activar</button>`:''}</div>`).join('')||'<div class="empty">Sin solicitudes Premium.</div>')+'<h3 style="margin-top:16px">Solicitudes EXTRA SLOTS</h3>'+((slots.data||[]).map(x=>`<div class="player"><div><b>${esc(teamNames.get(x.team_id)||'Equipo')}</b><small>${x.quantity} plazas · $${x.quantity*49} MXN · ${esc(x.status)}</small></div>${x.status==='pending'?`<button class="btn small primary" onclick="resolveMembership('${x.id}','slots',true)">Confirmar pago y activar</button>`:''}</div>`).join('')||'<div class="empty">Sin solicitudes de plazas adicionales.</div>');}catch(e){el.textContent='No se pudieron cargar solicitudes: '+(e.message||e);}}
 async function resolveMembership(id,type,approve){if(session?.role!=='admin')return alert('Solo administración puede confirmar pagos.');if(!confirm('Confirma que verificaste el pago fuera de la plataforma. ¿Activar esta solicitud?'))return;try{if(type==='premium'){const {data,error}=await supabase.from('player_memberships').update({status:'active',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+30*86400000).toISOString()}).eq('id',id).eq('status','pending').select('profile_id').single();if(error)throw error;if(!data)throw new Error('La solicitud ya fue procesada.');const player=db.players.find(p=>p.id===data.profile_id);if(player)player.membership='premium';}else{const {data,error}=await supabase.from('team_extra_slots').update({status:'active',updated_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('team_id,quantity').single();if(error)throw error;if(!data)throw new Error('La solicitud ya fue procesada.');const team=db.teams.find(t=>t.id===data.team_id);if(team){team.extraSlots=Math.min(3,Number(data.quantity)||0);team.extraSlotSeason=db.settings.currentSeason;}}save();await renderMembershipRequests();alert('Solicitud activada después de la confirmación manual del pago.');}catch(e){alert('No se pudo activar: '+(e.message||e));}}
-function renderAll(){$('mTeams').textContent=db.teams.length;$('mFree').textContent=db.players.filter(p=>p.status==='available'||p.status==='free').length;$('mPicked').textContent=db.picks.length;$('mTurn').textContent=current()?.name||'—';$('homeStatus').textContent=db.started?'Draft en curso · turno de '+(current()?.name||'—'):`${db.teams.length} equipos y ${db.players.length} jugadores registrados. ${db.started?'':'Draft listo para configurar.'}`;$('activity').innerHTML=db.activity.map(x=>`<div class="player">${esc(x)}</div>`).join('')||'Todavía no hay movimientos.';renderDraft();renderPlayers();renderTeams();renderMarket();renderTransferRequests();renderMembershipRequests();renderLeague();if($('relampagos')?.classList.contains('active'))renderRelampagos();renderDTRequests();renderPublicRecent();renderPlayerProfile();if(session?.role==='dt')renderMyTeam();$('duration').value=db.settings.duration;if($('currentSeason'))$('currentSeason').value=db.settings.currentSeason||'Temporada 1';if($('seasonStart'))$('seasonStart').value=db.settings.seasonStart||'';if($('seasonEnd'))$('seasonEnd').value=db.settings.seasonEnd||'';if($('membershipStats'))$('membershipStats').textContent='Las solicitudes y activaciones se consultan desde los registros de Supabase. Los beneficios solo se activan después de que administración confirme el pago.';if($('membershipAdmin'))$('membershipAdmin').style.display=session?.role==='admin'?'':'none';$('duration').value=db.settings.duration;$('rounds').value=db.settings.rounds;$('draftMode').value=db.settings.mode;$('timeoutMode').value=db.settings.timeout}
+function renderAll(){$('mTeams').textContent=db.teams.length;$('mFree').textContent=db.players.filter(p=>p.status==='available'||p.status==='free').length;$('mPicked').textContent=db.picks.length;$('mTurn').textContent=current()?.name||'—';$('homeStatus').textContent=db.started?'Draft en curso · turno de '+(current()?.name||'—'):`${db.teams.length} equipos y ${db.players.length} jugadores registrados. ${db.started?'':'Draft listo para configurar.'}`;$('activity').innerHTML=db.activity.map(x=>`<div class="player">${esc(x)}</div>`).join('')||'Todavía no hay movimientos.';renderDraft();renderPlayers();renderTeams();renderMarket();renderTransferRequests();renderMembershipRequests();renderLeague();if($('relampagos')?.classList.contains('active'))renderRelampagos();renderDTRequests();renderPublicRecent();renderPlayerProfile();if(session?.role==='dt')renderMyTeam();$('duration').value=db.settings.duration;if($('currentSeason'))$('currentSeason').value=db.settings.currentSeason||'Temporada 1';if($('seasonStart'))$('seasonStart').value=db.settings.seasonStart||'';if($('seasonEnd'))$('seasonEnd').value=db.settings.seasonEnd||'';if($('membershipStats'))$('membershipStats').textContent='Las solicitudes y activaciones se consultan desde los registros de Supabase. Los beneficios solo se activan después de que administración confirme el pago.';if($('membershipAdmin'))$('membershipAdmin').style.display=session?.role==='admin'?'':'none';$('duration').value=db.settings.duration;$('rounds').value=db.settings.rounds;$('draftMode').value=db.settings.mode;$('timeoutMode').value=db.settings.timeout;nexusDecorateInterface();}
 // Vista pública completa: abre la página principal y deja disponibles todos los apartados.
 // No fuerza una sesión de jugador ni entra al Centro de operaciones.
 session = {role:'visitor', user:'Visitante'};
