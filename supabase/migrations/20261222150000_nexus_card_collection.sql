@@ -540,6 +540,55 @@ end;$$;
 revoke all on function public.nexus_refresh_dynamic_player_cards(uuid) from public;
 grant execute on function public.nexus_refresh_dynamic_player_cards(uuid) to authenticated;
 
+
+create or replace function public.nexus_apply_dynamic_cards_for_match(p_match_id uuid)
+returns void language plpgsql security definer set search_path=public,private,pg_temp as $$
+declare r record;v_overall smallint;v_stats jsonb;v_card record;
+begin
+  if not exists(select 1 from public.matches where id=p_match_id and status='finished') then return;end if;
+  for r in select distinct player_id from public.player_match_stats where match_id=p_match_id loop
+    for v_card in
+      select c.id,c.overall from public.nexus_player_cards c
+      join public.nexus_card_editions e on e.id=c.edition_id and e.status='active'
+      where c.profile_id=r.player_id and c.card_type='base' and c.is_active
+    loop
+      select count(ms.id),coalesce(sum(ms.goals),0),coalesce(sum(ms.assists),0),
+        coalesce(sum(ms.clean_sheets_gk),0),coalesce(sum(ms.clean_sheets_def),0),
+        coalesce(sum(ms.red_cards),0),avg(ms.rating)
+      into r.matches,r.goals,r.assists,r.clean_sheets_gk,r.clean_sheets_def,r.red_cards,r.average_rating
+      from public.player_match_stats ms join public.matches m on m.id=ms.match_id and m.status='finished'
+      where ms.player_id=r.player_id;
+      if r.average_rating is null then continue;end if;
+      v_overall:=greatest(60,least(99,round(r.average_rating*10)::integer))::smallint;
+      v_stats:=jsonb_build_object('matches',r.matches,'goals',r.goals,'assists',r.assists,'clean_sheets_gk',r.clean_sheets_gk,'clean_sheets_def',r.clean_sheets_def,'red_cards',r.red_cards,'average_match_rating',round(r.average_rating,2));
+      if v_overall<>v_card.overall then
+        insert into public.nexus_card_rating_history(player_card_id,previous_overall,new_overall,stats_snapshot,reason)
+          values(v_card.id,v_card.overall,v_overall,v_stats,'Actualización automática por partido oficial finalizado');
+      end if;
+      update public.nexus_player_cards set overall=v_overall,stats=v_stats where id=v_card.id and (overall<>v_overall or stats is distinct from v_stats);
+    end loop;
+  end loop;
+end;$$;
+revoke all on function public.nexus_apply_dynamic_cards_for_match(uuid) from public;
+create or replace function public.nexus_match_finish_refresh_cards()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
+begin
+  if new.status='finished' and (tg_op='INSERT' or old.status is distinct from new.status) then
+    perform public.nexus_apply_dynamic_cards_for_match(new.id);
+  end if;
+  return new;
+end;$$;
+create or replace function public.nexus_match_stats_refresh_cards()
+returns trigger language plpgsql security definer set search_path=public,private,pg_temp as $$
+begin
+  perform public.nexus_apply_dynamic_cards_for_match(new.match_id);
+  return new;
+end;$$;
+drop trigger if exists nexus_matches_refresh_dynamic_cards on public.matches;
+create trigger nexus_matches_refresh_dynamic_cards after insert or update of status on public.matches for each row execute function public.nexus_match_finish_refresh_cards();
+drop trigger if exists nexus_player_match_stats_refresh_dynamic_cards on public.player_match_stats;
+create trigger nexus_player_match_stats_refresh_dynamic_cards after insert or update on public.player_match_stats for each row execute function public.nexus_match_stats_refresh_cards();
+
 create or replace function public.nexus_generate_base_cards(p_edition_id uuid)
 returns integer language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_edition public.nexus_card_editions%rowtype;v_count integer;
