@@ -92,12 +92,12 @@
   }
   async function createCard(){
     if(session?.role!=='admin')return;
-    const code=$('nexusCardsCardCode').value.trim(),profile=$('nexusCardsAdminPlayer').value,edition=$('nexusCardsAdminEdition').value;
+    const code=$('nexusCardsCardCode').value.trim(),profile=$('nexusCardsAdminPlayer').value,editionId=$('nexusCardsAdminEdition').value;
     const overall=Number($('nexusCardsOverall').value),position=$('nexusCardsPosition').value,rarity=$('nexusCardsRarity').value,cardType=$('nexusCardsType').value;
-    if(!code||!profile||!edition||!Number.isInteger(overall)||overall<1||overall>99)return alert('Completa los datos de la carta.');
+    if(!code||!profile||!editionId||!Number.isInteger(overall)||overall<1||overall>99)return alert('Completa los datos de la carta.');
     let stats={};try{stats=JSON.parse($('nexusCardsStats').value||'{}');if(!stats||Array.isArray(stats)||typeof stats!=='object')throw new Error();}catch(_){return alert('Las estadísticas deben ser un objeto JSON válido.');}
-    const e=edition(edition);if(!e.id)return alert('Selecciona una edición válida.');
-    const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:edition,card_code:code,edition_title_snapshot:e.title,theme_key_snapshot:e.theme_key,visual_config_snapshot:e.visual_config||{},card_type:cardType,rarity,overall,position,stats,source_type:'manual',is_active:true});
+    const e=edition(editionId);if(!e.id)return alert('Selecciona una edición válida.');
+    const {error}=await supabase.from('nexus_player_cards').insert({profile_id:profile,edition_id:editionId,card_code:code,edition_title_snapshot:e.title,theme_key_snapshot:e.theme_key,visual_config_snapshot:e.visual_config||{},card_type:cardType,rarity,overall,position,stats,source_type:'manual',is_active:true});
     if(error)return alert(error.message);await load();alert('Carta creada y disponible en la colección.');
   }
   async function createPack(){
