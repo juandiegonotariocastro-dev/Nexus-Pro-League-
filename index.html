@@ -742,7 +742,7 @@ body.npl-theme-christmas h1,body.npl-theme-christmas h2{ text-shadow:0 0 18px rg
         if(!raw||raw.includes('favicon.svg')||raw.startsWith('data:image/svg+xml')){x.src=crestUrl;}
       });
       const brandSvg=document.querySelector('#appShell > header .brand-crest-svg');
-      if(brandSvg){brandSvg.style.filter=theme==='christmas'?'drop-shadow(0 0 8px rgba(202,48,66,.55)) drop-shadow(0 0 12px rgba(40,150,82,.45))':'drop-shadow(0 4px 10px rgba(0,0,0,.3))';}
+      if(brandSvg){const themedLogo=document.createElement('img');themedLogo.className='brand-crest-svg';themedLogo.src=crestUrl;themedLogo.alt='Escudo NEXUS PRO LEAGUE';themedLogo.decoding='async';brandSvg.replaceWith(themedLogo);}
       let ribbon=document.getElementById('nplSeasonalRibbon');
       if(!ribbon){ribbon=document.createElement('div');ribbon.id='nplSeasonalRibbon';const header=document.querySelector('#appShell > header');if(header)header.insertAdjacentElement('afterend',ribbon);else document.querySelector('#appShell')?.prepend(ribbon);}
       if(ribbon){const labels={christmas:'✦ TEMPORADA NAVIDEÑA NEXUS · FELICES FIESTAS ✦',newyear:'✦ NEXUS · NUEVO AÑO, NUEVOS RETOS ✦','mexico-match':'✦ HOY JUEGA MÉXICO · VAMOS TRI ✦','world-cup':'✦ ESPECIAL COPA DEL MUNDO ✦','champions-final':'✦ NOCHE DE FINAL · UEFA CHAMPIONS LEAGUE ✦','liga-mx-final':'✦ GRAN FINAL · LIGA MX ✦'};ribbon.innerHTML='<span class="npl-ribbon-star">✦</span><span>'+(labels[theme]||'NEXUS PRO LEAGUE · COMPITE · DEMUESTRA · HAZ HISTORIA')+'</span><span class="npl-ribbon-star">✦</span>';ribbon.style.display=theme==='christmas'||theme==='newyear'||theme==='mexico-match'||theme==='world-cup'||theme==='champions-final'||theme==='liga-mx-final'?'flex':'none';}
