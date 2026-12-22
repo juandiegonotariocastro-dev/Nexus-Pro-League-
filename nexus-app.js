@@ -333,7 +333,7 @@ function nexusBrandLogoSource(){
   return document.querySelector('.home-crest')?.currentSrc||document.querySelector('.home-crest')?.src||'/favicon.svg';
 }
 function nexusAddBrandCrest(heading,kind){
-  if(!heading||heading.querySelector(':scope > .npl-brand-crest'))return;
+  if(!heading||heading.querySelector(':scope > .npl-brand-crest')||heading.closest('.section-brand,.teamhead'))return;
   const img=document.createElement('img');
   img.className='npl-brand-crest'+(kind?' '+kind:'');
   img.src=nexusBrandLogoSource();img.alt='';img.setAttribute('aria-hidden','true');img.decoding='async';
