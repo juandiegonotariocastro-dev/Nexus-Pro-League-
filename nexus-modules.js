@@ -35,7 +35,9 @@ function setup(){
  const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  const oldLogout=logout;logout=async function(){await oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleUpdateThemeEvent=updateThemeEventStatus;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
- applyPermissions();nexusRefreshNavGroups();nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
+ applyPermissions();nexusRefreshNavGroups();
+ nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
+ if(document.querySelector('#appShell main .view.active')?.id!=='nexusCalendar')loadCalendar().catch(e=>console.warn('NEXUS seasonal calendar:',e));
 }
 async function loadNews(){
  const newsAdmin=document.getElementById('nexusNewsAdmin');if(newsAdmin)newsAdmin.style.display=admin()?'':'none';
