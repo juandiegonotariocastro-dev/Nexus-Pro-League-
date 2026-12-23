@@ -686,28 +686,71 @@ async function loginPlayerAccount(){
   const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
 }
 function renderPlayerProfile(){
-  const panel=$('playerProfilePanel'); if(!panel)return;
+  const panel=$('playerProfilePanel');if(!panel)return;
   const p=db.players.find(x=>x.id===playerSessionId);
   if(!playerSessionId){panel.style.display='none';return;}
-  if(!p){panel.style.display='block';panel.innerHTML='<h2>Perfil no disponible</h2><p class="muted">Tu inscripción ya no aparece en la lista. Contacta con administración.</p><button class="btn" onclick="playerSessionId=null;renderPlayerProfile()">Cerrar sesión</button>';return;}
+  if(!p){panel.style.display='block';panel.innerHTML='<h2>Perfil no disponible</h2><p class="muted">Tu perfil no está disponible en este momento.</p>';return;}
   panel.style.display='block';
-  const honors=(db.leagueAwards||[]).filter(a=>(a.type==='player')&&(a.personId===p.id||(!a.personId&&String(a.person||a.name).toLowerCase()===p.name.toLowerCase())));
-  const trophyMarkup=honors.length?honors.slice().reverse().map(a=>`<div class="trophy-item"><div class="trophy-icon">🏆</div><div class="trophy-copy"><b>${esc(a.award)}</b><small>${esc(a.season||'Temporada sin indicar')}${a.detail?' · '+esc(a.detail):''}</small>${a.teamName?`<small>${esc(a.teamName)}</small>`:''}</div></div>`).join(''):'<div class="empty">Aún no hay trofeos ni premios registrados para este jugador.</div>';
-  const premium=p.membership==='premium';
-  panel.innerHTML=`<div class="profile-avatar-area"><img class="profile-avatar" src="${esc(p.avatarUrl||'')}" alt="Foto de perfil" onerror="this.style.display='none'"><div><div class="eyebrow">Foto de perfil</div><label for="playerAvatarFile">Elige tu foto (PNG, JPG o WEBP · máximo 3 MB)</label><input id="playerAvatarFile" type="file" accept="image/png,image/jpeg,image/webp"><button class="btn small" type="button" onclick="uploadPlayerAvatar()">Guardar foto</button></div></div><div class="row"><div><div class="eyebrow">Mi cuenta</div><h2>${esc(p.name)} ${premium?'<span class="pill gold">NEXUS PREMIUM</span>':'<span class="pill">NEXUS FREE</span>'}</h2><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible para el draft'}</span></div><button class="btn" onclick="playerLogout()">Cerrar sesión</button></div>
-  <div class="formgrid">
-    <div><label>Gamertag</label><input id="myPlayerName" value="${esc(p.name)}"></div>
-    <div><label>ID de jugador / PSN (opcional)</label><input id="myPlayerId" value="${esc(p.psn||'')}"></div>
-    <div><label>Posición principal</label><select id="myPlayerPos">${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>`<option ${p.pos===v?'selected':''}>${v}</option>`).join('')}</select></div>
-    <div><label>Posición secundaria</label><select id="myPlayerSec"><option value="">Ninguna</option>${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>`<option ${p.secondary===v?'selected':''}>${v}</option>`).join('')}</select></div>
-    <div><label>Dorsal preferido</label><input id="myPlayerNum" type="number" min="0" max="99" value="${esc(p.num==='—'?'':p.num)}"></div>
-    <div class="wide"><button class="btn primary" onclick="savePlayerProfile()">Guardar cambios</button> ${p.status!=='picked'?'<button class="btn danger" onclick="withdrawFromProfile()">Solicitar baja</button>':''}</div>
-  </div>
-  <p class="muted">Equipo asignado: <b>${esc(db.teams.find(t=>t.id===p.team)?.name||'Aún sin equipo')}</b></p>
-  ${p.isHeadCoach?`<div class="notice">Eres jugador y también DT principal de <b>${esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')}</b>. Tu cuenta conserva el rol base de jugador.</div>`:!p.team?`<div class="card" style="margin-top:12px"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT al crear un equipo</h3><p class="muted">Tu cuenta seguirá siendo de jugador. Al crear el equipo recibirás automáticamente el cargo de DT principal. El equipo quedará pendiente de aprobación de NEXUS.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div class="wide"><label>Escudo del equipo (opcional)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></div>`:''}
-  <div class="card" style="margin-top:12px"><h3>Tu membresía</h3><p>${premium?'Tienes NEXUS PREMIUM activo. Puedes solicitar salir de tu equipo en cualquier momento y quedar disponible para fichaje inmediato.':'Tienes NEXUS FREE. Puedes solicitar salir de tu equipo durante el mercado oficial de mitad de temporada.'}</p>${premium?'<button class="btn" onclick="cancelPremiumMembership()">Cancelar Premium</button>':'<button class="btn primary" onclick="requestPremiumMembership()">Pasar a Premium · $99 MXN/mes</button>'}${p.status==='picked'?` <button class="btn danger" onclick="requestTeamExit()">Solicitar salida del equipo</button>`:''}</div>
-  <section class="player-trophy-wall"><div class="trophy-heading"><div><div class="eyebrow">PALMARÉS PERSONAL</div><h3>Vitrina de trofeos</h3></div><span class="trophy-count">${honors.length} ${honors.length===1?'reconocimiento':'reconocimientos'}</span></div><div class="trophy-strip">${trophyMarkup}</div></section>
-  ${p.status==='picked'?'<div class="notice">Ya fuiste fichado. Para solicitar una baja, debes contactar con administración.</div>':''}`;
+  const honors=(db.leagueAwards||[]).filter(a=>a.type==='player'&&(a.personId===p.id||(!a.personId&&String(a.person||a.name).toLowerCase()===p.name.toLowerCase())));
+  const stats=(db.matchStats||[]).filter(x=>x.playerId===p.id);
+  const totals=stats.reduce((t,x)=>({matches:t.matches+1,goals:t.goals+(Number(x.goals)||0),assists:t.assists+(Number(x.assists)||0),mvp:t.mvp+(x.mvp?1:0),clean:t.clean+(Number(x.cleanSheets)||0)}),{matches:0,goals:0,assists:0,mvp:0,clean:0});
+  const points=totals.goals*5+totals.assists*3+totals.mvp*8+totals.clean*4;
+  const scores=db.players.map(player=>{const rows=(db.matchStats||[]).filter(x=>x.playerId===player.id);return{id:player.id,points:rows.reduce((n,x)=>n+(Number(x.goals)||0)*5+(Number(x.assists)||0)*3+(x.mvp?8:0)+(Number(x.cleanSheets)||0)*4,0)}}).sort((a,b)=>b.points-a.points);
+  const rank=Math.max(1,scores.findIndex(x=>x.id===p.id)+1);
+  const premium=p.membership==='premium',teamName=db.teams.find(t=>t.id===p.team)?.name||'Agente libre';
+  const trophyMarkup=honors.length?honors.slice().reverse().map(a=>'<article class="nexus-career-trophy"><span>🏆</span><div><b>'+esc(a.award)+'</b><small>'+esc(a.season||'Temporada sin indicar')+(a.detail?' · '+esc(a.detail):'')+'</small>'+(a.teamName?'<small>'+esc(a.teamName)+'</small>':'')+'</div></article>').join(''):'<div class="empty">Tu vitrina se llenará con campeonatos, premios y reconocimientos oficiales.</div>';
+  panel.innerHTML=`
+  <section class="nexus-player-hero">
+    <div class="nexus-player-identity">
+      <div class="nexus-player-photo-wrap"><img class="nexus-player-photo" src="${esc(p.avatarUrl||'')}" alt="Foto de ${esc(p.name)}" onerror="this.style.display='none'"><span class="nexus-player-photo-fallback" ${p.avatarUrl?'hidden':''}>⚽</span><label class="nexus-photo-edit" for="playerAvatarFile" title="Cambiar foto">✎</label><input id="playerAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="uploadPlayerAvatar()"></div>
+      <div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER CARD · ${esc(p.pos)} ${p.num!=='—'?'· #'+esc(p.num):''}</div><h2>${esc(p.name)}</h2><div class="nexus-player-meta"><span>🌎 ${esc(p.nationality||'Nacionalidad por definir')}</span><span>🎮 ${esc(p.platform||'Clubes Pro')}</span><span>🛡️ ${esc(teamName)}</span></div><div class="nexus-player-badges"><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible'}</span><span class="pill ${premium?'gold':''}">${premium?'NEXUS PREMIUM':'NEXUS FREE'}</span></div></div>
+    </div>
+    <button class="btn small nexus-edit-toggle" type="button" onclick="document.getElementById('nexusProfileEdit').hidden=!document.getElementById('nexusProfileEdit').hidden">Editar perfil</button>
+  </section>
+  <section class="nexus-social-stats">
+    <div><strong>${points.toLocaleString('es-MX')}</strong><span>Puntos de clasificación</span></div>
+    <div><strong>#${rank}</strong><span>Ranking Nexus</span></div>
+    <div><strong id="nexusFollowerCount">—</strong><span>Seguidores</span></div>
+    <div><strong id="nexusFollowingCount">—</strong><span>Siguiendo</span></div>
+  </section>
+  <section class="nexus-career-card"><div class="nexus-section-heading"><div><span class="nexus-player-kicker">TRAYECTORIA COMPETITIVA</span><h3>Carrera</h3></div><span class="nexus-season-tag">${esc(db.settings.currentSeason||'NEXUS')}</span></div>
+    <div class="nexus-career-tabs"><span class="active">Clubes Pro</span><span>Estadísticas</span><span>Palmarés</span></div>
+    <div class="nexus-career-grid">
+      <div><strong>${honors.filter(a=>/campe|título|champion/i.test(a.award||'')).length}</strong><span>Títulos</span></div>
+      <div><strong>${totals.matches}</strong><span>Partidos</span></div>
+      <div><strong>${totals.goals}</strong><span>Goles</span></div>
+      <div><strong>${totals.assists}</strong><span>Asistencias</span></div>
+      <div><strong>${totals.mvp}</strong><span>MVP</span></div>
+      <div><strong>${totals.clean}</strong><span>Porterías imbatidas</span></div>
+    </div>
+  </section>
+  <section class="nexus-profile-section"><div class="nexus-section-heading"><div><span class="nexus-player-kicker">HISTORIAL Y DISTINCIONES</span><h3>Vitrina de trofeos</h3></div><span class="trophy-count">${honors.length} reconocimientos</span></div><div class="nexus-trophy-grid">${trophyMarkup}</div></section>
+  <section class="nexus-profile-section" id="nexusProfileEdit" hidden><div class="nexus-section-heading"><div><span class="nexus-player-kicker">PERSONALIZA TU IDENTIDAD</span><h3>Datos del jugador</h3></div></div>
+    <div class="formgrid">
+      <div class="wide"><label>Gamertag</label><input id="myPlayerName" value="${esc(p.name)}" maxlength="60"></div>
+      <div class="wide"><label>Nacionalidad (país)</label><input id="myPlayerNationality" value="${esc(p.nationality||'')}" maxlength="80" placeholder="Ej. México"></div>
+      <div><label>Plataforma</label><select id="myPlayerPlatform"><option ${(p.platform||'Xbox')==='Xbox'?'selected':''}>Xbox</option><option ${p.platform==='PlayStation'?'selected':''}>PlayStation</option><option ${p.platform==='PC'?'selected':''}>PC</option></select></div>
+      <div><label>ID de jugador / EA ID</label><input id="myPlayerId" value="${esc(p.psn||'')}"></div>
+      <div><label>Posición principal</label><select id="myPlayerPos">${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>'<option '+(p.pos===v?'selected':'')+'>'+v+'</option>').join('')}</select></div>
+      <div><label>Posición secundaria</label><select id="myPlayerSec"><option value="">Ninguna</option>${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>'<option '+(p.secondary===v?'selected':'')+'>'+v+'</option>').join('')}</select></div>
+      <div><label>Dorsal preferido</label><input id="myPlayerNum" type="number" min="0" max="99" value="${esc(p.num==='—'?'':p.num)}"></div>
+      <div class="wide"><button class="btn primary" type="button" onclick="savePlayerProfile()">Guardar cambios</button></div>
+    </div>
+  </section>
+  ${p.isHeadCoach?'<div class="notice">También eres DT principal de '+esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')+'.</div>':!p.team?'<section class="nexus-profile-section"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT</h3><p class="muted">Crea tu equipo para asumir el cargo de DT principal.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div class="wide"><label>Escudo del equipo (opcional)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></section>':''}
+  <section class="nexus-profile-section"><div class="nexus-section-heading"><h3>Membresía</h3></div><p>${premium?'Tienes NEXUS PREMIUM activo.':'Tienes NEXUS FREE.'}</p>${premium?'<button class="btn" onclick="cancelPremiumMembership()">Cancelar Premium</button>':'<button class="btn primary" onclick="requestPremiumMembership()">Pasar a Premium · $99 MXN/mes</button>'}${p.status==='picked'?' <button class="btn danger" onclick="requestTeamExit()">Solicitar salida del equipo</button>':''} <button class="btn" onclick="playerLogout()">Cerrar sesión</button></section>`;
+  nexusLoadPlayerSocialCounts(p.id);
+}
+async function nexusLoadPlayerSocialCounts(profileId){
+  try{
+    const [followers,following]=await Promise.all([
+      supabase.from('player_follows').select('follower_id',{count:'exact',head:true}).eq('followed_id',profileId),
+      supabase.from('player_follows').select('followed_id',{count:'exact',head:true}).eq('follower_id',profileId)
+    ]);
+    if(followers.error||following.error)throw followers.error||following.error;
+    const f=$('nexusFollowerCount'),g=$('nexusFollowingCount');
+    if(f)f.textContent=String(followers.count||0);if(g)g.textContent=String(following.count||0);
+  }catch(e){const f=$('nexusFollowerCount'),g=$('nexusFollowingCount');if(f)f.textContent='0';if(g)g.textContent='0';console.info('NEXUS social counts pending migration:',e.message||e);}
 }
 async function uploadPlayerAvatar(){
   const p=db.players.find(x=>x.id===playerSessionId),file=$('playerAvatarFile')?.files?.[0];
