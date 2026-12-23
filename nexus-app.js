@@ -368,7 +368,7 @@ function nexusApplySeasonalTheme(){
     const events=Array.isArray(window.NEXUS_EVENT_CALENDAR)?window.NEXUS_EVENT_CALENDAR:[];
     const active=events.filter(e=>e&&e.type&&e.start&&e.end&&today>=e.start&&today<=e.end)
       .sort((a,b)=>(Number(b.priority)||0)-(Number(a.priority)||0))[0];
-    if(active&&['mexico-match','world-cup','womens-world-cup','champions-final','liga-mx-final'].includes(active.type))theme=active.type;
+    if(active&&['newyear','winter','valentines','spring','champions-road','champions-final','summer-cup','new-season','halloween','legends','christmas','womens-world-cup','world-cup'].includes(active.type))theme=active.type;
     document.body.classList.remove(...[...document.body.classList].filter(x=>x.startsWith('npl-theme-')));
     document.body.classList.add('npl-theme-'+theme);
     document.body.dataset.nplTheme=theme;
