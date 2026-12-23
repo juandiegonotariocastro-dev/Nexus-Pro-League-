@@ -1,33 +1,34 @@
 # Discord HTTP interactions for NEXUS PRO LEAGUE
 
-NEXUS can receive and answer Discord slash-command interactions through Cloudflare Pages Functions without running a VPS and without a Discord bot token. Discord signs every interaction; the Worker verifies the Ed25519 signature and answers PING and command requests.
+La primera fase utiliza interacciones HTTP de Discord. No necesita un proceso Gateway, VPS ni token de bot. Discord firma cada interacción; el Worker verifica la firma Ed25519 y responde al PING y a los comandos.
 
-## Required application settings
+## Variables necesarias para comandos
 
-- `DISCORD_CLIENT_ID` — Discord Application ID (plain variable).
-- `DISCORD_PUBLIC_KEY` — Discord Public Key from General Information (plain variable).
-- `DISCORD_CLIENT_SECRET` — Discord OAuth2 Client Secret (secret). Used only for the OAuth2 client-credentials grant to register slash commands and for the existing account-linking flow.
-- `NEXUS_DISCORD_SETUP_SECRET` — independent random secret of at least 32 characters to protect the command-registration endpoint.
-- Existing Supabase and OAuth secrets remain required only for linking Discord accounts to NEXUS profiles.
+- `DISCORD_CLIENT_ID`: ID de la aplicación (variable pública).
+- `DISCORD_PUBLIC_KEY`: clave pública de la aplicación (variable pública).
+- `DISCORD_CLIENT_SECRET`: secreto OAuth2 de la aplicación (secreto de Cloudflare).
+- `NEXUS_DISCORD_SETUP_SECRET`: secreto aleatorio independiente de al menos 32 caracteres para proteger el registro de comandos.
 
-**A bot token is not required for the current slash-command feature.** Discord documents that application commands can work without a bot user and that command registration accepts an application client-credentials token with the `applications.commands.update` scope.
+El modo actual **no usa `DISCORD_BOT_TOKEN`**. Solo publica y responde a `/nexus estado` y `/nexus ayuda`. No crea canales, no asigna roles, no lee mensajes ni mantiene presencia. Las funciones administrativas quedan fuera de esta fase.
 
-## Interaction endpoint
+## URL de interacciones
 
-After the feature branch is deployed, set the Discord Developer Portal > General Information > Interactions Endpoint URL to:
+Después de desplegar esta rama, configurar en Discord Developer Portal > General Information > Interactions Endpoint URL:
 
-`https://YOUR_NEXUS_DOMAIN/api/discord/interactions`
+`https://TU_HOST_NEXUS/api/discord/interactions`
 
-The endpoint verifies `X-Signature-Ed25519` and `X-Signature-Timestamp`, handles Discord PING, and responds to `/nexus estado` and `/nexus ayuda`.
+El endpoint acepta POST, verifica `X-Signature-Ed25519` y `X-Signature-Timestamp`, rechaza firmas inválidas o antiguas y responde al PING de Discord.
 
-## Register slash commands
+## Registrar comandos
 
-Once `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, and `NEXUS_DISCORD_SETUP_SECRET` exist in the server environment, send one POST request to:
+Con las cuatro variables anteriores configuradas en el entorno Preview, enviar una sola petición POST a:
 
-`https://YOUR_NEXUS_DOMAIN/api/discord/register-commands`
+`https://TU_HOST_NEXUS/api/discord/register-commands`
 
-with header `x-nexus-setup-secret: YOUR_NEXUS_DISCORD_SETUP_SECRET`. The endpoint obtains a short-lived application token using the client-credentials grant and registers the commands. It does not use the bot token.
+Incluir el encabezado `x-nexus-setup-secret` con el valor de `NEXUS_DISCORD_SETUP_SECRET`. El endpoint obtiene un token de aplicación mediante OAuth2 client credentials con el alcance `applications.commands.update` y registra los comandos globales. Nunca se debe incluir el secreto en el navegador, el repositorio o el chat.
 
-## Deliberate limitations
+## Vinculación de cuentas (flujo separado)
 
-This first tokenless phase responds to slash commands only. It does not create channels, manage roles, read arbitrary messages, show online presence, or run a Gateway connection. Those capabilities require a bot user with explicitly granted server permissions and will remain disabled until separately authorized. Do not grant Administrator.
+La vinculación OAuth de perfiles NEXUS y Discord es independiente de los slash commands. Requiere además `DISCORD_REDIRECT_URI`, `NEXUS_OAUTH_STATE_SECRET`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` en secretos/variables de servidor, además de registrar exactamente la URL de callback en Discord. Aplicar la migración `supabase/migrations/20261223000100_social_connections.sql` antes de activar ese flujo.
+
+No guardar tokens OAuth ni secretos en el navegador. No conceder permiso Administrator al bot. Las funciones que necesiten permisos de servidor se diseñarán y autorizarán en una fase independiente.
