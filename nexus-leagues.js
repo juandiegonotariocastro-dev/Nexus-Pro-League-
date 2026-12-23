@@ -106,11 +106,17 @@ async function renderSelected(){
   const entryHtml=seasonEntries.map(e=>{const t=teamMap.get(e.team_id);return '<div class="player"><div><b>'+esc(t?.name||'Equipo')+'</b><small>'+esc(statusLabel(e.status))+(t?.approval_status==='pending'?' · Club pendiente de aprobación':'')+'</small></div>'+(admin()&&activeSeason.status==='registration'&&e.status==='registered'?'<button class="btn small primary" data-entry-confirm="'+e.id+'">Confirmar</button>':'')+'</div>';}).join('')||'<div class="nexus-league-empty">Aún no hay equipos inscritos en esta temporada.</div>';
   const [playerStatsRes,playerDirectoryRes]=await Promise.all([
    supabase.from('player_match_stats').select('player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def').eq('season_id',activeSeason.season_id),
-   supabase.from('public_player_directory').select('id,gamertag,primary_position,team_name')
+   supabase.from('public_player_directory').select('id,gamertag,primary_position,team_id,team_name,jersey_number,avatar_url')
   ]);
   if(playerStatsRes.error)throw playerStatsRes.error;
   if(playerDirectoryRes.error)throw playerDirectoryRes.error;
-  const directoryMap=new Map((playerDirectoryRes.data||[]).map(p=>[p.id,p]));
+  const directoryRows=playerDirectoryRes.data||[];
+  const directoryMap=new Map(directoryRows.map(p=>[p.id,p]));
+  const enrolledTeamIds=new Set(seasonEntries.filter(e=>['confirmed','registered'].includes(e.status)).map(e=>e.team_id));
+  const enrolledPlayers=directoryRows.filter(p=>p.team_id&&enrolledTeamIds.has(p.team_id)).sort((a,b)=>String(a.gamertag||'').localeCompare(String(b.gamertag||''),'es'));
+  const enrolledPlayersHtml=activeSeason.status==='active'||activeSeason.status==='finished'
+   ?'<div class="nexus-league-block"><h3>Jugadores de los equipos participantes</h3>'+(enrolledPlayers.length?'<div class="nexus-league-player-grid">'+enrolledPlayers.map(p=>'<article class="player"><div>'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:8px">':'')+'<b>'+esc(p.gamertag||'Jugador')+'</b><small>'+esc(p.primary_position||'Posición por definir')+' · '+esc(teamMap.get(p.team_id)?.name||p.team_name||'Equipo')+' · #'+esc(p.jersey_number??'—')+'</small></div></article>').join('')+'</div>':'<div class="nexus-league-empty">Los jugadores aparecerán cuando estén vinculados a los equipos participantes.</div>')+'</div>':'';
+
   const playerTotals=new Map();
   (playerStatsRes.data||[]).forEach(row=>{
    const p=directoryMap.get(row.player_id);if(!p)return;
@@ -132,8 +138,8 @@ async function renderSelected(){
    '<div class="row"><div><h3>'+esc(comp.name)+'</h3><div class="nexus-league-status">'+esc(statusLabel(activeSeason.status))+'</div><small class="muted">'+esc(seasonName)+(activeSeason.starts_at?' · Inicio '+new Date(activeSeason.starts_at).toLocaleString('es-MX'):'')+'</small></div><div><label for="nexusLeagueSeasonSelect">Temporada</label><select id="nexusLeagueSeasonSelect">'+seasonOptions+'</select></div></div>'+
    '<div class="nexus-league-actions">'+(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Iniciar liga · generar calendario</button>':'')+'</div>'+
    '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+adminAddHtml+entryHtml+'</div>'+
-   '<div class="nexus-league-block"><h3>Clasificación · primeros lugares</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
-   '<div class="nexus-league-block"><h3>Estadísticas individuales · Top 10</h3>'+goalsLeaders+assistLeaders+mvpLeaders+gkLeaders+defLeaders+'</div>'+
+   enrolledPlayersHtml+'<div class="nexus-league-block"><h3>Clasificación · '+(typeof session!=='undefined'&&['admin','dt'].includes(session?.role)?'tabla completa':'primeros lugares')+'</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
+   '<div class="nexus-league-block"><h3>Estadísticas individuales</h3>'+goalsLeaders+assistLeaders+mvpLeaders+gkLeaders+defLeaders+'</div>'+
    '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
    '<div class="nexus-league-block"><h3>Fases finales y palmarés</h3>'+playoffHtml+'</div>';
   $('nexusLeagueSeasonSelect').addEventListener('change',()=>{selectedSeasonId=$('nexusLeagueSeasonSelect').value;renderSelected();});
