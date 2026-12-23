@@ -110,7 +110,7 @@ async function renderSelected(){
   const seasonName=activeSeason.season_label||seasonMap.get(activeSeason.season_id)?.name||'Temporada';
   panel.innerHTML=
    '<div class="row"><div><h3>'+esc(comp.name)+'</h3><div class="nexus-league-status">'+esc(statusLabel(activeSeason.status))+'</div><small class="muted">'+esc(seasonName)+(activeSeason.starts_at?' · Inicio '+new Date(activeSeason.starts_at).toLocaleString('es-MX'):'')+'</small></div><div><label for="nexusLeagueSeasonSelect">Temporada</label><select id="nexusLeagueSeasonSelect">'+seasonOptions+'</select></div></div>'+
-   '<div class="nexus-league-actions">'(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Iniciar liga · generar calendario</button>':'')+'</div>'+
+   '<div class="nexus-league-actions">'+(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Iniciar liga · generar calendario</button>':'')+'</div>'+
    '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+adminAddHtml+entryHtml+'</div>'+
    '<div class="nexus-league-block"><h3>Clasificación</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
    '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
