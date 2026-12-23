@@ -81,4 +81,3 @@ Indicar el rol usado, el módulo abierto y el mensaje exacto de cualquier error.
 - [ ] Al completar una fase, comprobar que el cuadro de playoffs crea la siguiente ronda y avanza al ganador.
 - [ ] Confirmar que no se solicitan pruebas ni estadísticas individuales en Relámpagos.
 - [ ] Confirmar que un DT no puede insertar un acta de Relámpago aunque intente llamar el flujo de reportes.
-
