@@ -171,6 +171,7 @@ async function createThemeEvent(){
   if(!startRaw||!endRaw)throw new Error('Indica fecha de inicio y fin.');
   const starts_at=new Date(startRaw),ends_at=new Date(endRaw);
   if(Number.isNaN(starts_at.getTime())||Number.isNaN(ends_at.getTime())||ends_at<=starts_at)throw new Error('La fecha de fin debe ser posterior al inicio.');
+  try{new Intl.DateTimeFormat('es-MX',{timeZone:timezone}).format(starts_at);}catch(_){throw new Error('La zona horaria no es válida.');}
   if(!Number.isInteger(priority)||priority<1||priority>1000)throw new Error('La prioridad debe estar entre 1 y 1000.');
   if(document.getElementById('nexusEventSource').value.trim()&&!source_url)throw new Error('La URL debe ser HTTPS.');
   const r=await supabase.from('nexus_theme_events').insert({event_key,title,theme_key,starts_at:starts_at.toISOString(),ends_at:ends_at.toISOString(),timezone,priority,source_url,description,status,created_by:u.id});
