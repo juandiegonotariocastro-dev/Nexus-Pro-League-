@@ -9,7 +9,7 @@
 <section class="hero"><div class="eyebrow">ECOSISTEMA CONECTADO</div><h1>Conexiones Nexus</h1><p>Centraliza las plataformas de la comunidad, los clubes y los jugadores. La meta es conectar identidades, retransmisiones y comunicaciones sin duplicar los módulos que ya existen en NEXUS.</p><div class="notice"><b>Estado de esta versión:</b> centro de integraciones y arquitectura preparados. Las conexiones OAuth reales todavía requieren registrar las aplicaciones oficiales y guardar sus credenciales como secretos del servidor. Ninguna cuenta está conectada todavía.</div></section>
 <div class="section-head"><div><h2>Plataformas prioritarias</h2><p>Primera fase: comunidad, identidad y retransmisiones.</p></div></div>
 <section class="grid">
-<article class="platform discord"><div class="platform-head"><div class="logo">◉</div><h3>Discord</h3><span class="status">POR CONFIGURAR</span></div><p>Conecta la comunidad oficial y los servidores de los clubes.</p><ul class="features"><li>Verificación de jugadores y cuentas</li><li>Bot de anuncios y notificaciones</li><li>Resultados, jornadas y convocatorias</li><li>Roles y avisos por equipo</li></ul><a class="portal" target="_blank" rel="noopener" href="https://discord.com/developers/applications">Portal de desarrolladores ↗</a></article>
+<article class="platform discord"><div class="platform-head"><div class="logo">◉</div><h3>Discord</h3><span class="status">POR CONFIGURAR</span></div><p>Conecta la comunidad oficial y los servidores de los clubes.</p><ul class="features"><li>Verificación de jugadores y cuentas</li><li>Bot de anuncios y notificaciones</li><li>Resultados, jornadas y convocatorias</li><li>Roles y avisos por equipo</li></ul><button class="portal" id="discordConnect" type="button">Vincular mi Discord</button><a class="portal" target="_blank" rel="noopener" href="https://discord.com/developers/applications">Portal de desarrolladores ↗</a><p id="discordStatus" aria-live="polite">Para vincular, inicia sesión en tu cuenta de NEXUS.</p></article>
 <article class="platform twitch"><div class="platform-head"><div class="logo">▣</div><h3>Twitch</h3><span class="status">POR CONFIGURAR</span></div><p>Integra canales y retransmisiones de partidos y torneos.</p><ul class="features"><li>Vinculación de canales</li><li>Detección de directos mediante EventSub</li><li>Reproductor integrado</li><li>Agenda de transmisiones</li></ul><a class="portal" target="_blank" rel="noopener" href="https://dev.twitch.tv/console">Twitch Developer Console ↗</a></article>
 <article class="platform youtube"><div class="platform-head"><div class="logo">▶</div><h3>YouTube</h3><span class="status">FASE 2</span></div><p>Contenido oficial, resúmenes y transmisiones de la liga.</p><ul class="features"><li>Canales oficiales y de clubes</li><li>Directos y videos destacados</li><li>Archivo de partidos</li></ul><a class="portal" target="_blank" rel="noopener" href="https://console.cloud.google.com/">Google Cloud Console ↗</a></article>
 <article class="platform xnet"><div class="platform-head"><div class="logo">𝕏</div><h3>X</h3><span class="status">FASE 2</span></div><p>Difusión de noticias, fichajes y resultados de NEXUS.</p><ul class="features"><li>Publicaciones oficiales</li><li>Marcadores y anuncios</li><li>Enlaces a jornadas y torneos</li></ul><a class="portal" target="_blank" rel="noopener" href="https://developer.x.com/">X Developer Platform ↗</a></article>
@@ -20,4 +20,29 @@
 <section class="steps"><article class="step"><b>01 · Registrar aplicaciones</b><p>Crear las aplicaciones oficiales de NEXUS en Discord y Twitch y declarar sus URLs de retorno.</p></article><article class="step"><b>02 · Configurar secretos</b><p>Guardar Client ID, Client Secret y claves de firma exclusivamente en Cloudflare, nunca en el navegador ni en el repositorio.</p></article><article class="step"><b>03 · Activar y probar</b><p>Implementar OAuth con estado y PKCE cuando aplique, vincular el usuario autenticado y probar permisos, revocación y notificaciones.</p></article></section>
 <section class="security"><h3>🔐 Seguridad de las cuentas</h3><p>Las contraseñas de Discord, Twitch o redes sociales nunca se solicitan ni se guardan en NEXUS. Cada integración debe usar autorización oficial, permisos mínimos, tokens protegidos del lado del servidor y opción para desconectar la cuenta.</p></section>
 <div class="foot">NEXUS PRO LEAGUE · CONEXIONES NEXUS · CENTRO DE INTEGRACIONES</div>
-</main></body></html>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+ const status=document.getElementById('discordStatus');
+ const button=document.getElementById('discordConnect');
+ const params=new URLSearchParams(location.search);
+ const messages={connected:'Discord quedó vinculado a tu cuenta de NEXUS.',cancelled:'Cancelaste la autorización de Discord.',invalid_state:'La autorización expiró o no es válida. Inténtalo de nuevo.',missing_code:'Discord no devolvió el código de autorización.',token_error:'Discord no pudo completar la autorización.',profile_error:'No se pudo consultar el perfil de Discord.',save_error:'No se pudo guardar el vínculo en NEXUS.'};
+ if(params.has('discord')){status.textContent=messages[params.get('discord')]||'Respuesta de Discord recibida.';history.replaceState({},'',location.pathname);}
+ const client=window.supabase?.createClient('https://phokjrbkdtmkpwqxrjte.supabase.co','sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd');
+ button.addEventListener('click',async()=>{
+  button.disabled=true;status.textContent='Comprobando tu sesión de NEXUS…';
+  try{
+   const {data,error}=await client.auth.getSession();
+   if(error||!data.session){status.textContent='Primero inicia sesión en NEXUS y vuelve a esta sección.';return;}
+   status.textContent='Preparando autorización segura de Discord…';
+   const response=await fetch('/api/integrations/discord/connect',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+data.session.access_token},body:'{}'});
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||'No se pudo iniciar la vinculación.');
+   location.assign(result.url);
+  }catch(error){status.textContent=error.message||'No se pudo conectar con Discord.';}
+  finally{button.disabled=false;}
+ });
+})();
+</script>
+</body></html>
