@@ -153,4 +153,5 @@ async function nexusModuleRefresh(force){
  if(id==='nexusNewsroom')await loadNews();if(id==='nexusCards')await loadCards();if(id==='nexusScouting')await loadScouting();if(id==='nexusCalendar')await loadCalendar();if(id==='nexusNotifications')await loadNotifications();if(id==='nexusControl')await loadControl();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
+const nexusLeagueScript=document.createElement('script');nexusLeagueScript.src='./nexus-leagues.js';nexusLeagueScript.async=true;document.body.appendChild(nexusLeagueScript);
 })();
