@@ -145,6 +145,21 @@ async function loadCalendar(){
  const adminForm=document.getElementById('nexusCalendarAdmin');if(adminForm)adminForm.style.display=admin()?'':'none';
  msg('nexusCalendarStatus','Consultando agenda…');
  try{const now=new Date().toISOString();let eventQuery=supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,timezone,description,status,source_url,priority').order('starts_at',{ascending:true}).limit(100);if(!admin())eventQuery=eventQuery.eq('status','published').gt('ends_at',now);const [c,e]=await Promise.all([supabase.from('competitions').select('id,name,competition_type,status,start_date,competition_scope,platform').order('start_date',{ascending:true}).limit(100),eventQuery]);if(c.error)throw c.error;if(e.error)throw e.error;
+ const eventDate=(value,timezone)=>{
+  const date=new Date(value);if(Number.isNaN(date.getTime()))return'';
+  try{
+   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:timezone||'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
+   const get=k=>parts.find(x=>x.type===k)?.value||'00';
+   return get('year')+'-'+get('month')+'-'+get('day');
+  }catch(_){return date.toISOString().slice(0,10);}
+ };
+ window.NEXUS_EVENT_CALENDAR=(e.data||[]).filter(x=>x.status==='published'&&x.theme_key).map(x=>({
+  type:String(x.theme_key).replace(/^npl-theme-/,''),
+  start:eventDate(x.starts_at,x.timezone),
+  end:eventDate(x.ends_at,x.timezone),
+  priority:Number(x.priority)||0
+ })).filter(x=>x.type&&x.start&&x.end);
+ if(typeof nexusApplySeasonalTheme==='function')nexusApplySeasonalTheme();
  const ce=document.getElementById('nexusCompetitionCalendar'),te=document.getElementById('nexusThemeCalendar');
  if(ce)ce.innerHTML=(c.data||[]).map(x=>card(x.name,'<p>'+esc(x.competition_type)+' · '+esc(x.competition_scope)+' · '+esc(x.platform)+'</p><small class="muted">'+(x.start_date?new Date(x.start_date).toLocaleString('es-MX'):'Fecha por confirmar')+' · '+esc(x.status)+'</small>','COMPETICIÓN')).join('')||empty('No hay competiciones programadas.');
  if(te)te.innerHTML=(e.data||[]).map(x=>{const u=safeUrl(x.source_url);const editor=admin()?'<div class="nexus-module-toolbar"><select id="nexusEventStatus-'+x.id+'"><option value="draft" '+(x.status==='draft'?'selected':'')+'>Borrador</option><option value="scheduled" '+(x.status==='scheduled'?'selected':'')+'>Programado</option><option value="published" '+(x.status==='published'?'selected':'')+'>Publicado</option><option value="cancelled" '+(x.status==='cancelled'?'selected':'')+'>Cancelado</option></select><button class="btn small" data-event-status="'+x.id+'">Guardar estado</button></div>':'';return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>'+(admin()?'<small class="muted">'+esc(x.status)+' · prioridad '+x.priority+'</small>':'')+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Más información</a></p>':'')+editor,x.theme_key);}).join('')||empty(admin()?'No hay eventos temáticos registrados.':'No hay eventos temáticos publicados.');
