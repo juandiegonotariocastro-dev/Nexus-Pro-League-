@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check nexus-app.js
           node --check nexus-modules.js
+          node --check nexus-leagues.js
       - name: Check patch whitespace
         run: git diff --check origin/main...HEAD
       - name: Verify module script is loaded
