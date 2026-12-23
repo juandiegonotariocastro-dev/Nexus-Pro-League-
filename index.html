@@ -583,25 +583,33 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 
 <section id="relampagos" class="view">
 <h1>Relámpagos Nexus</h1>
-<p class="sub">Torneos independientes del Draft Nexus. Inscripción de equipos, sorteo aleatorio, grupos y tres partidos por equipo.</p>
-<div class="two">
- <article class="card">
-  <div class="eyebrow">EVENTO NOCTURNO · AZUL / DORADO</div><h2>Night Session</h2>
-  <p class="muted">Competición relámpago de un día. Tres partidos de fase de grupos por equipo.</p>
-  <p class="event-time"><strong>Horario oficial: 21:00 horas de México (9:00 p. m.)</strong></p>
-  <label>Nombre del torneo</label><input id="nightName" value="NEXUS NIGHT SESSION" maxlength="80"><label>Fecha del torneo · horario fijo México: 21:00</label><input id="nightDate" type="date">
-  <button class="btn primary" onclick="createRelampago('night_session')">Crear Night Session</button>
- </article>
- <article class="card">
-  <div class="eyebrow">EVENTO DE MEDIANOCHE · MORADO / PLATA</div><h2>Midnight Session</h2>
-  <p class="muted">Competición independiente con identidad propia. Tres partidos de fase de grupos por equipo.</p>
-  <p class="event-time"><strong>Horario oficial: 23:00 horas de México (11:00 p. m.)</strong></p>
-  <label>Nombre del torneo</label><input id="midnightName" value="NEXUS MIDNIGHT SESSION" maxlength="80"><label>Fecha del torneo · horario fijo México: 23:00</label><input id="midnightDate" type="date">
-  <button class="btn gold" onclick="createRelampago('midnight_session')">Crear Midnight Session</button>
- </article>
+<p class="sub">Night Session y Midnight Session · inscripción directa de equipos y tabla de primeros lugares.</p>
+<div id="relampAdminCreate" style="display:none">
+ <div class="notice">Panel exclusivo de administración. Crea el Relámpago primero; los DTs podrán inscribir sus equipos directamente. El calendario se genera al cerrar inscripciones.</div>
+ <div class="two">
+  <article class="card">
+   <div class="eyebrow">EVENTO NOCTURNO · AZUL / DORADO</div><h2>Night Session</h2>
+   <p class="muted">Competición relámpago de un día. Tres partidos de fase de grupos por equipo.</p>
+   <p class="event-time"><strong>Horario oficial: 21:00 horas de México (9:00 p. m.)</strong></p>
+   <label>Nombre del torneo</label><input id="nightName" value="NEXUS NIGHT SESSION" maxlength="80">
+   <label>Fecha del torneo · horario fijo México: 21:00</label><input id="nightDate" type="date">
+   <button class="btn primary" onclick="createRelampago('night_session')">Crear Night Session y abrir inscripciones</button>
+  </article>
+  <article class="card">
+   <div class="eyebrow">EVENTO DE MEDIANOCHE · MORADO / PLATA</div><h2>Midnight Session</h2>
+   <p class="muted">Competición independiente con identidad propia. Tres partidos de fase de grupos por equipo.</p>
+   <p class="event-time"><strong>Horario oficial: 23:00 horas de México (11:00 p. m.)</strong></p>
+   <label>Nombre del torneo</label><input id="midnightName" value="NEXUS MIDNIGHT SESSION" maxlength="80">
+   <label>Fecha del torneo · horario fijo México: 23:00</label><input id="midnightDate" type="date">
+   <button class="btn gold" onclick="createRelampago('midnight_session')">Crear Midnight Session y abrir inscripciones</button>
+  </article>
+ </div>
 </div>
-<div class="card"><h2>Equipos participantes</h2><p class="muted">Selecciona al menos ocho equipos y una cantidad par. El sorteo, el grupo único y las tres jornadas se guardan en Supabase.</p><div id="relampTeamPicker" class="formgrid"></div></div>
-<div class="card"><div class="row"><h2>Competiciones registradas</h2><button class="btn" onclick="renderRelampagos()">Actualizar</button></div><div id="relampCompetitionList" class="muted">Cargando competiciones…</div></div>
+<div class="card">
+ <div class="row"><h2>Relámpagos disponibles</h2><button class="btn" onclick="renderRelampagos()">Actualizar</button></div>
+ <p class="muted">Los DTs pueden inscribir directamente su equipo mientras el registro esté abierto. Los demás jugadores y visitantes solo consultan los primeros lugares.</p>
+ <div id="relampCompetitionList" class="muted">Cargando competiciones…</div>
+</div>
 </section>
 
 <section id="jugadores" class="view">
