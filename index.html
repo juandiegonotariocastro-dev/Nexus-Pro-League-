@@ -469,9 +469,9 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <nav id="nav" aria-label="Navegación principal">
 <div class="nav-group" data-group="compete"><span class="nav-group-label">COMPETIR</span>
 <button class="active" data-view="inicio">Inicio</button>
-<button data-view="draft">Draft</button>
-<button data-view="liga">Liga</button>
-<button data-view="relampagos">Torneos</button>
+<button data-view="draft">Relámpago Draft</button>
+<button data-view="competiciones">Competiciones</button>
+<button data-view="relampagos">Relámpagos</button>
 </div>
 <div class="nav-group" data-group="community"><span class="nav-group-label">COMUNIDAD</span>
 <button data-view="jugadores">Jugadores</button>
@@ -525,7 +525,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div class="card"><h2>Actividad reciente</h2><div id="activity" class="muted">Todavía no hay movimientos.</div></div></div>
 </section>
 <section id="draft" class="view">
-<div class="row"><div><h1>Draft · Selección de jugadores</h1><p class="sub">Módulo independiente para organizar turnos y elegir jugadores. Las selecciones actualizan la plantilla, pero no registran resultados de liga.</p></div><span class="pill gold" id="draftState">NO INICIADO</span></div>
+<div class="row"><div><h1>Relámpago Draft · Selección de jugadores</h1><p class="sub">Evento de selección rápida de NEXUS. Organiza turnos, tiempos y elecciones de jugadores; es independiente de las tres ligas oficiales.</p></div><span class="pill gold" id="draftState">NO INICIADO</span></div>
 <div class="two"><div>
 <div class="turnbox"><div class="eyebrow">Turno de selección</div><h2 id="currentTeam" style="font-size:23px;margin:6px 0">Configura los equipos</h2><div class="row"><div><div class="timer" id="timer">--:--</div><small class="muted">Tiempo restante</small></div><div class="actions"><button class="btn gold" id="startBtn" onclick="startDraft()">Iniciar draft</button><button class="btn" id="pauseBtn" onclick="pauseDraft()">Pausar draft</button><button class="btn" onclick="resetClock()">Reiniciar reloj</button></div></div></div>
 <div class="card" style="margin-top:16px"><div class="row"><h2>Jugadores disponibles</h2><input id="draftSearch" placeholder="Buscar jugador..." style="max-width:220px" oninput="renderDraft()"></div><div id="available"></div></div>
@@ -534,6 +534,16 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div class="card"><h2>Selecciones realizadas</h2><div id="picks"></div></div>
 </div></div>
 </section>
+<section id="competiciones" class="view">
+<div class="row"><div><div class="eyebrow">NEXUS PRO LEAGUE · COMPETICIONES OFICIALES</div><h1>Las tres ligas Nexus</h1><p class="sub">Tres competiciones oficiales, cada una con identidad, escudo y estructura propia. No se crearán ligas adicionales.</p></div><span class="pill gold">3 LIGAS OFICIALES</span></div>
+<div class="nexus-league-grid">
+<article class="nexus-league-card nexus-mex"><div class="nexus-league-emblem" role="img" aria-label="Escudo Liga Mexicana Nexus"><svg viewBox="0 0 120 140" aria-hidden="true"><path d="M60 5 108 22v42c0 34-20 55-48 69C32 119 12 98 12 64V22z"/><path d="M60 17 97 30v34c0 27-14 44-37 57C37 108 23 91 23 64V30z"/><path d="M39 48h42M39 61h42M39 74h42" /><path d="m60 35 6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z"/></svg></div><div class="eyebrow">COMPETICIÓN NACIONAL</div><h2>Liga Mexicana Nexus</h2><p>La liga oficial de clubes mexicanos de NEXUS. Identidad inspirada en el fútbol nacional y su competencia por el campeonato.</p><span class="nexus-league-tag">MÉXICO</span></article>
+<article class="nexus-league-card nexus-premier"><div class="nexus-league-emblem" role="img" aria-label="Escudo Nexus Premier League"><svg viewBox="0 0 120 140" aria-hidden="true"><path d="M60 5 108 22v42c0 34-20 55-48 69C32 119 12 98 12 64V22z"/><path d="M60 17 97 30v34c0 27-14 44-37 57C37 108 23 91 23 64V30z"/><path d="m60 35 8 10 13-2-5 13 8 10-14 1-10 11-10-11-14-1 8-10-5-13 13 2z"/><path d="M39 87h42M47 96h26"/></svg></div><div class="eyebrow">COMPETICIÓN ÉLITE</div><h2>Nexus Premier League</h2><p>La máxima categoría internacional de clubes Nexus, con una identidad premium y una carrera por el título de élite.</p><span class="nexus-league-tag">PREMIER</span></article>
+<article class="nexus-league-card nexus-world"><div class="nexus-league-emblem" role="img" aria-label="Escudo Nexus Mundial"><svg viewBox="0 0 120 140" aria-hidden="true"><path d="M60 5 108 22v42c0 34-20 55-48 69C32 119 12 98 12 64V22z"/><path d="M60 17 97 30v34c0 27-14 44-37 57C37 108 23 91 23 64V30z"/><circle cx="60" cy="62" r="25"/><path d="m60 37 9 8-3 11 10 7-5 12H49l-5-12 10-7-3-11zM35 57l14 2m22 0 14-2M43 82l10-9m14 0 10 9"/></svg></div><div class="eyebrow">COMPETICIÓN MUNDIAL</div><h2>Nexus Mundial</h2><p>La competición global de NEXUS, con representación internacional y una identidad inspirada en el fútbol de selecciones y clubes del mundo.</p><span class="nexus-league-tag">GLOBAL</span></article>
+</div>
+<div class="notice" style="margin-top:18px">Cada liga tendrá su propio calendario, clasificación, resultados, fases finales, estadísticas y palmarés. La configuración deportiva y sus temporadas se habilitarán de forma independiente para evitar mezclar registros.</div>
+</section>
+
 <section id="relampagos" class="view">
 <h1>Relámpagos Nexus</h1>
 <p class="sub">Torneos independientes del Draft Nexus. Inscripción de equipos, sorteo aleatorio, grupos y tres partidos por equipo.</p>
@@ -777,3 +787,17 @@ body.npl-theme-christmas #appShell #nav .nav-group-label{color:#e3c77e!important
 body.npl-theme-christmas #appShell #nav button{background:linear-gradient(135deg,rgba(24,66,42,.88),rgba(50,34,34,.88))!important;color:#eaf0e8!important;border-color:rgba(205,164,98,.45)!important}
 body.npl-theme-christmas #appShell #nav button.active{background:linear-gradient(135deg,#9d3544,#246b43)!important;color:#f5d991!important;border-color:#e1c277!important}
 </style></body></html>
+/* Tres competiciones oficiales Nexus: escudos vectoriales propios */
+#appShell .nexus-league-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
+#appShell .nexus-league-card{position:relative;overflow:hidden;min-height:330px;padding:24px 22px;border:1px solid rgba(139,167,204,.25);border-radius:20px;background:linear-gradient(155deg,rgba(17,36,61,.96),rgba(7,15,28,.98));box-shadow:0 18px 42px rgba(0,0,0,.18)}
+#appShell .nexus-league-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--league-accent)}
+#appShell .nexus-league-emblem{width:104px;height:118px;margin:0 auto 17px;display:grid;place-items:center;filter:drop-shadow(0 8px 15px rgba(0,0,0,.32))}
+#appShell .nexus-league-emblem svg{width:100%;height:100%;fill:rgba(15,30,50,.9);stroke:var(--league-accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#appShell .nexus-league-card h2{text-align:center;justify-content:center;margin:8px 0 12px;color:#f5f7fc!important;background:none!important;animation:none!important}
+#appShell .nexus-league-card p{text-align:center;color:#aebbd0;line-height:1.65}
+#appShell .nexus-league-card .eyebrow{text-align:center;color:var(--league-accent);letter-spacing:1.5px;font-weight:800}
+#appShell .nexus-league-tag{display:block;width:max-content;margin:18px auto 0;padding:6px 13px;border:1px solid color-mix(in srgb,var(--league-accent),transparent 45%);border-radius:999px;color:var(--league-accent);font-size:10px;font-weight:900;letter-spacing:1.8px}
+#appShell .nexus-mex{--league-accent:#42d4ad;background:radial-gradient(ellipse at 50% 0,rgba(23,148,111,.17),transparent 58%),linear-gradient(155deg,#102b32,#081722)}
+#appShell .nexus-premier{--league-accent:#d8b46a;background:radial-gradient(ellipse at 50% 0,rgba(190,148,62,.18),transparent 58%),linear-gradient(155deg,#302515,#111827)}
+#appShell .nexus-world{--league-accent:#76baff;background:radial-gradient(ellipse at 50% 0,rgba(55,132,220,.2),transparent 58%),linear-gradient(155deg,#142a4b,#081321)}
+@media(max-width:820px){#appShell .nexus-league-grid{grid-template-columns:1fr;gap:13px}#appShell .nexus-league-card{min-height:0;padding:20px}}
