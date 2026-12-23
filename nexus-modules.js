@@ -117,7 +117,7 @@ async function loadScouting(){
  try{
   const r=await supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,level_note,bio,status,updated_at').eq('status','active').order('updated_at',{ascending:false}).limit(100);if(r.error)throw r.error;
   const ids=[...new Set((r.data||[]).map(x=>x.profile_id))],p=ids.length?await supabase.from('public_player_directory').select('*').in('id',ids):{data:[],error:null};if(p.error)throw p.error;const nm=new Map((p.data||[]).map(x=>[x.id,x.gamertag]));
-  if(de)de.innerHTML=(r.data||[]).map(x=>card(nm.get(x.profile_id)||'Jugador','<p>'+esc(x.position)+' · '+esc(x.platform)+' · '+esc(x.availability)+'</p><p>'+esc(x.level_note||'')+'</p><p>'+esc(x.bio||'')+'</p><button class="btn small" onclick="nexusModuleRequestScout(\''+x.id+'\')" '+(signed()?'':'disabled')+'>Solicitar prueba</button>','SCOUTING')).join('')||empty('Todavía no hay jugadores disponibles en scouting.');
+  if(de)de.innerHTML=(r.data||[]).map(x=>card(nm.get(x.profile_id)||'Jugador','<p>'+esc(x.position)+' · '+esc(x.platform)+' · '+esc(x.availability)+'</p><p>'+esc(x.level_note||'')+'</p><p>'+esc(x.bio||'')+'</p><button class="btn small" onclick="nexusModuleRequestScout(\''+x.id+'\')" '+(session?.role==='dt'?'':'disabled title="Solo un DT puede solicitar una prueba"')+'>Solicitar prueba</button>','SCOUTING')).join('')||empty('Todavía no hay jugadores disponibles en scouting.');
   if(signed()){
    const u=await user(),own=await supabase.from('scouting_profiles').select('*').eq('profile_id',u.id).maybeSingle();if(own.error)throw own.error;
    if(own.data){document.getElementById('nexusScoutPosition').value=own.data.position;document.getElementById('nexusScoutPlatform').value=own.data.platform;document.getElementById('nexusScoutAvailability').value=own.data.availability;document.getElementById('nexusScoutLevel').value=own.data.level_note||'';document.getElementById('nexusScoutBio').value=own.data.bio||'';}
@@ -131,7 +131,7 @@ async function saveScout(){
  catch(e){msg('nexusScoutOwnStatus','No se pudo guardar: '+(e.message||e),true);}
 }
 async function requestScout(id){
- if(!signed())return alert('Inicia sesión como DT para enviar solicitudes.');
+ if(session?.role!=='dt')return alert('Solo un DT puede solicitar una prueba.');
  try{const u=await user(),t=await supabase.from('team_members').select('team_id,membership_role').eq('profile_id',u.id).in('membership_role',['head_coach','co_coach','coach','dt']);if(t.error)throw t.error;const teams=[...new Set((t.data||[]).map(x=>x.team_id))];if(!teams.length)throw new Error('Tu cuenta no tiene un equipo con permisos de DT.');
  let tid=teams[0];if(teams.length>1){const list=teams.map(x=>x+' — '+(db.teams.find(y=>y.id===x)?.name||'Equipo')).join('\\n');tid=prompt('Selecciona el ID del equipo:\\n'+list,tid);if(!tid)return;if(!teams.includes(tid))throw new Error('Equipo no válido.');}
  const message=prompt('Mensaje para el jugador (mínimo 5 caracteres):','Nos interesa invitarte a una prueba con nuestro equipo.');if(!message)return;const r=await supabase.from('scouting_requests').insert({scouting_profile_id:id,team_id:tid,requested_by:u.id,message:message.trim(),status:'pending'});if(r.error)throw r.error;alert('Solicitud enviada.');await loadScouting();}
