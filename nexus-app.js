@@ -184,6 +184,34 @@ async function loginByRole(){
   const player=nexusMapPlayer(profileResult.data);await nexusSyncPlayerMembership(profileResult.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
   playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp('inicio');renderPlayerProfile();
 }
+async function nexusLinkGoogleIdentity(){
+  if(session?.role!=='admin')return alert('Solo la cuenta administradora puede vincular Google.');
+  try{
+    const {data:{user},error:userError}=await supabase.auth.getUser();
+    if(userError||!user)throw new Error('Inicia sesión primero con tu cuenta administradora.');
+    const {data:profile,error:profileError}=await supabase.from('profiles').select('role').eq('id',user.id).single();
+    if(profileError||profile?.role!=='admin')throw new Error('La sesión actual no tiene permisos de administrador.');
+    if((user.identities||[]).some(identity=>identity.provider==='google'))return alert('Google ya está vinculado a esta cuenta administradora.');
+    const {error}=await supabase.auth.linkIdentity({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});
+    if(error)throw error;
+  }catch(err){console.error('NEXUS Google identity link:',err);alert('No se pudo iniciar la vinculación de Google: '+(err.message||err));}
+}
+async function nexusRestoreAdminAfterOAuth(){
+  try{
+    const {data:{session:authSession},error:sessionError}=await supabase.auth.getSession();
+    if(sessionError||!authSession?.user)return;
+    const {data:profile,error}=await supabase.from('profiles').select('role').eq('id',authSession.user.id).maybeSingle();
+    if(error||profile?.role!=='admin')return;
+    session={role:'admin',user:authSession.user.email};
+    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
+    applyPermissions();await nexusLoadAdminData();show('inicio');
+    const googleLinked=(authSession.user.identities||[]).some(identity=>identity.provider==='google');
+    if(window.location.search.includes('code=')||window.location.hash.includes('access_token=')){
+      history.replaceState({},document.title,window.location.pathname);
+      if(googleLinked)alert('Google quedó vinculado a tu cuenta administradora. Se conservó el mismo usuario y sus permisos.');
+    }
+  }catch(err){console.warn('NEXUS OAuth session restore:',err);}
+}
 function enterApp(view){
   $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
   applyPermissions();show(view);
@@ -208,6 +236,13 @@ async function logout(){
 }
 function applyPermissions(){
   const role=session?.role;
+  const authHeader=document.querySelector('.header-auth');
+  if(authHeader){
+    let googleButton=document.getElementById('nexusGoogleLinkButton');
+    if(!googleButton){googleButton=document.createElement('button');googleButton.id='nexusGoogleLinkButton';googleButton.type='button';googleButton.className='btn small';googleButton.textContent='Vincular Google';googleButton.onclick=nexusLinkGoogleIdentity;authHeader.appendChild(googleButton);}
+    googleButton.style.display=role==='admin'?'':'none';
+    if(role==='admin')supabase.auth.getUser().then(({data})=>{if(data?.user?.identities?.some(identity=>identity.provider==='google'))googleButton.textContent='Google vinculado';}).catch(()=>{});
+  }
   if(!document.getElementById('miEquipo')){
     const sec=document.createElement('section');sec.id='miEquipo';sec.className='view';
     sec.innerHTML='<h1>Mi equipo</h1><p class="sub">Panel privado del director técnico.</p><div id="myTeamPanel"></div>';
@@ -779,4 +814,5 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
   b.classList.toggle('active',b.dataset.view==='inicio');
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
+setTimeout(nexusRestoreAdminAfterOAuth,0);
 
