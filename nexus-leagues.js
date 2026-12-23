@@ -96,7 +96,7 @@ async function renderSelected(){
   const seasonName=activeSeason.season_label||seasonMap.get(activeSeason.season_id)?.name||'Temporada';
   panel.innerHTML=
    '<div class="row"><div><h3>'+esc(comp.name)+'</h3><div class="nexus-league-status">'+esc(statusLabel(activeSeason.status))+'</div><small class="muted">'+esc(seasonName)+(activeSeason.starts_at?' · Inicio '+new Date(activeSeason.starts_at).toLocaleString('es-MX'):'')+'</small></div><div><label for="nexusLeagueSeasonSelect">Temporada</label><select id="nexusLeagueSeasonSelect">'+seasonOptions+'</select></div></div>'+
-   '<div class="nexus-league-actions">'+(signed()&&activeSeason.status==='registration'?'<button class="btn primary" id="nexusLeagueRegister">Inscribir mi equipo</button>':'')+(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Generar calendario</button>':'')+'</div>'+
+   '<div class="nexus-league-actions">'+(session?.role==='dt'&&activeSeason.status==='registration'?'<button class="btn primary" id="nexusLeagueRegister">Inscribir mi equipo</button>':'')+(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Generar calendario</button>':'')+'</div>'+
    '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+entryHtml+'</div>'+
    '<div class="nexus-league-block"><h3>Clasificación</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
    '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
@@ -125,7 +125,7 @@ async function createSeason(){
  catch(e){alert('No se pudo crear la temporada: '+(e.message||e));}
 }
 async function registerTeam(comp,season){
- if(!signed())return alert('Inicia sesión para inscribir un equipo.');
+ if(session?.role!=='dt')return alert('Solo un DT puede inscribir a su equipo.');
  try{
   const u=await supabase.auth.getUser();if(u.error)throw u.error;if(!u.data.user)throw new Error('Sesión no válida.');
   const tm=await supabase.from('team_members').select('team_id,membership_role').eq('profile_id',u.data.user.id).in('membership_role',['head_coach','co_coach']);
