@@ -1,3 +1,4 @@
+import { handleDiscordInteractions } from "./src/discord-interactions.js";
 const corsHeaders = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers: corsHeaders });
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
@@ -66,8 +67,9 @@ async function discordApi(request, env) {
   return null;
 }
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/discord/interactions") return handleDiscordInteractions(request, env, ctx);
     if (url.pathname.startsWith("/api/integrations/discord/")) {
       try { const response=await discordApi(request,env); if(response)return response; }
       catch(error) { return json({error:"Error procesando la integración de Discord."},500); }
