@@ -54,7 +54,7 @@ async function followup(appId, interactionToken, content) {
     body: JSON.stringify({ content, allowed_mentions: { parse: [] } })
   });
 }
-export async function handleDiscordInteractions(request, env) {
+export async function handleDiscordInteractions(request, env, ctx) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const body = await request.text();
   if (!(await verifyDiscordRequest(request, body, env.DISCORD_PUBLIC_KEY))) return json({ error: "Invalid Discord signature" }, 401);
@@ -81,8 +81,8 @@ export async function handleDiscordInteractions(request, env) {
       await followup(interaction.application_id, interaction.token, "No se pudo completar la estructura: " + String(error.message || error).slice(0, 300));
     }
   })();
-  if (typeof executionCtx !== "undefined" && executionCtx.waitUntil) executionCtx.waitUntil(work);
-  else work.catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(work);
+  else await work;
   return deferred;
 }
 export const nexusCommands = [{
