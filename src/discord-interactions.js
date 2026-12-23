@@ -58,9 +58,17 @@ export async function handleDiscordInteractions(request, env, ctx) {
   if (new URL(request.url).pathname === "/api/discord/register-commands") {
     const supplied = request.headers.get("x-nexus-setup-secret") || "";
     if (!env.NEXUS_DISCORD_SETUP_SECRET || supplied.length < 32 || supplied !== env.NEXUS_DISCORD_SETUP_SECRET) return json({ error: "Unauthorized" }, 401);
-    if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_CLIENT_ID) return json({ error: "Discord bot secrets are not configured" }, 503);
-    const registered = await discordFetch("/applications/" + env.DISCORD_CLIENT_ID + "/commands", env.DISCORD_BOT_TOKEN, { method: "PUT", body: JSON.stringify(nexusCommands) });
-    return json({ ok: true, commands: registered.map(c => c.name) });
+    if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) return json({ error: "Falta DISCORD_CLIENT_ID o DISCORD_CLIENT_SECRET. No se requiere token de bot para registrar comandos." }, 503);
+    const credentials = btoa(env.DISCORD_CLIENT_ID + ":" + env.DISCORD_CLIENT_SECRET);
+    const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { authorization: "Basic " + credentials, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "client_credentials", scope: "applications.commands.update" })
+    });
+    if (!tokenResponse.ok) return json({ error: "Discord rechazó la autenticación de la aplicación para registrar comandos." }, 502);
+    const appToken = (await tokenResponse.json()).access_token;
+    const registered = await discordFetch("/applications/" + env.DISCORD_CLIENT_ID + "/commands", appToken, { method: "PUT", body: JSON.stringify(nexusCommands) });
+    return json({ ok: true, commands: registered.map(c => c.name), authentication: "client_credentials" });
   }
   const body = await request.text();
   if (!(await verifyDiscordRequest(request, body, env.DISCORD_PUBLIC_KEY))) return json({ error: "Invalid Discord signature" }, 401);
@@ -70,31 +78,14 @@ export async function handleDiscordInteractions(request, env, ctx) {
   const command = interaction.data?.name;
   const sub = interaction.data?.options?.[0]?.name;
   if (command !== "nexus") return reply("Comando no reconocido.");
-  if (sub === "estado") return reply("NEXUS PRO LEAGUE: bot conectado al endpoint de interacciones. La sincronización con la web se habilitará en la siguiente fase.");
-  if (sub !== "preparar-servidor") return reply("Usa /nexus estado o /nexus preparar-servidor.");
-  if (!interaction.guild_id) return reply("Este comando solo funciona dentro del servidor oficial.");
-  if (!env.DISCORD_BOT_TOKEN) return reply("Falta configurar DISCORD_BOT_TOKEN como secreto en Cloudflare.");
-  if (!interaction.member?.permissions || !(BigInt(interaction.member.permissions) & (0x10n | 0x20n))) return reply("Necesitas permiso Gestionar canales o Gestionar servidor para ejecutar esta preparación.");
-  const deferred = json({ type: 5, data: { flags: 64 } });
-  const work = (async () => {
-    try {
-      const created = await setupGuild(interaction.guild_id, env.DISCORD_BOT_TOKEN);
-      const message = created.length
-        ? "Estructura inicial creada. Canales nuevos: " + created.map(n => "`" + n + "`").join(", ") + ". La categoría privada de Staff se habilitará al configurar un rol de staff específico."
-        : "La estructura inicial ya estaba creada; no se duplicó ningún canal. La categoría privada de Staff se habilitará al configurar un rol de staff específico.";
-      await followup(interaction.application_id, interaction.token, message);
-    } catch (error) {
-      await followup(interaction.application_id, interaction.token, "No se pudo completar la estructura: " + String(error.message || error).slice(0, 300));
-    }
-  })();
-  if (ctx?.waitUntil) ctx.waitUntil(work);
-  else await work;
-  return deferred;
+  if (sub === "estado") return reply("NEXUS PRO LEAGUE: endpoint de interacciones activo. Este modo funciona sin token de bot; las acciones de administración del servidor se mantienen desactivadas hasta habilitar permisos específicos.");
+  if (sub === "ayuda") return reply("Comandos disponibles de NEXUS:\n/nexus estado — comprueba la conexión con NEXUS.\n/nexus ayuda — muestra esta ayuda.\n\nLa vinculación de cuentas y la sincronización avanzada se activarán por fases.");
+  return reply("Usa /nexus estado o /nexus ayuda.");
 }
 export const nexusCommands = [{
   name: "nexus", description: "Herramientas oficiales de NEXUS PRO LEAGUE",
   options: [
-    { type: 1, name: "estado", description: "Comprueba la conexión del bot" },
-    { type: 1, name: "preparar-servidor", description: "Crea la estructura inicial de canales del servidor" }
+    { type: 1, name: "estado", description: "Comprueba la conexión de NEXUS" },
+    { type: 1, name: "ayuda", description: "Muestra los comandos disponibles de NEXUS" }
   ]
 }];
