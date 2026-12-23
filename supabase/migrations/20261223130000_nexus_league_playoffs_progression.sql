@@ -27,7 +27,7 @@ RETURNS uuid
 LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = pg_catalog, public, private
-AS $
+AS $nexus_season$
 DECLARE
   v_uid uuid := auth.uid();
   v_comp public.competitions%rowtype;
@@ -62,7 +62,7 @@ BEGIN
 
   RETURN v_season_id;
 END;
-$;
+$nexus_season$;
 
 REVOKE ALL ON FUNCTION public.nexus_create_league_season(text,text,timestamptz) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.nexus_create_league_season(text,text,timestamptz) TO authenticated;
