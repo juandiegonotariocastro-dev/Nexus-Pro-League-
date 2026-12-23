@@ -261,7 +261,7 @@ async function loadControl(){
   if(pendingEl)pendingEl.innerHTML=pending.slice(0,12).map(t=>'<div class="player"><div><b>'+esc(t.name)+'</b><small>Enviado '+(t.created_at?new Date(t.created_at).toLocaleDateString('es-MX'):'')+'</small></div><div class="actions"><button class="btn primary small" data-admin-approve="'+t.id+'">Aprobar</button><button class="btn danger small" data-admin-reject="'+t.id+'">Rechazar</button></div></div>').join('')||empty('No hay equipos pendientes de aprobación.');
   if(playersEl)playersEl.innerHTML=players.filter(p=>p.role==='player').slice(0,12).map(p=>'<div class="player"><div><b>'+esc(p.gamertag||'Jugador sin gamertag')+'</b><small>'+esc(p.platform||'Plataforma sin definir')+'</small></div><span class="pill">Jugador</span></div>').join('')||empty('Todavía no hay jugadores registrados.');
   if(co)co.innerHTML=competitions.filter(c=>c.nexus_league_key).map(c=>'<div class="player"><div><b>'+esc(c.name)+'</b><small>'+esc(c.status||'Sin estado')+'</small></div><span class="pill">Liga Nexus</span></div>').join('')||empty('No se encontraron ligas oficiales.');
-  
+
   if(pendingEl){
    pendingEl.querySelectorAll('[data-admin-approve]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await window.approveCreatedTeam(b.dataset.adminApprove);await loadControl();}finally{b.disabled=false;}}));
    pendingEl.querySelectorAll('[data-admin-reject]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await window.rejectCreatedTeam(b.dataset.adminReject);await loadControl();}finally{b.disabled=false;}}));
