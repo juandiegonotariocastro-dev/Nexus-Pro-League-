@@ -148,5 +148,8 @@ async function generateSchedule(season){
  catch(e){alert('No se pudo generar el calendario: '+(e.message||e));}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+const nexusOldRenderAll=renderAll;
+renderAll=function(){nexusOldRenderAll();if(document.querySelector('#appShell main .view.active')?.id==='competiciones')load();};
 window.nexusLeaguesInit=init;
+window.nexusLeaguesRefresh=load;
 })();
