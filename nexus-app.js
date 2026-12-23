@@ -27,7 +27,6 @@ async function nexusLoadPublicData(){
       supabase.from('league_fixtures').select('*').order('round_number',{ascending:true}),
       supabase.from('matches').select('*'),
       supabase.from('league_standings').select('*'),
-      supabase.from('nexus_league_seasons').select('season_id'),
       supabase.from('public_player_directory').select('*').order('gamertag',{ascending:true}),
       supabase.from('nexus_league_seasons').select('season_id')
     ]);
@@ -68,7 +67,8 @@ async function nexusLoadAdminData(){
       supabase.from('draft_registrations').select('*'),
       supabase.from('league_fixtures').select('*').order('round_number',{ascending:true}),
       supabase.from('matches').select('*'),
-      supabase.from('league_standings').select('*')
+      supabase.from('league_standings').select('*'),
+      supabase.from('nexus_league_seasons').select('season_id')
     ]);
     for(const r of [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes])if(r.error)throw r.error;
     const profiles=(profilesRes.data||[]).filter(p=>p.role!=='admin');
@@ -93,7 +93,7 @@ async function nexusLoadAdminData(){
     const matchById=new Map(seasonMatches.map(x=>[x.id,x]));
     db.fixtures=seasonFixtures.map(f=>({...f,match:matchById.get(f.match_id)||null}));
     db.results=db.fixtures.filter(f=>f.match?.status==='finished').map(f=>({home:db.teams.find(t=>t.id===f.home_team_id)?.name||'Equipo',away:db.teams.find(t=>t.id===f.away_team_id)?.name||'Equipo',hg:f.match.home_goals,ag:f.match.away_goals,date:'Jornada '+f.round_number,fixtureId:f.id,matchId:f.match_id}));
-    for(const row of (standingsRes.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
+    for(const row of (standingsRes.data||[]).filter(x=>nexusSeasonId&&x.season_id===nexusSeasonId)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
     const registeredIds=new Set(nexusSeasonId?(draftRegsRes.data||[]).filter(x=>x.season_id===nexusSeasonId&&x.status==='registered').map(x=>x.profile_id):[]);
     const rosterIds=new Set(members.filter(m=>m.membership_role==='player').map(m=>m.profile_id));
     const coachIds=new Set(members.filter(m=>/head_coach|co_coach|coach|dt/i.test(m.membership_role||'')).map(m=>m.profile_id));
