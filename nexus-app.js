@@ -389,9 +389,9 @@ function nexusRefreshNavGroups(){
 function show(id){
   const target=document.getElementById(id);
   const role=session?.role;
-  const allowed=role==='admin'||(!role)||role==='visitor'||role==='player'
-    ? (role==='admin'||!role||role==='visitor'||role==='player' ? (role==='admin'||!role||role==='visitor'||role==='player' ? (role==='admin'||!role||role==='visitor'||role==='player' ? true : false) : false) : false)
-    : (NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id)));
+  let allowed=true;
+  if((role==='visitor'||role==='player')&&!NEXUS_PUBLIC_VIEWS.includes(id))allowed=false;
+  if(role==='dt'&&!NEXUS_PUBLIC_VIEWS.includes(id)&&!['miEquipo','bajas'].includes(id))allowed=false;
   if(!target||!target.classList.contains('view')){
     console.warn('NEXUS navigation: destination not found:',id);
     return false;
