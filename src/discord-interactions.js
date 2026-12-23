@@ -56,6 +56,13 @@ async function followup(appId, interactionToken, content) {
 }
 export async function handleDiscordInteractions(request, env, ctx) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (new URL(request.url).pathname === "/api/discord/register-commands") {
+    const supplied = request.headers.get("x-nexus-setup-secret") || "";
+    if (!env.NEXUS_DISCORD_SETUP_SECRET || supplied.length < 32 || supplied !== env.NEXUS_DISCORD_SETUP_SECRET) return json({ error: "Unauthorized" }, 401);
+    if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_CLIENT_ID) return json({ error: "Discord bot secrets are not configured" }, 503);
+    const registered = await discordFetch("/applications/" + env.DISCORD_CLIENT_ID + "/commands", env.DISCORD_BOT_TOKEN, { method: "PUT", body: JSON.stringify(nexusCommands) });
+    return json({ ok: true, commands: registered.map(c => c.name) });
+  }
   const body = await request.text();
   if (!(await verifyDiscordRequest(request, body, env.DISCORD_PUBLIC_KEY))) return json({ error: "Invalid Discord signature" }, 401);
   const interaction = JSON.parse(body);
