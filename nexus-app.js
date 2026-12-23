@@ -286,15 +286,75 @@ async function logout(){
   applyPermissions();
   show('inicio');
 }
+function nexusRenderHeaderAccount(){
+  const authHeader=document.querySelector('.header-auth');
+  if(!authHeader)return;
+  if(!document.getElementById('nexusHeaderAccountStyles')){
+    const style=document.createElement('style');
+    style.id='nexusHeaderAccountStyles';
+    style.textContent='.nexus-header-account{display:flex;align-items:center;gap:10px;margin-left:4px}.nexus-account-indicator{display:flex;align-items:center;gap:9px;min-height:42px;padding:5px 11px;border:1px solid #315778;border-radius:24px;background:linear-gradient(145deg,#10243a,#091525);color:#eaf3ff;font-weight:750;font-size:13px;white-space:nowrap}.nexus-account-avatar{width:34px;height:34px;display:block;object-fit:cover;border-radius:50%;border:2px solid #d7b45f;background:#17263a}.nexus-account-fallback{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;border:2px solid #d7b45f;background:#17263a;color:#f5c45e;font-size:16px}.nexus-header-logout{width:42px;height:42px;display:grid;place-items:center;padding:0;border:1px solid #315778;border-radius:50%;background:#101c2d;color:#ff8795;cursor:pointer}.nexus-header-logout svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(max-width:520px){.nexus-header-account{gap:6px}.nexus-account-indicator{font-size:11px;padding:4px 8px;min-height:38px}.nexus-account-avatar,.nexus-account-fallback{width:30px;height:30px}.nexus-header-logout{width:38px;height:38px}}';
+    document.head.appendChild(style);
+  }
+  const role=session?.role||'visitor';
+  const active=['admin','player','dt'].includes(role);
+  const clock=authHeader.querySelector('.nexus-live-clock');
+  const status=authHeader.querySelector('.status');
+  if(clock)clock.style.display=active?'none':'';
+  if(status)status.style.display=active?'none':'';
+  authHeader.querySelectorAll(':scope > button').forEach(button=>{
+    if(button.id==='nexusHeaderLogout')return;
+    button.style.display=active?'none':'';
+  });
+  let account=document.getElementById('nexusHeaderAccount');
+  if(!active){account?.remove();return;}
+  if(!account){
+    account=document.createElement('div');
+    account.id='nexusHeaderAccount';
+    account.className='nexus-header-account';
+    authHeader.appendChild(account);
+  }
+  account.replaceChildren();
+  const indicator=document.createElement('div');
+  indicator.className='nexus-account-indicator';
+  if(role==='admin'){
+    indicator.textContent='Cuenta de administrador';
+  }else{
+    const player=db.players.find(p=>p.id===playerSessionId);
+    const avatar=player?.avatarUrl||'';
+    if(avatar){
+      const img=document.createElement('img');
+      img.className='nexus-account-avatar';
+      img.src=avatar;
+      img.alt='Foto de perfil';
+      img.referrerPolicy='no-referrer';
+      img.onerror=()=>{img.replaceWith(makeFallback());};
+      indicator.appendChild(img);
+    }else indicator.appendChild(makeFallback());
+    const label=document.createElement('span');
+    label.textContent=session?.user||player?.name||'Jugador';
+    indicator.appendChild(label);
+  }
+  function makeFallback(){
+    const fallback=document.createElement('span');
+    fallback.className='nexus-account-fallback';
+    fallback.setAttribute('aria-label','Sin foto de perfil');
+    fallback.textContent='●';
+    return fallback;
+  }
+  const logoutButton=document.createElement('button');
+  logoutButton.id='nexusHeaderLogout';
+  logoutButton.type='button';
+  logoutButton.className='nexus-header-logout';
+  logoutButton.title='Cerrar sesión';
+  logoutButton.setAttribute('aria-label','Cerrar sesión');
+  logoutButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>';
+  logoutButton.addEventListener('click',logout);
+  account.append(indicator,logoutButton);
+}
 function applyPermissions(){
   const role=session?.role;
-  const authHeader=document.querySelector('.header-auth');
-  if(authHeader){
-    let googleButton=document.getElementById('nexusGoogleLinkButton');
-    if(!googleButton){googleButton=document.createElement('button');googleButton.id='nexusGoogleLinkButton';googleButton.type='button';googleButton.className='btn small';googleButton.textContent='Vincular Google';googleButton.onclick=nexusLinkGoogleIdentity;authHeader.appendChild(googleButton);}
-    googleButton.style.display=role==='admin'?'':'none';
-    if(role==='admin')supabase.auth.getUser().then(({data})=>{if(data?.user?.identities?.some(identity=>identity.provider==='google'))googleButton.textContent='Google vinculado';}).catch(()=>{});
-  }
+  document.getElementById('nexusGoogleLinkButton')?.remove();
+  nexusRenderHeaderAccount();
   if(!document.getElementById('miEquipo')){
     const sec=document.createElement('section');sec.id='miEquipo';sec.className='view';
     sec.innerHTML='<h1>Mi equipo</h1><p class="sub">Panel privado del director técnico.</p><div id="myTeamPanel"></div>';
@@ -628,7 +688,7 @@ async function uploadPlayerAvatar(){
     const url=supabase.storage.from('player-avatars').getPublicUrl(path).data.publicUrl;
     const saved=await supabase.rpc('set_player_avatar_url',{p_avatar_url:url});
     if(saved.error)throw saved.error;
-    p.avatarUrl=saved.data;renderPlayerProfile();
+    p.avatarUrl=saved.data;renderPlayerProfile();nexusRenderHeaderAccount();
     alert('Foto de perfil actualizada.');
   }catch(e){console.error('NEXUS avatar:',e);alert('No se pudo guardar la foto: '+(e.message||e));}
 }
