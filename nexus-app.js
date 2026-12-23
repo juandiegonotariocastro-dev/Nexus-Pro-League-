@@ -327,7 +327,7 @@ async function disputeDTMatchReport(matchId){
 }
 function submitDTStats(){alert('Las estadísticas oficiales solo se registran mediante el acta del partido y la confirmación del DT contrario.');}
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
-const NEXUS_PUBLIC_VIEWS=['inicio','draft','liga','relampagos','jugadores','equipos','mercado','perfilJugador','membresias'];
+const NEXUS_PUBLIC_VIEWS=['inicio','draft','competiciones','relampagos','jugadores','equipos','mercado','perfilJugador','membresias'];
 
 function nexusBrandLogoSource(){
   return document.querySelector('.home-crest')?.currentSrc||document.querySelector('.home-crest')?.src||'/favicon.svg';
@@ -368,7 +368,7 @@ function nexusApplySeasonalTheme(){
   }catch(e){console.warn('NEXUS seasonal theme:',e);}
 }
 function nexusDecorateInterface(){
-  const icons={inicio:'home',draft:'draft',liga:'league',relampagos:'cup',jugadores:'players',equipos:'teams',mercado:'market',perfilJugador:'profile',membresias:'membership',ajustes:'settings',miEquipo:'team-panel',bajas:'market'};
+  const icons={inicio:'home',draft:'cup',competiciones:'league',liga:'league',relampagos:'cup',jugadores:'players',equipos:'teams',mercado:'market',perfilJugador:'profile',membresias:'membership',ajustes:'settings',miEquipo:'team-panel',bajas:'market'};
   document.querySelectorAll('#nav button[data-view]').forEach(button=>{
     const id=button.dataset.view,icon=icons[id]||'teams';
     if(button.querySelector('.npl-nav-icon'))return;
