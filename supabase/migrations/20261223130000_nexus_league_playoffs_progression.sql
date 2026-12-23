@@ -2,6 +2,9 @@
 ALTER TABLE public.competition_rounds
   ADD COLUMN IF NOT EXISTS season_id uuid REFERENCES public.seasons(id) ON DELETE CASCADE;
 
+ALTER TABLE public.nexus_league_seasons
+  ADD COLUMN IF NOT EXISTS champion_team_id uuid REFERENCES public.teams(id) ON DELETE SET NULL;
+
 UPDATE public.competition_rounds r
 SET season_id=c.season_id
 FROM public.competitions c
@@ -77,7 +80,7 @@ BEGIN
       UPDATE public.competitions
       SET champion_team_id=v_winner,status='finished',finished_at=now()
       WHERE id=v_comp.id AND season_id=NEW.season_id;
-      UPDATE public.nexus_league_seasons SET status='finished'
+      UPDATE public.nexus_league_seasons SET status='finished',champion_team_id=v_winner
       WHERE competition_id=v_comp.id AND season_id=NEW.season_id;
       UPDATE public.seasons SET status='finished' WHERE id=NEW.season_id;
       RETURN NEW;
@@ -137,7 +140,7 @@ BEGIN
     UPDATE public.competitions
     SET champion_team_id=v_winner,status='finished',finished_at=now()
     WHERE id=v_comp.id AND season_id=NEW.season_id;
-    UPDATE public.nexus_league_seasons SET status='finished'
+    UPDATE public.nexus_league_seasons SET status='finished',champion_team_id=v_winner
     WHERE competition_id=v_comp.id AND season_id=NEW.season_id;
     UPDATE public.seasons SET status='finished' WHERE id=NEW.season_id;
   END IF;
