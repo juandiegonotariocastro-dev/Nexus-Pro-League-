@@ -141,7 +141,11 @@ function switchAccess(){
   $('accessUser').placeholder='tu@correo.com';
   $('registerDTButton').style.display=type==='dt'?'':'none';
   $('dtRegisterFields').style.display='none';
-  $('loginFields').style.display='';
+  $('loginFields').style.display=type==='admin'?'none':'';
+  const passwordLoginButton=$('nexusPasswordLoginButton');
+  if(passwordLoginButton)passwordLoginButton.style.display=type==='admin'?'none':'';
+  const googlePanel=$('nexusGoogleAccess');
+  if(googlePanel)googlePanel.style.display=type==='admin'?'grid':'none';
   fillDTRequestTeams();
 }
 function fillDTRequestTeams(){
@@ -201,11 +205,12 @@ async function nexusSignInWithGoogle(){
 function nexusInstallGoogleAccessButtons(){
   const box=document.querySelector('#loginGate .loginbox');
   if(!box||document.getElementById('nexusGoogleAccess'))return;
-  const panel=document.createElement('div');panel.id='nexusGoogleAccess';panel.style.cssText='display:grid;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
-  panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">La verificación por correo solo se necesita para vincular tu cuenta administradora por primera vez.</small>';
+  const panel=document.createElement('div');panel.id='nexusGoogleAccess';panel.style.cssText='display:none;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
+  panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Usa el correo solo una vez para vincular Google a la cuenta administradora existente.</small>';
   box.appendChild(panel);
   document.getElementById('nexusContinueGoogle').addEventListener('click',nexusSignInWithGoogle);
   document.getElementById('nexusVerifyAdminEmail').addEventListener('click',nexusRequestAdminEmailVerification);
+  switchAccess();
 }
 async function nexusLinkGoogleIdentity(){
   if(session?.role!=='admin')return alert('Solo la cuenta administradora puede vincular Google.');
@@ -219,21 +224,45 @@ async function nexusLinkGoogleIdentity(){
     if(error)throw error;
   }catch(err){console.error('NEXUS Google identity link:',err);alert('No se pudo iniciar la vinculación de Google: '+(err.message||err));}
 }
+let nexusAuthRestoreInFlight=false;
+let nexusAuthRestoredUserId=null;
 async function nexusRestoreAdminAfterOAuth(){
+  if(nexusAuthRestoreInFlight)return;
+  nexusAuthRestoreInFlight=true;
+  const callbackPresent=window.location.search.includes('code=')||window.location.hash.includes('access_token=');
   try{
     const {data:{session:authSession},error:sessionError}=await supabase.auth.getSession();
     if(sessionError||!authSession?.user)return;
+    if(nexusAuthRestoredUserId===authSession.user.id&&session?.role==='admin'){
+      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+      return;
+    }
     const {data:profile,error}=await supabase.from('profiles').select('role').eq('id',authSession.user.id).maybeSingle();
-    if(error||profile?.role!=='admin')return;
+    if(error)throw error;
+    if(profile?.role!=='admin'){
+      if(callbackPresent){
+        await supabase.auth.signOut();
+        session={role:'visitor',user:'Visitante'};
+        playerSessionId=null;
+        history.replaceState({},document.title,window.location.pathname);
+        $('loginGate').style.display='grid';
+        $('appShell').classList.remove('hidden');
+        switchAccess();
+        alert('Esta cuenta de Google no está vinculada a la cuenta administradora autorizada. Se cerró la sesión por seguridad.');
+      }
+      return;
+    }
     session={role:'admin',user:authSession.user.email};
+    nexusAuthRestoredUserId=authSession.user.id;
     $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
     applyPermissions();await nexusLoadAdminData();show('inicio');
     const googleLinked=(authSession.user.identities||[]).some(identity=>identity.provider==='google');
-    if(window.location.search.includes('code=')||window.location.hash.includes('access_token=')){
+    if(callbackPresent){
       history.replaceState({},document.title,window.location.pathname);
-      if(googleLinked)alert('Google quedó vinculado a tu cuenta administradora. Se conservó el mismo usuario y sus permisos.');
+      if(googleLinked)alert('Acceso confirmado. Google está vinculado a la misma cuenta administradora.');
     }
   }catch(err){console.warn('NEXUS OAuth session restore:',err);}
+  finally{nexusAuthRestoreInFlight=false;}
 }
 function enterApp(view){
   $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
@@ -837,5 +866,7 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
   b.classList.toggle('active',b.dataset.view==='inicio');
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
-nexusInstallGoogleAccessButtons();\nsupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});\nsetTimeout(nexusRestoreAdminAfterOAuth,250);
+nexusInstallGoogleAccessButtons();
+supabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
+setTimeout(nexusRestoreAdminAfterOAuth,250);
 
