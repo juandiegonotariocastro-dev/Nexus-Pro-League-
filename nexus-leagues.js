@@ -41,7 +41,7 @@ function renderTabs(){
 async function load(force){
  notice('nexusLeagueStatus','Actualizando competiciones oficiales…');
  try{
-  const r=await supabase.from('competitions').select('id,name,nexus_league_key,status,season_id,competition_policy').not('nexus_league_key','is',null);
+  const r=await supabase.from('competitions').select('id,name,nexus_league_key,status,season_id,competition_policy,champion_team_id').not('nexus_league_key','is',null);
   if(r.error)throw r.error;
   competitions=r.data||[];
   const missing=Object.keys(KEYS).filter(k=>!competitions.some(c=>c.nexus_league_key===k));
@@ -71,27 +71,26 @@ async function renderSelected(){
    supabase.from('competition_entries').select('id,team_id,season_id,status,registered_at').eq('competition_id',comp.id).in('season_id',seasonIds).order('registered_at',{ascending:true}),
    supabase.from('league_fixtures').select('id,season_id,home_team_id,away_team_id,leg,round_number,match_id,status').in('season_id',seasonIds).order('round_number',{ascending:true}),
    supabase.from('league_standings').select('season_id,team_id,played,won,drawn,lost,goals_for,goals_against,goal_difference,points,position').in('season_id',seasonIds).order('position',{ascending:true}),
-   supabase.from('league_playoffs').select('id,season_id,round_name,team_a_id,team_b_id,team_a_position,team_b_position,status,winner_team_id').in('season_id',seasonIds)
+   supabase.from('competition_rounds').select('id,season_id,round_number,round_name,status,round_stage').eq('competition_id',comp.id).in('season_id',seasonIds).eq('round_stage','knockout')
   ]);
   for(const q of [names,entries,fixtures,standings,playoffs])if(q.error)throw q.error;
-  const teamIds=[...new Set([...(entries.data||[]).map(x=>x.team_id),...(standings.data||[]).map(x=>x.team_id),...(fixtures.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id])])];
+  const allMatchesRes=await supabase.from('matches').select('id,season_id,competition_round_id,match_number,home_team_id,away_team_id,home_goals,away_goals,home_penalties,away_penalties,winner_team_id,status,match_date').eq('competition_id',comp.id).in('season_id',seasonIds);
+  if(allMatchesRes.error)throw allMatchesRes.error;
+  const teamIds=[...new Set([...(entries.data||[]).map(x=>x.team_id),...(standings.data||[]).map(x=>x.team_id),...(fixtures.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id]),...(allMatchesRes.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id]),comp.champion_team_id].filter(Boolean))];
   const teamsRes=teamIds.length?await supabase.from('teams').select('id,name,badge_url,approval_status').in('id',teamIds):{data:[],error:null};
   if(teamsRes.error)throw teamsRes.error;
   const teamMap=new Map((teamsRes.data||[]).map(t=>[t.id,t]));
-  const matchIds=(fixtures.data||[]).map(f=>f.match_id).filter(Boolean);
-  const matchRes=matchIds.length?await supabase.from('matches').select('id,home_goals,away_goals,status,match_date').in('id',matchIds):{data:[],error:null};
-  if(matchRes.error)throw matchRes.error;
-  const matchMap=new Map((matchRes.data||[]).map(m=>[m.id,m]));
+  const matchMap=new Map((allMatchesRes.data||[]).map(m=>[m.id,m]));
   const seasonMap=new Map((names.data||[]).map(x=>[x.id,x]));
   const seasonOptions=seasons.map(x=>'<option value="'+x.season_id+'" '+(x.season_id===activeSeason.season_id?'selected':'')+'>'+esc(x.season_label)+' · '+esc(statusLabel(x.status))+'</option>').join('');
   const seasonEntries=(entries.data||[]).filter(x=>x.season_id===activeSeason.season_id);
   const seasonFixtures=(fixtures.data||[]).filter(x=>x.season_id===activeSeason.season_id);
   const seasonStandings=(standings.data||[]).filter(x=>x.season_id===activeSeason.season_id);
-  const seasonPlayoffs=(playoffs.data||[]).filter(x=>x.season_id===activeSeason.season_id);
+  const seasonRounds=(playoffs.data||[]).filter(x=>x.season_id===activeSeason.season_id).sort((a,b)=>a.round_number-b.round_number);
   const entryHtml=seasonEntries.map(e=>{const t=teamMap.get(e.team_id);return '<div class="player"><div><b>'+esc(t?.name||'Equipo')+'</b><small>'+esc(statusLabel(e.status))+(t?.approval_status==='pending'?' · Club pendiente de aprobación':'')+'</small></div>'+(admin()&&e.status==='registered'?'<button class="btn small primary" data-entry-confirm="'+e.id+'">Confirmar</button>':'')+'</div>';}).join('')||'<div class="nexus-league-empty">Aún no hay equipos inscritos en esta temporada.</div>';
   const standingsHtml=seasonStandings.map((x,i)=>{const t=teamMap.get(x.team_id);return '<tr><td>'+(x.position||i+1)+'</td><td>'+esc(t?.name||'Equipo')+'</td><td>'+x.played+'</td><td>'+x.won+'</td><td>'+x.drawn+'</td><td>'+x.lost+'</td><td>'+x.goals_for+':'+x.goals_against+'</td><td><b>'+x.points+'</b></td></tr>';}).join('')||'<tr><td colspan="8">La clasificación aparecerá cuando se genere el calendario.</td></tr>';
   const fixtureHtml=seasonFixtures.map(f=>{const h=teamMap.get(f.home_team_id),a=teamMap.get(f.away_team_id),m=matchMap.get(f.match_id);return '<div class="nexus-league-fixture"><div><small>Jornada '+f.round_number+' · '+(f.leg===1?'Ida':'Vuelta')+'</small><br><b>'+esc(h?.name||'Local')+'</b> vs <b>'+esc(a?.name||'Visitante')+'</b></div><div style="text-align:right"><b>'+(m&&m.status==='finished'?m.home_goals+' - '+m.away_goals:'—')+'</b><br><small>'+esc(statusLabel(m?.status||f.status))+'</small></div></div>';}).join('')||'<div class="nexus-league-empty">El calendario se generará al confirmar al menos dos equipos.</div>';
-  const playoffHtml=seasonPlayoffs.map(p=>'<div class="player"><div><b>'+esc(p.round_name)+'</b><small>'+esc(teamMap.get(p.team_a_id)?.name||'Por definir')+' vs '+esc(teamMap.get(p.team_b_id)?.name||'Por definir')+'</small></div><span class="pill">'+esc(statusLabel(p.status))+'</span></div>').join('')||'<div class="nexus-league-empty">Las eliminatorias se habilitarán cuando concluya la fase regular y se defina el formato de clasificación.</div>';
+  const playoffHtml=(comp.champion_team_id?'<div class="notice"><b>CAMPEÓN DE TEMPORADA:</b> '+esc(teamMap.get(comp.champion_team_id)?.name||'Equipo campeón')+'</div>':'')+(seasonRounds.map(round=>'<div class="nexus-league-block"><h3>'+esc(round.round_name)+'</h3>'+((allMatchesRes.data||[]).filter(m=>m.competition_round_id===round.id).sort((a,b)=>a.match_number-b.match_number).map(m=>{const tied=m.status==='finished'&&m.home_goals===m.away_goals&&!m.winner_team_id;return '<div class="nexus-league-fixture"><div><b>'+esc(teamMap.get(m.home_team_id)?.name||'Local')+'</b> vs <b>'+esc(teamMap.get(m.away_team_id)?.name||'Visitante')+'</b><br><small>'+esc(statusLabel(m.status))+'</small></div><div style="text-align:right"><b>'+(m.status==='finished'?m.home_goals+' - '+m.away_goals:'—')+'</b>'+(m.home_penalties!==null&&m.away_penalties!==null?'<br><small>Penales '+m.home_penalties+' - '+m.away_penalties+'</small>':'')+'</div></div>'+(tied&&admin()?'<div class="nexus-league-actions"><input type="number" min="0" id="nexusPenaltyHome-'+m.id+'" placeholder="Penales local" style="max-width:125px"><input type="number" min="0" id="nexusPenaltyAway-'+m.id+'" placeholder="Penales visita" style="max-width:125px"><button class="btn small" data-playoff-resolve="'+m.id+'">Resolver empate</button></div>':'');}).join(''))+'</div>').join('')||'<div class="nexus-league-empty">Las semifinales se generarán automáticamente cuando termine la fase regular. El formato será semifinales y final a partido único entre los cuatro primeros.</div>');
   const seasonName=activeSeason.season_label||seasonMap.get(activeSeason.season_id)?.name||'Temporada';
   panel.innerHTML=
    '<div class="row"><div><h3>'+esc(comp.name)+'</h3><div class="nexus-league-status">'+esc(statusLabel(activeSeason.status))+'</div><small class="muted">'+esc(seasonName)+(activeSeason.starts_at?' · Inicio '+new Date(activeSeason.starts_at).toLocaleString('es-MX'):'')+'</small></div><div><label for="nexusLeagueSeasonSelect">Temporada</label><select id="nexusLeagueSeasonSelect">'+seasonOptions+'</select></div></div>'+
@@ -102,6 +101,7 @@ async function renderSelected(){
    '<div class="nexus-league-block"><h3>Fases finales y palmarés</h3>'+playoffHtml+'</div>';
   $('nexusLeagueSeasonSelect').addEventListener('change',()=>{selectedSeasonId=$('nexusLeagueSeasonSelect').value;renderSelected();});
   panel.querySelectorAll('[data-entry-confirm]').forEach(b=>b.addEventListener('click',()=>confirmEntry(b.dataset.entryConfirm)));
+  panel.querySelectorAll('[data-playoff-resolve]').forEach(b=>b.addEventListener('click',()=>resolvePlayoff(b.dataset.playoffResolve)));
   const reg=$('nexusLeagueRegister');if(reg)reg.addEventListener('click',()=>registerTeam(comp,activeSeason));
   const sched=$('nexusLeagueSchedule');if(sched)sched.addEventListener('click',()=>generateSchedule(activeSeason));
  }catch(e){panel.innerHTML='<div class="nexus-league-empty">Error al cargar la liga: '+esc(e.message||e)+'</div>';}
