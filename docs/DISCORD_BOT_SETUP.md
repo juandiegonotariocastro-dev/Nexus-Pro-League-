@@ -1,6 +1,6 @@
 # Discord bot setup for NEXUS PRO LEAGUE
 
-This config adds an HTTP-interactions bot endpoint to the existing Cloudflare Worker. It does not require a permanently running VPS. The bot must be configured in Discord to use Interactions Endpoint URL.
+This config adds an HTTP-interactions bot endpoint to the existing Cloudflare Worker. It does not require a permanently running VPS. The bot must be configured in Discord to use Interactions Endpoint URL. For the current Pages preview, use `https://nexus-pro-league-ewu.pages.dev/api/discord/interactions` after that deployment is live; use the production domain only after the feature is merged and deployed.
 
 ## Discord Developer Portal
 Application ID: configure as `DISCORD_CLIENT_ID`.
@@ -38,7 +38,7 @@ curl -X POST "https://YOUR_NEXUS_DOMAIN/api/discord/register-commands" \
 ## Important limitations and safety
 - The bot uses HTTP interactions, not a Gateway connection. It can respond to slash commands and call Discord REST APIs, but it will not show a live online/presence status or receive arbitrary chat messages.
 - Channel provisioning is intentionally invoked by an administrator; it does not run automatically just because the bot was installed.
-- This first structure does not yet create team-specific private channels, roles, or voice rooms per registered team. Those require mapping NEXUS team IDs to Discord channel/role IDs and explicit permission overwrites; implement as a later sync feature.
+- The first structure creates public information, competition, market and community channels, including a public general voice room. The private staff category is deliberately deferred until a staff role ID and explicit permission overwrites are configured. It does not yet create team-specific private channels, roles, or voice rooms per registered team. Those require mapping NEXUS team IDs to Discord channel/role IDs and explicit permission overwrites; implement as a later sync feature.
 - Do not grant Administrator. Ensure the bot's role is above any roles it must manage.
 - Do not enable Message Content Intent; slash commands do not need it.
 - Test in the official server only after reviewing the generated channel list.
