@@ -184,6 +184,29 @@ async function loginByRole(){
   const player=nexusMapPlayer(profileResult.data);await nexusSyncPlayerMembership(profileResult.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
   playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp('inicio');renderPlayerProfile();
 }
+async function nexusRequestAdminEmailVerification(){
+  const email='juandiegonotariocastro@gmail.com';
+  try{
+    const {error}=await supabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:window.location.origin+window.location.pathname}});
+    if(error)throw error;
+    alert('Enviamos un enlace de verificación a '+email+'. Ábrelo desde este dispositivo para validar tu cuenta administradora. No se creará una cuenta nueva.');
+  }catch(err){console.error('NEXUS admin email verification:',err);alert('No se pudo enviar el enlace: '+(err.message||err)+'. Revisa que esta URL esté permitida en Supabase Auth > URL Configuration.');}
+}
+async function nexusSignInWithGoogle(){
+  try{
+    const {error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});
+    if(error)throw error;
+  }catch(err){console.error('NEXUS Google sign-in:',err);alert('No se pudo iniciar sesión con Google: '+(err.message||err));}
+}
+function nexusInstallGoogleAccessButtons(){
+  const box=document.querySelector('#loginGate .loginbox');
+  if(!box||document.getElementById('nexusGoogleAccess'))return;
+  const panel=document.createElement('div');panel.id='nexusGoogleAccess';panel.style.cssText='display:grid;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
+  panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">La verificación por correo solo se necesita para vincular tu cuenta administradora por primera vez.</small>';
+  box.appendChild(panel);
+  document.getElementById('nexusContinueGoogle').addEventListener('click',nexusSignInWithGoogle);
+  document.getElementById('nexusVerifyAdminEmail').addEventListener('click',nexusRequestAdminEmailVerification);
+}
 async function nexusLinkGoogleIdentity(){
   if(session?.role!=='admin')return alert('Solo la cuenta administradora puede vincular Google.');
   try{
@@ -814,5 +837,5 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
   b.classList.toggle('active',b.dataset.view==='inicio');
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
-setTimeout(nexusRestoreAdminAfterOAuth,0);
+nexusInstallGoogleAccessButtons();\nsupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});\nsetTimeout(nexusRestoreAdminAfterOAuth,250);
 
