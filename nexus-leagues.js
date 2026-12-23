@@ -54,12 +54,13 @@ async function load(force){
 async function renderSelected(){
  const comp=competitions.find(c=>c.nexus_league_key===selectedKey),panel=$('nexusLeagueSeasonPanel'),adminBox=$('nexusLeagueSeasonAdmin');
  if(!comp||!panel)return;
- adminBox.style.display=admin()?'':'none';
+ adminBox.style.display='none';
  panel.innerHTML='<div class="nexus-league-empty">Cargando temporada, inscripciones y resultados…</div>';
  try{
   const s=await supabase.from('nexus_league_seasons').select('id,season_id,season_label,status,starts_at,created_at,champion_team_id').eq('competition_id',comp.id).order('created_at',{ascending:false});
   if(s.error)throw s.error;
   const seasons=s.data||[];
+  adminBox.style.display=admin()&&!seasons.some(x=>['registration','active'].includes(x.status))?'':'none';
   if(!seasons.length){
    panel.innerHTML='<div class="nexus-league-empty">Esta liga ya está definida, pero todavía no tiene una temporada creada.'+(admin()?' Usa el panel superior para crear su primera temporada.':' Espera el anuncio oficial de apertura.')+'</div>';
    return;
