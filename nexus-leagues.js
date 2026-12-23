@@ -74,7 +74,8 @@ async function renderSelected(){
    supabase.from('league_playoffs').select('id,season_id,round_name,team_a_id,team_b_id,team_a_position,team_b_position,status,winner_team_id').in('season_id',seasonIds)
   ]);
   for(const q of [names,entries,fixtures,standings,playoffs])if(q.error)throw q.error;
-  const teamsRes=await supabase.from('teams').select('id,name,badge_url,approval_status').in('id',[...new Set([...(entries.data||[]).map(x=>x.team_id),...(standings.data||[]).map(x=>x.team_id),...(fixtures.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id])])]);
+  const teamIds=[...new Set([...(entries.data||[]).map(x=>x.team_id),...(standings.data||[]).map(x=>x.team_id),...(fixtures.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id])])];
+  const teamsRes=teamIds.length?await supabase.from('teams').select('id,name,badge_url,approval_status').in('id',teamIds):{data:[],error:null};
   if(teamsRes.error)throw teamsRes.error;
   const teamMap=new Map((teamsRes.data||[]).map(t=>[t.id,t]));
   const matchIds=(fixtures.data||[]).map(f=>f.match_id).filter(Boolean);
