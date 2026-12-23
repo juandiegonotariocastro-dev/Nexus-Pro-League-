@@ -90,3 +90,36 @@ begin
 end $$;
 revoke all on function public.nexus_admin_set_relampago_result(uuid,integer,integer) from public,anon;
 grant execute on function public.nexus_admin_set_relampago_result(uuid,integer,integer) to authenticated;
+
+-- Keep the public RPC as SECURITY INVOKER; authorization and writes live in private.
+create or replace function private.nexus_admin_set_relampago_result(
+ p_match_id uuid,p_home_goals integer,p_away_goals integer
+) returns jsonb
+language plpgsql security definer
+set search_path=pg_catalog,public,private,pg_temp
+as $$
+declare v_match public.matches%rowtype; v_comp public.competitions%rowtype; v_winner uuid; v_advance jsonb;
+begin
+ if not private.is_nexus_admin() then raise exception 'Solo administración puede registrar resultados de Relámpagos.'; end if;
+ if p_home_goals is null or p_away_goals is null or p_home_goals not between 0 and 99 or p_away_goals not between 0 and 99 then raise exception 'El marcador debe estar entre 0 y 99.'; end if;
+ select * into v_match from public.matches where id=p_match_id for update;
+ if not found then raise exception 'Partido no encontrado.'; end if;
+ select * into v_comp from public.competitions where id=v_match.competition_id for update;
+ if not found or v_comp.competition_type not in ('night_session','midnight_session') then raise exception 'El partido no pertenece a un Relámpago.'; end if;
+ if v_comp.status not in ('active','finished') then raise exception 'El Relámpago todavía no está en curso.'; end if;
+ v_winner:=case when p_home_goals>p_away_goals then v_match.home_team_id when p_away_goals>p_home_goals then v_match.away_team_id else null end;
+ update public.matches set home_goals=p_home_goals,away_goals=p_away_goals,status='finished',winner_team_id=v_winner where id=p_match_id;
+ update public.competition_rounds set status='finished' where id=v_match.competition_round_id
+ and not exists(select 1 from public.matches x where x.competition_round_id=v_match.competition_round_id and x.id<>p_match_id and x.status<>'finished');
+ if v_match.playoff_match_id is not null then perform private.nexus_complete_playoff_match(v_match.playoff_match_id,p_home_goals,p_away_goals); end if;
+ update public.league_fixtures set status='finished' where match_id=p_match_id;
+ v_advance:=public.nexus_advance_relampago(v_comp.id);
+ return jsonb_build_object('status','finished','match_id',p_match_id,'winner_team_id',v_winner,'advance',v_advance);
+end $$;
+revoke all on function private.nexus_admin_set_relampago_result(uuid,integer,integer) from public,anon;
+grant execute on function private.nexus_admin_set_relampago_result(uuid,integer,integer) to authenticated;
+create or replace function public.nexus_admin_set_relampago_result(p_match_id uuid,p_home_goals integer,p_away_goals integer)
+returns jsonb language sql set search_path=pg_catalog,public,private
+as $$ select private.nexus_admin_set_relampago_result(p_match_id,p_home_goals,p_away_goals); $$;
+revoke all on function public.nexus_admin_set_relampago_result(uuid,integer,integer) from public,anon;
+grant execute on function public.nexus_admin_set_relampago_result(uuid,integer,integer) to authenticated;
