@@ -16,7 +16,7 @@ let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
 function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[],logo:row.badge_url||'',createdBy:row.created_by||null,approvalStatus:row.approval_status||'approved',extraSlots:0,order:index+1,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}
-function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',rating:'—',team:null,status:'available',membership:'free',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
+function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',membership:'free',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
 async function nexusLoadPublicData(){
   try{
     const [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes]=await Promise.all([
@@ -772,6 +772,7 @@ async function uploadPlayerAvatar(){
 async function savePlayerProfile(){
   const p=db.players.find(x=>x.id===playerSessionId);if(!p)return;
   const name=$('myPlayerName').value.trim(),psn=$('myPlayerId').value.trim();
+  const nationality=$('myPlayerNationality').value.trim(),platform=$('myPlayerPlatform').value;
   const primary=$('myPlayerPos').value,secondary=$('myPlayerSec').value;
   const rawNumber=$('myPlayerNum').value.trim();
   const jerseyNumber=rawNumber===''?null:Number(rawNumber);
@@ -783,13 +784,15 @@ async function savePlayerProfile(){
     const saved=await supabase.from('profiles').update({
       gamertag:name,
       ea_id:psn||null,
+      nationality:nationality||null,
+      platform:platform||'Xbox',
       primary_position:primary,
       secondary_position:secondary||null,
       jersey_number:jerseyNumber
     }).eq('id',p.id).select('id').maybeSingle();
     if(saved.error)throw saved.error;
     if(!saved.data)throw new Error('No se pudo guardar el perfil. Verifica que sigues conectado con tu cuenta.');
-    p.name=name;p.psn=psn;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
+    p.name=name;p.psn=psn;p.nationality=nationality;p.platform=platform;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
     if(session&&['player','dt'].includes(session.role))session.user=name;
     log('Perfil actualizado en Supabase: '+name);save();renderPlayerProfile();
     if(session?.role==='dt')renderMyTeam();
