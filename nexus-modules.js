@@ -26,7 +26,7 @@ function setup(){
  addView('nexusScouting','Nexus Scouting','Descubre talento, publica tu disponibilidad y recibe solicitudes de equipos.',
  '<div class="two"><div class="card" id="nexusScoutOwnForm"><h2>Mi ficha de scouting</h2><div class="formgrid"><div><label>Posición</label><select id="nexusScoutPosition"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div><div><label>Plataforma</label><select id="nexusScoutPlatform"><option value="crossplay">Crossplay</option><option value="playstation">PlayStation</option><option value="xbox">Xbox</option><option value="pc">PC</option></select></div><div><label>Disponibilidad</label><select id="nexusScoutAvailability"><option value="available">Disponible</option><option value="weekends">Fines de semana</option><option value="evenings">Noches</option><option value="trial_only">Solo pruebas</option></select></div><div><label>Nivel / experiencia</label><input id="nexusScoutLevel" maxlength="120"></div><div class="wide"><label>Descripción</label><textarea id="nexusScoutBio" maxlength="1000" rows="3"></textarea></div><div class="actions"><button class="btn primary" onclick="nexusModuleSaveScout()">Guardar ficha</button><span id="nexusScoutOwnStatus" class="muted"></span></div></div></div><div><h2>Jugadores disponibles</h2><div id="nexusScoutDirectory"></div></div></div><div class="card"><h2>Solicitudes de scouting</h2><div id="nexusScoutRequests"></div></div>');
  addView('nexusCalendar','Calendario Nexus','Fechas de competiciones, jornadas y eventos temáticos oficiales.',
- '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleCalendar()">Actualizar</button><span id="nexusCalendarStatus" class="muted">Cargando agenda…</span></div><div class="two"><div><h2>Competiciones</h2><div id="nexusCompetitionCalendar"></div></div><div><h2>Eventos Nexus</h2><div id="nexusThemeCalendar"></div></div></div>');
+ '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleCalendar()">Actualizar</button><span id="nexusCalendarStatus" class="muted">Cargando agenda…</span></div><div class="two"><div><h2>Competiciones</h2><div id="nexusCompetitionCalendar"></div></div><div><h2>Eventos Nexus</h2><div id="nexusThemeCalendar"></div></div></div><div class="card" id="nexusCalendarAdmin" style="display:none"><h2>Crear evento temático</h2><p class="muted">Programa eventos oficiales; solo los publicados y vigentes aparecen al público.</p><div class="formgrid"><div><label>Clave del evento</label><input id="nexusEventKey" maxlength="80" placeholder="nexus-season-2027"></div><div><label>Título</label><input id="nexusEventTitle" maxlength="120"></div><div><label>Clave visual</label><input id="nexusEventTheme" maxlength="80" value="npl-theme-custom" placeholder="npl-theme-custom"></div><div><label>Inicio</label><input id="nexusEventStart" type="datetime-local" required></div><div><label>Fin</label><input id="nexusEventEnd" type="datetime-local" required></div><div><label>Zona horaria</label><input id="nexusEventTimezone" value="America/Mexico_City"></div><div><label>Prioridad (1–1000)</label><input id="nexusEventPriority" type="number" min="1" max="1000" value="100"></div><div><label>Estado</label><select id="nexusEventStatus"><option value="draft">Borrador</option><option value="scheduled" selected>Programado</option><option value="published">Publicado</option><option value="cancelled">Cancelado</option></select></div><div><label>URL HTTPS (opcional)</label><input id="nexusEventSource" type="url" placeholder="https://…"></div><div><label>Descripción</label><textarea id="nexusEventDescription" rows="3" maxlength="2000"></textarea></div><div class="actions"><button class="btn primary" onclick="nexusModuleCreateThemeEvent()">Guardar evento</button></div></div></div>');
  addView('nexusNotifications','Notificaciones Nexus','Avisos personales sobre fichajes, cartas, solicitudes y actividad de tus equipos.',
  '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleNotifications()">Actualizar</button><span id="nexusNotificationsStatus" class="muted">Consulta tus notificaciones.</span></div><div id="nexusNotificationsList"></div>');
  addView('nexusControl','Administración Nexus','Centro de supervisión de módulos y actividad de la plataforma.',
@@ -34,7 +34,7 @@ function setup(){
  const oldRender=renderAll;renderAll=function(){oldRender();nexusModuleRefresh().catch(e=>console.warn('NEXUS modules:',e));};
  const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  const oldLogout=logout;logout=async function(){await oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
- window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
+ window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
  applyPermissions();nexusRefreshNavGroups();nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
 }
 async function loadNews(){
@@ -142,13 +142,42 @@ async function respondScout(id,accepted){
  catch(e){alert('No se pudo responder: '+(e.message||e));}
 }
 async function loadCalendar(){
+ const adminForm=document.getElementById('nexusCalendarAdmin');if(adminForm)adminForm.style.display=admin()?'':'none';
  msg('nexusCalendarStatus','Consultando agenda…');
- try{const [c,e]=await Promise.all([supabase.from('competitions').select('id,name,competition_type,status,start_date,competition_scope,platform').order('start_date',{ascending:true}).limit(100),supabase.from('nexus_theme_events').select('id,title,theme_key,starts_at,ends_at,timezone,description,status').eq('status','published').gt('ends_at',new Date().toISOString()).order('starts_at',{ascending:true}).limit(100)]);if(c.error)throw c.error;if(e.error)throw e.error;
+ try{const now=new Date().toISOString();let eventQuery=supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,timezone,description,status,source_url,priority').order('starts_at',{ascending:true}).limit(100);if(!admin())eventQuery=eventQuery.eq('status','published').gt('ends_at',now);const [c,e]=await Promise.all([supabase.from('competitions').select('id,name,competition_type,status,start_date,competition_scope,platform').order('start_date',{ascending:true}).limit(100),eventQuery]);if(c.error)throw c.error;if(e.error)throw e.error;
  const ce=document.getElementById('nexusCompetitionCalendar'),te=document.getElementById('nexusThemeCalendar');
  if(ce)ce.innerHTML=(c.data||[]).map(x=>card(x.name,'<p>'+esc(x.competition_type)+' · '+esc(x.competition_scope)+' · '+esc(x.platform)+'</p><small class="muted">'+(x.start_date?new Date(x.start_date).toLocaleString('es-MX'):'Fecha por confirmar')+' · '+esc(x.status)+'</small>','COMPETICIÓN')).join('')||empty('No hay competiciones programadas.');
- if(te)te.innerHTML=(e.data||[]).map(x=>card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>',x.theme_key)).join('')||empty('No hay eventos temáticos publicados.');
+ if(te)te.innerHTML=(e.data||[]).map(x=>{const u=safeUrl(x.source_url);return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>'+(admin()?'<small class="muted">'+esc(x.status)+' · prioridad '+x.priority+'</small>':'')+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Más información</a></p>':''),x.theme_key);}).join('')||empty(admin()?'No hay eventos temáticos registrados.':'No hay eventos temáticos publicados.');
  msg('nexusCalendarStatus',(c.data||[]).length+' competiciones · '+(e.data||[]).length+' eventos temáticos.');
  }catch(e){msg('nexusCalendarStatus','No se pudo cargar el calendario: '+(e.message||e),true);}
+}
+async function createThemeEvent(){
+ if(!admin())return alert('Solo administración puede programar eventos.');
+ try{
+  const u=await user();
+  const event_key=document.getElementById('nexusEventKey').value.trim();
+  const title=document.getElementById('nexusEventTitle').value.trim();
+  const theme_key=document.getElementById('nexusEventTheme').value.trim();
+  const startRaw=document.getElementById('nexusEventStart').value;
+  const endRaw=document.getElementById('nexusEventEnd').value;
+  const timezone=document.getElementById('nexusEventTimezone').value.trim()||'America/Mexico_City';
+  const priority=Number(document.getElementById('nexusEventPriority').value||100);
+  const status=document.getElementById('nexusEventStatus').value;
+  const source_url=safeUrl(document.getElementById('nexusEventSource').value.trim())||null;
+  const description=document.getElementById('nexusEventDescription').value.trim()||null;
+  if(!/^[a-z0-9][a-z0-9_-]{2,79}$/.test(event_key))throw new Error('La clave debe usar minúsculas, números, guiones o guion bajo.');
+  if(title.length<3)throw new Error('El título debe tener al menos 3 caracteres.');
+  if(!/^npl-theme-[a-z0-9-]{2,60}$/.test(theme_key))throw new Error('La clave visual debe comenzar con npl-theme-.');
+  if(!startRaw||!endRaw)throw new Error('Indica fecha de inicio y fin.');
+  const starts_at=new Date(startRaw),ends_at=new Date(endRaw);
+  if(Number.isNaN(starts_at.getTime())||Number.isNaN(ends_at.getTime())||ends_at<=starts_at)throw new Error('La fecha de fin debe ser posterior al inicio.');
+  if(!Number.isInteger(priority)||priority<1||priority>1000)throw new Error('La prioridad debe estar entre 1 y 1000.');
+  if(document.getElementById('nexusEventSource').value.trim()&&!source_url)throw new Error('La URL debe ser HTTPS.');
+  const r=await supabase.from('nexus_theme_events').insert({event_key,title,theme_key,starts_at:starts_at.toISOString(),ends_at:ends_at.toISOString(),timezone,priority,source_url,description,status,created_by:u.id});
+  if(r.error)throw r.error;
+  ['nexusEventKey','nexusEventTitle','nexusEventStart','nexusEventEnd','nexusEventSource','nexusEventDescription'].forEach(id=>document.getElementById(id).value='');
+  await loadCalendar();alert('Evento guardado en Calendario Nexus.');
+ }catch(e){alert('No se pudo guardar el evento: '+(e.message||e));}
 }
 async function loadNotifications(){
  const el=document.getElementById('nexusNotificationsList');if(!signed()){if(el)el.innerHTML=empty('Inicia sesión para ver tus notificaciones.');return;}
