@@ -1,0 +1,142 @@
+/* NEXUS PRO LEAGUE — módulos funcionales adicionales. Sin conexiones de redes sociales. */
+(function(){
+'use strict';
+const ids=['nexusNewsroom','nexusCards','nexusScouting','nexusCalendar','nexusNotifications'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=v=>{try{const u=new URL(String(v||''));return u.protocol==='https:'?u.href:'';}catch(_){return '';}};
+const admin=()=>session?.role==='admin',signed=()=>['player','dt','admin'].includes(session?.role);
+const msg=(id,s,bad)=>{const e=document.getElementById(id);if(e){e.textContent=s;e.classList.toggle('nexus-module-error',!!bad);}};
+const empty=s=>'<div class="empty">'+esc(s)+'</div>';
+const card=(title,body,tag)=>'<article class="card nexus-module-card"><div class="nexus-module-card-head"><b>'+esc(title)+'</b>'+(tag?'<span class="pill">'+esc(tag)+'</span>':'')+'</div>'+body+'</article>';
+const user=async()=>{const r=await supabase.auth.getUser();if(r.error)throw r.error;if(!r.data.user)throw new Error('Inicia sesión para continuar.');return r.data.user;};
+function addView(id,title,sub,html){const main=document.querySelector('#appShell main');if(!main||document.getElementById(id))return;const s=document.createElement('section');s.id=id;s.className='view';s.innerHTML='<h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p>'+html;main.appendChild(s);}
+function setup(){
+ if(typeof supabase==='undefined'||typeof NEXUS_PUBLIC_VIEWS==='undefined')return;
+ const nav=document.getElementById('nav');if(!nav)return;
+ const style=document.createElement('style');style.id='nexus-modules-styles';style.textContent='.nexus-module-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}.nexus-module-card{min-width:0}.nexus-module-card-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.nexus-module-error{color:#ff8795!important}.nexus-player-card{min-height:160px;border:1px solid rgba(220,184,105,.5);background:radial-gradient(circle at 85% 10%,rgba(70,133,190,.25),transparent 42%),linear-gradient(145deg,#15243b,#091321)!important}.nexus-card-rating{font-size:30px;font-weight:900;color:#f5c45e}.nexus-card-position{font-size:23px;font-weight:800;color:#55d7c7}.nexus-notification-unread{border-left:3px solid #f5c45e!important;background:rgba(245,196,94,.07)!important}';document.head.appendChild(style);
+ const group=document.createElement('div');group.id='nexusModulesNav';group.className='nav-group';group.dataset.group='nexus';
+ group.innerHTML='<span class="nav-group-label">UNIVERSO NEXUS</span><button data-view="nexusNewsroom">Newsroom</button><button data-view="nexusCards">Cartas Nexus</button><button data-view="nexusScouting">Scouting</button><button data-view="nexusCalendar">Calendario</button><button data-view="nexusNotifications">Notificaciones</button><button data-view="nexusControl" id="nexusControlNav">Administración Nexus</button>';
+ nav.appendChild(group);group.querySelectorAll('button[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
+ ids.forEach(id=>{if(!NEXUS_PUBLIC_VIEWS.includes(id))NEXUS_PUBLIC_VIEWS.push(id);});
+ group.querySelector('#nexusControlNav').style.display=admin()?'':'none';
+ addView('nexusNewsroom','Nexus Newsroom','Noticias oficiales, comunicados, transmisiones y contenido editorial de NEXUS.',
+ '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleNews()">Actualizar</button><span id="nexusNewsStatus" class="muted">Cargando publicaciones…</span></div><div class="two"><div><h2>Nexus News</h2><div id="nexusNewsList"></div></div><div><h2>Nexus Live & Press Room</h2><div id="nexusMediaList"></div></div></div><div class="card" id="nexusNewsAdmin" style="display:none"><h2>Publicar contenido oficial</h2><p class="muted">Contenido alojado en NEXUS; no conecta cuentas de redes sociales.</p><div class="formgrid"><div><label>Título</label><input id="nexusMediaTitle" maxlength="160"></div><div><label>Tipo</label><select id="nexusMediaType"><option value="article">Noticia / artículo</option><option value="press_release">Comunicado / Press Room</option><option value="highlight">Resumen / destacado</option><option value="live_stream">Transmisión</option></select></div><div><label>URL HTTPS</label><input id="nexusMediaUrl" type="url" placeholder="https://…"></div><div><label>Descripción</label><input id="nexusMediaDescription" maxlength="3000"></div><div><label>Origen</label><select id="nexusMediaProvider"><option value="website">Sitio NEXUS</option><option value="other">Otro enlace web</option></select></div><div class="actions"><button class="btn primary" onclick="nexusModulePublish()">Publicar</button></div></div></div>');
+ addView('nexusCards','Cartas Nexus','Colección de futbolistas, ediciones temáticas, sobres y galería personal.',
+ '<div class="grid"><div class="card"><div class="eyebrow">MI SALDO</div><h2 id="nexusCardBalance">—</h2><small class="muted">Créditos Nexus</small></div><div class="card"><div class="eyebrow">MI COLECCIÓN</div><h2 id="nexusCardOwned">—</h2><small class="muted">Cartas en tu galería</small></div><div class="card"><div class="eyebrow">EDICIONES ACTIVAS</div><h2 id="nexusCardEditionCount">—</h2></div></div><div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleCards()">Actualizar</button><span id="nexusCardsStatus" class="muted">Cargando cartas…</span></div><h2>Ediciones y sobres</h2><div id="nexusPacksList" class="grid"></div><h2>Galería de cartas</h2><div id="nexusCardGallery" class="grid"></div><h2>Mi inventario</h2><div id="nexusCardInventory"></div>');
+ addView('nexusScouting','Nexus Scouting','Descubre talento, publica tu disponibilidad y recibe solicitudes de equipos.',
+ '<div class="two"><div class="card"><h2>Mi ficha de scouting</h2><div class="formgrid"><div><label>Posición</label><select id="nexusScoutPosition"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div><div><label>Plataforma</label><select id="nexusScoutPlatform"><option value="crossplay">Crossplay</option><option value="playstation">PlayStation</option><option value="xbox">Xbox</option><option value="pc">PC</option></select></div><div><label>Disponibilidad</label><select id="nexusScoutAvailability"><option value="available">Disponible</option><option value="weekends">Fines de semana</option><option value="evenings">Noches</option><option value="trial_only">Solo pruebas</option></select></div><div><label>Nivel / experiencia</label><input id="nexusScoutLevel" maxlength="120"></div><div class="wide"><label>Descripción</label><textarea id="nexusScoutBio" maxlength="1000" rows="3"></textarea></div><div class="actions"><button class="btn primary" onclick="nexusModuleSaveScout()">Guardar ficha</button><span id="nexusScoutOwnStatus" class="muted"></span></div></div></div><div><h2>Jugadores disponibles</h2><div id="nexusScoutDirectory"></div></div></div><div class="card"><h2>Solicitudes de scouting</h2><div id="nexusScoutRequests"></div></div>');
+ addView('nexusCalendar','Calendario Nexus','Fechas de competiciones, jornadas y eventos temáticos oficiales.',
+ '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleCalendar()">Actualizar</button><span id="nexusCalendarStatus" class="muted">Cargando agenda…</span></div><div class="two"><div><h2>Competiciones</h2><div id="nexusCompetitionCalendar"></div></div><div><h2>Eventos Nexus</h2><div id="nexusThemeCalendar"></div></div></div>');
+ addView('nexusNotifications','Notificaciones Nexus','Avisos personales sobre fichajes, cartas, solicitudes y actividad de tus equipos.',
+ '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleNotifications()">Actualizar</button><span id="nexusNotificationsStatus" class="muted">Consulta tus notificaciones.</span></div><div id="nexusNotificationsList"></div>');
+ addView('nexusControl','Administración Nexus','Centro de supervisión de módulos y actividad de la plataforma.',
+ '<div class="notice">Centro exclusivo de administración. Las operaciones sensibles siguen protegidas por Supabase.</div><div class="grid" id="nexusAdminMetrics"></div><div class="card"><h2>Competiciones registradas</h2><div id="nexusAdminCompetitions"></div></div><div class="card"><h2>Estado de módulos</h2><div id="nexusAdminModules"></div></div>');
+ const oldRender=renderAll;renderAll=function(){oldRender();nexusModuleRefresh().catch(e=>console.warn('NEXUS modules:',e));};
+ const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
+ const oldLogout=logout;logout=function(){oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display='none';};
+ window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
+ nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
+}
+async function loadNews(){
+ msg('nexusNewsStatus','Consultando publicaciones…');
+ try{
+  const [n,m]=await Promise.all([supabase.from('competition_announcements').select('id,title,body,announcement_type,pinned,created_at,competition_id').eq('published',true).order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(30),supabase.from('competition_media').select('id,media_type,provider,title,description,url,created_at').eq('published',true).order('created_at',{ascending:false}).limit(30)]);
+  if(n.error)throw n.error;if(m.error)throw m.error;
+  const ne=document.getElementById('nexusNewsList'),me=document.getElementById('nexusMediaList');
+  if(ne)ne.innerHTML=(n.data||[]).map(x=>card(x.title,'<p>'+esc(x.body)+'</p><small class="muted">'+esc(x.announcement_type)+' · '+new Date(x.created_at).toLocaleDateString('es-MX')+'</small>',x.pinned?'FIJADO':'')).join('')||empty('Todavía no hay comunicados publicados.');
+  if(me)me.innerHTML=(m.data||[]).map(x=>{const u=safeUrl(x.url);return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+esc(x.media_type)+' · '+esc(x.provider)+'</small>'+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Abrir contenido</a></p>':''),x.media_type.replace('_',' ').toUpperCase());}).join('')||empty('No hay contenido multimedia publicado.');
+  const a=document.getElementById('nexusNewsAdmin');if(a)a.style.display=admin()?'':'none';
+  msg('nexusNewsStatus',(n.data||[]).length+' comunicados · '+(m.data||[]).length+' publicaciones multimedia.');
+ }catch(e){msg('nexusNewsStatus','No se pudo cargar el Newsroom: '+(e.message||e),true);}
+}
+async function publishMedia(){
+ if(!admin())return alert('Solo administración puede publicar contenido.');
+ try{
+  const u=await user(),title=document.getElementById('nexusMediaTitle').value.trim(),url=safeUrl(document.getElementById('nexusMediaUrl').value.trim());
+  const description=document.getElementById('nexusMediaDescription').value.trim()||null,media_type=document.getElementById('nexusMediaType').value,provider=document.getElementById('nexusMediaProvider').value;
+  if(title.length<3)throw new Error('El título debe tener al menos 3 caracteres.');if(!url)throw new Error('La dirección debe ser una URL HTTPS válida.');
+  const r=await supabase.from('competition_media').insert({created_by:u.id,media_type,provider,title,description,url,published:true});if(r.error)throw r.error;
+  ['nexusMediaTitle','nexusMediaUrl','nexusMediaDescription'].forEach(id=>document.getElementById(id).value='');await loadNews();alert('Contenido publicado en Nexus Newsroom.');
+ }catch(e){alert('No se pudo publicar: '+(e.message||e));}
+}
+async function loadCards(){
+ msg('nexusCardsStatus','Cargando ediciones y cartas…');
+ try{
+  const [ed,pk,ca]=await Promise.all([supabase.from('nexus_card_editions').select('id,title,theme_key,description,status').in('status',['active','scheduled']).limit(60),supabase.from('nexus_card_packs').select('id,edition_id,name,description,price_credits,cards_per_pack,is_active').eq('is_active',true).limit(60),supabase.from('nexus_player_cards').select('id,profile_id,edition_id,card_code,edition_title_snapshot,theme_key_snapshot,card_type,rarity,overall,position,stats,is_active').eq('is_active',true).order('overall',{ascending:false}).limit(120)]);
+  for(const r of [ed,pk,ca])if(r.error)throw r.error;
+  const em=new Map((ed.data||[]).map(x=>[x.id,x])),profiles=[...new Set((ca.data||[]).map(x=>x.profile_id).filter(Boolean))];
+  const d=profiles.length?await supabase.from('public_player_directory').select('*').in('id',profiles):{data:[],error:null};if(d.error)throw d.error;const names=new Map((d.data||[]).map(x=>[x.id,x.gamertag]));
+  const pe=document.getElementById('nexusPacksList'),ge=document.getElementById('nexusCardGallery');
+  if(pe)pe.innerHTML=(pk.data||[]).map(x=>card(x.name,'<p>'+esc(x.description||em.get(x.edition_id)?.title||'Sobre Nexus')+'</p><small class="muted">'+x.cards_per_pack+' cartas · '+x.price_credits+' créditos · '+esc(em.get(x.edition_id)?.title||'Edición')+'</small><p><button class="btn primary" onclick="nexusModuleOpenPack(\''+x.id+'\')" '+(signed()?'':'disabled')+'>Abrir sobre</button></p>',em.get(x.edition_id)?.theme_key||'NEXUS')).join('')||empty('No hay sobres activos.');
+  if(ge)ge.innerHTML=(ca.data||[]).map(x=>'<article class="card nexus-player-card"><div class="nexus-card-rating">'+(x.overall||'—')+'</div><div class="eyebrow">'+esc(x.rarity)+' · '+esc(x.card_type)+'</div><h3>'+esc(names.get(x.profile_id)||'Jugador NEXUS')+'</h3><div class="nexus-card-position">'+esc(x.position)+'</div><b>'+esc(x.card_code)+'</b><small class="muted">'+esc(x.edition_title_snapshot)+'</small></article>').join('')||empty('Las cartas aparecerán aquí cuando haya ediciones activas.');
+  let balance=0,inv=[];
+  if(signed()){const u=await user();const [w,i]=await Promise.all([supabase.from('nexus_card_wallets').select('balance').eq('profile_id',u.id).maybeSingle(),supabase.from('nexus_card_inventory').select('id,player_card_id,acquired_via,acquired_at,status').eq('owner_profile_id',u.id).eq('status','owned').order('acquired_at',{ascending:false}).limit(100)]);if(w.error)throw w.error;if(i.error)throw i.error;balance=w.data?.balance||0;inv=i.data||[];}
+  document.getElementById('nexusCardBalance').textContent=signed()?Number(balance).toLocaleString('es-MX'):'Inicia sesión';document.getElementById('nexusCardOwned').textContent=signed()?inv.length:'—';document.getElementById('nexusCardEditionCount').textContent=(ed.data||[]).length;
+  const ie=document.getElementById('nexusCardInventory'),cids=[...new Set(inv.map(x=>x.player_card_id))],mine=cids.length?await supabase.from('nexus_player_cards').select('id,card_code,card_type,rarity,overall,position,edition_title_snapshot').in('id',cids):{data:[],error:null};if(mine.error)throw mine.error;const mm=new Map((mine.data||[]).map(x=>[x.id,x]));
+  if(ie)ie.innerHTML=signed()?inv.map(x=>{const c=mm.get(x.player_card_id);return '<div class="player"><div><b>'+esc(c?.card_code||'Carta')+'</b><small>'+esc(c?.edition_title_snapshot||'Edición')+' · '+esc(c?.rarity||'')+'</small></div><span class="pill">'+esc(c?.overall||'—')+' · '+esc(c?.position||'')+'</span></div>';}).join('')||empty('Todavía no tienes cartas.'):empty('Inicia sesión para consultar tu colección.');
+  msg('nexusCardsStatus',(ca.data||[]).length+' cartas en catálogo · '+(pk.data||[]).length+' sobres activos.');
+ }catch(e){msg('nexusCardsStatus','No se pudo cargar Cartas Nexus: '+(e.message||e),true);}
+}
+async function openPack(id){
+ if(!signed())return alert('Inicia sesión para abrir sobres.');if(!confirm('¿Confirmas que deseas abrir este sobre? Se descontarán los créditos correspondientes.'))return;
+ try{const r=await supabase.rpc('nexus_open_card_pack',{p_pack_id:id});if(r.error)throw r.error;alert('¡Sobre abierto! Recibiste '+(Array.isArray(r.data)?r.data.length:0)+' carta(s).');await loadCards();}
+ catch(e){alert('No se pudo abrir el sobre: '+(e.message||e));}
+}
+async function loadScouting(){
+ const de=document.getElementById('nexusScoutDirectory'),re=document.getElementById('nexusScoutRequests');
+ try{
+  const r=await supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,level_note,bio,status,updated_at').eq('status','active').order('updated_at',{ascending:false}).limit(100);if(r.error)throw r.error;
+  const ids=[...new Set((r.data||[]).map(x=>x.profile_id))],p=ids.length?await supabase.from('public_player_directory').select('*').in('id',ids):{data:[],error:null};if(p.error)throw p.error;const nm=new Map((p.data||[]).map(x=>[x.id,x.gamertag]));
+  if(de)de.innerHTML=(r.data||[]).map(x=>card(nm.get(x.profile_id)||'Jugador','<p>'+esc(x.position)+' · '+esc(x.platform)+' · '+esc(x.availability)+'</p><p>'+esc(x.level_note||'')+'</p><p>'+esc(x.bio||'')+'</p><button class="btn small" onclick="nexusModuleRequestScout(\''+x.id+'\')" '+(signed()?'':'disabled')+'>Solicitar prueba</button>','SCOUTING')).join('')||empty('Todavía no hay jugadores disponibles en scouting.');
+  if(signed()){
+   const u=await user(),own=await supabase.from('scouting_profiles').select('*').eq('profile_id',u.id).maybeSingle();if(own.error)throw own.error;
+   if(own.data){document.getElementById('nexusScoutPosition').value=own.data.position;document.getElementById('nexusScoutPlatform').value=own.data.platform;document.getElementById('nexusScoutAvailability').value=own.data.availability;document.getElementById('nexusScoutLevel').value=own.data.level_note||'';document.getElementById('nexusScoutBio').value=own.data.bio||'';}
+   const q=await supabase.from('scouting_requests').select('id,message,status,response,created_at').order('created_at',{ascending:false}).limit(50);if(q.error)throw q.error;
+   if(re)re.innerHTML=(q.data||[]).map(x=>'<div class="player"><div><b>'+esc(x.status.toUpperCase())+'</b><small>'+esc(x.message)+'</small>'+(x.response?'<small>'+esc(x.response)+'</small>':'')+'</div><span class="pill">'+new Date(x.created_at).toLocaleDateString('es-MX')+'</span></div>').join('')||empty('No hay solicitudes relacionadas con tu perfil.');
+  }else if(re)re.innerHTML=empty('Inicia sesión para consultar tus solicitudes.');
+ }catch(e){if(de)de.innerHTML=empty('No se pudo cargar scouting: '+(e.message||e));}
+}
+async function saveScout(){
+ try{const u=await user(),payload={profile_id:u.id,position:document.getElementById('nexusScoutPosition').value,platform:document.getElementById('nexusScoutPlatform').value,availability:document.getElementById('nexusScoutAvailability').value,level_note:document.getElementById('nexusScoutLevel').value.trim()||null,bio:document.getElementById('nexusScoutBio').value.trim()||null,status:'active',updated_at:new Date().toISOString()};const r=await supabase.from('scouting_profiles').upsert(payload,{onConflict:'profile_id'});if(r.error)throw r.error;msg('nexusScoutOwnStatus','Ficha guardada.');await loadScouting();}
+ catch(e){msg('nexusScoutOwnStatus','No se pudo guardar: '+(e.message||e),true);}
+}
+async function requestScout(id){
+ if(!signed())return alert('Inicia sesión como DT para enviar solicitudes.');
+ try{const u=await user(),t=await supabase.from('team_members').select('team_id,membership_role').eq('profile_id',u.id).in('membership_role',['head_coach','co_coach','coach','dt']);if(t.error)throw t.error;const teams=[...new Set((t.data||[]).map(x=>x.team_id))];if(!teams.length)throw new Error('Tu cuenta no tiene un equipo con permisos de DT.');
+ let tid=teams[0];if(teams.length>1){const list=teams.map(x=>x+' — '+(db.teams.find(y=>y.id===x)?.name||'Equipo')).join('\\n');tid=prompt('Selecciona el ID del equipo:\\n'+list,tid);if(!tid)return;if(!teams.includes(tid))throw new Error('Equipo no válido.');}
+ const message=prompt('Mensaje para el jugador (mínimo 5 caracteres):','Nos interesa invitarte a una prueba con nuestro equipo.');if(!message)return;const r=await supabase.from('scouting_requests').insert({scouting_profile_id:id,team_id:tid,requested_by:u.id,message:message.trim(),status:'pending'});if(r.error)throw r.error;alert('Solicitud enviada.');await loadScouting();}
+ catch(e){alert('No se pudo enviar la solicitud: '+(e.message||e));}
+}
+async function loadCalendar(){
+ msg('nexusCalendarStatus','Consultando agenda…');
+ try{const [c,e]=await Promise.all([supabase.from('competitions').select('id,name,competition_type,status,start_date,competition_scope,platform').order('start_date',{ascending:true}).limit(100),supabase.from('nexus_theme_events').select('id,title,theme_key,starts_at,ends_at,timezone,description,status').eq('status','published').gt('ends_at',new Date().toISOString()).order('starts_at',{ascending:true}).limit(100)]);if(c.error)throw c.error;if(e.error)throw e.error;
+ const ce=document.getElementById('nexusCompetitionCalendar'),te=document.getElementById('nexusThemeCalendar');
+ if(ce)ce.innerHTML=(c.data||[]).map(x=>card(x.name,'<p>'+esc(x.competition_type)+' · '+esc(x.competition_scope)+' · '+esc(x.platform)+'</p><small class="muted">'+(x.start_date?new Date(x.start_date).toLocaleString('es-MX'):'Fecha por confirmar')+' · '+esc(x.status)+'</small>','COMPETICIÓN')).join('')||empty('No hay competiciones programadas.');
+ if(te)te.innerHTML=(e.data||[]).map(x=>card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>',x.theme_key)).join('')||empty('No hay eventos temáticos publicados.');
+ msg('nexusCalendarStatus',(c.data||[]).length+' competiciones · '+(e.data||[]).length+' eventos temáticos.');
+ }catch(e){msg('nexusCalendarStatus','No se pudo cargar el calendario: '+(e.message||e),true);}
+}
+async function loadNotifications(){
+ const el=document.getElementById('nexusNotificationsList');if(!signed()){if(el)el.innerHTML=empty('Inicia sesión para ver tus notificaciones.');return;}
+ msg('nexusNotificationsStatus','Cargando notificaciones…');
+ try{const u=await user(),r=await supabase.from('notifications').select('id,notification_type,title,body,href,read_at,created_at').eq('profile_id',u.id).order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;
+ if(el)el.innerHTML=(r.data||[]).map(x=>'<div class="player '+(x.read_at?'':'nexus-notification-unread')+'"><div><b>'+esc(x.title)+'</b><small>'+esc(x.body)+'</small><small>'+new Date(x.created_at).toLocaleString('es-MX')+'</small></div>'+(x.read_at?'<span class="pill">Leída</span>':'<button class="btn small" onclick="nexusModuleMarkRead(\''+x.id+'\')">Marcar leída</button>')+'</div>').join('')||empty('No tienes notificaciones.');
+ msg('nexusNotificationsStatus',(r.data||[]).filter(x=>!x.read_at).length+' sin leer.');
+ }catch(e){msg('nexusNotificationsStatus','No se pudieron cargar las notificaciones: '+(e.message||e),true);}
+}
+async function markRead(id){try{const u=await user(),r=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('profile_id',u.id);if(r.error)throw r.error;await loadNotifications();}catch(e){alert('No se pudo actualizar: '+(e.message||e));}}
+async function loadControl(){
+ if(!admin())return;const me=document.getElementById('nexusAdminMetrics'),co=document.getElementById('nexusAdminCompetitions'),mo=document.getElementById('nexusAdminModules');if(me)me.innerHTML=card('Sincronización','Consultando base de datos…');
+ try{const names=['profiles','teams','competitions','matches','competition_announcements','competition_media','nexus_player_cards','scouting_profiles','notifications'],rs=await Promise.all(names.map(n=>supabase.from(n).select('*',{count:'exact',head:true})));rs.forEach(x=>{if(x.error)throw x.error;});
+ if(me)me.innerHTML=names.map((n,i)=>card(n.replaceAll('_',' '),'<h2>'+(rs[i].count??0)+'</h2>','REGISTROS')).join('');
+ const c=await supabase.from('competitions').select('id,name,competition_type,status,start_date').order('created_at',{ascending:false}).limit(50);if(c.error)throw c.error;
+ if(co)co.innerHTML=(c.data||[]).map(x=>'<div class="player"><div><b>'+esc(x.name)+'</b><small>'+esc(x.competition_type)+' · '+esc(x.status)+'</small></div><span class="pill">'+(x.start_date?new Date(x.start_date).toLocaleDateString('es-MX'):'Sin fecha')+'</span></div>').join('')||empty('Todavía no hay competiciones registradas.');
+ if(mo)mo.innerHTML=[['Liga Nexus','Ligas, jornadas y clasificación'],['Draft Nexus','Registro, orden y selecciones'],['Mercado de Fichajes Nexus','Transferencias y agentes libres'],['Cartas Nexus','Ediciones, sobres y colección'],['Nexus Newsroom','Noticias y contenido editorial'],['Nexus Scouting','Perfiles y pruebas'],['Calendario Nexus','Competiciones y eventos'],['Administración Nexus','Usuarios, permisos y supervisión']].map(x=>'<div class="player"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div><span class="pill">Módulo</span></div>').join('');
+ }catch(e){if(me)me.innerHTML=empty('No se pudo consultar el estado: '+(e.message||e));}
+}
+async function nexusModuleRefresh(force){
+ const id=document.querySelector('#appShell main .view.active')?.id;
+ if(id==='nexusNewsroom')await loadNews();if(id==='nexusCards')await loadCards();if(id==='nexusScouting')await loadScouting();if(id==='nexusCalendar')await loadCalendar();if(id==='nexusNotifications')await loadNotifications();if(id==='nexusControl')await loadControl();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
+})();
