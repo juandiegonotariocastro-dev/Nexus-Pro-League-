@@ -91,6 +91,9 @@ CREATE POLICY nexus_league_seasons_admin_delete
   ON public.nexus_league_seasons FOR DELETE TO authenticated
   USING ((SELECT private.is_nexus_admin()));
 
+GRANT SELECT ON public.nexus_league_seasons TO anon,authenticated;
+GRANT INSERT,UPDATE,DELETE ON public.nexus_league_seasons TO authenticated;
+
 DROP POLICY IF EXISTS competition_entries_insert_access ON public.competition_entries;
 CREATE POLICY competition_entries_insert_access
   ON public.competition_entries FOR INSERT TO authenticated
@@ -110,6 +113,7 @@ CREATE POLICY competition_entries_insert_access
           AND c.status='registration'
           AND ls.status='registration'
       )
+      AND EXISTS (SELECT 1 FROM public.teams t WHERE t.id=competition_entries.team_id AND t.approval_status='approved')
     )
   );
 
@@ -200,11 +204,13 @@ BEGIN
   END IF;
   UPDATE public.competition_entries e
   SET status=p_status
-  FROM public.competitions c
+  FROM public.competitions c, public.teams t
   WHERE e.id=p_entry_id
     AND c.id=e.competition_id
+    AND t.id=e.team_id
     AND c.nexus_league_key IS NOT NULL
-    AND e.season_id IS NOT NULL;
+    AND e.season_id IS NOT NULL
+    AND (p_status <> 'confirmed' OR t.approval_status='approved');
   IF NOT FOUND THEN RAISE EXCEPTION 'No se encontró la inscripción de liga.'; END IF;
   RETURN true;
 END;
