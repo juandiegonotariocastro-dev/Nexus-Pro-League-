@@ -104,12 +104,14 @@ async function renderSelected(){
   const seasonStandings=(standings.data||[]).filter(x=>x.season_id===activeSeason.season_id);
   const seasonRounds=(playoffs.data||[]).filter(x=>x.season_id===activeSeason.season_id).sort((a,b)=>a.round_number-b.round_number);
   const entryHtml=seasonEntries.map(e=>{const t=teamMap.get(e.team_id);return '<div class="player"><div><b>'+esc(t?.name||'Equipo')+'</b><small>'+esc(statusLabel(e.status))+(t?.approval_status==='pending'?' · Club pendiente de aprobación':'')+'</small></div>'+(admin()&&activeSeason.status==='registration'&&e.status==='registered'?'<button class="btn small primary" data-entry-confirm="'+e.id+'">Confirmar</button>':'')+'</div>';}).join('')||'<div class="nexus-league-empty">Aún no hay equipos inscritos en esta temporada.</div>';
-  const [playerStatsRes,playerDirectoryRes]=await Promise.all([
-   supabase.from('player_match_stats').select('player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def').eq('season_id',activeSeason.season_id),
-   supabase.from('public_player_directory').select('id,gamertag,primary_position,team_id,team_name,jersey_number,avatar_url')
+  const leagueMatchIds=(allMatchesRes.data||[]).filter(m=>m.season_id===activeSeason.season_id).map(m=>m.id);
+  const [playerStatsRes,playerDirectoryRes,lineupsRes,reportsRes]=await Promise.all([
+   leagueMatchIds.length?supabase.from('player_match_stats').select('match_id,player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def').in('match_id',leagueMatchIds):Promise.resolve({data:[],error:null}),
+   supabase.from('public_player_directory').select('id,gamertag,primary_position,team_id,team_name,jersey_number,avatar_url'),
+   leagueMatchIds.length?supabase.from('match_team_lineups').select('match_id,team_id,formation_name,slots').in('match_id',leagueMatchIds):Promise.resolve({data:[],error:null}),
+   leagueMatchIds.length?supabase.from('match_team_reports').select('match_id,team_id,player_stats,evidence_files,status').in('match_id',leagueMatchIds):Promise.resolve({data:[],error:null})
   ]);
-  if(playerStatsRes.error)throw playerStatsRes.error;
-  if(playerDirectoryRes.error)throw playerDirectoryRes.error;
+  for(const q of [playerStatsRes,playerDirectoryRes,lineupsRes,reportsRes])if(q.error)throw q.error;
   const directoryRows=playerDirectoryRes.data||[];
   const directoryMap=new Map(directoryRows.map(p=>[p.id,p]));
   const enrolledTeamIds=new Set(seasonEntries.filter(e=>['confirmed','registered'].includes(e.status)).map(e=>e.team_id));
@@ -124,6 +126,23 @@ async function renderSelected(){
    old.goals+=Number(row.goals||0);old.assists+=Number(row.assists||0);old.mvps+=row.mvp?1:0;old.gk+=Number(row.clean_sheets_gk||0);old.def+=Number(row.clean_sheets_def||0);playerTotals.set(row.player_id,old);
   });
   const playerRows=[...playerTotals.values()];
+  const lineupRows=lineupsRes.data||[],reportRows=reportsRes.data||[];
+  const matchAppearancesHtml=(allMatchesRes.data||[]).filter(m=>m.season_id===activeSeason.season_id&&(m.status==='finished'||lineupRows.some(l=>l.match_id===m.id))).sort((a,b)=>(a.match_number||0)-(b.match_number||0)).map(m=>{
+   const home=teamMap.get(m.home_team_id),away=teamMap.get(m.away_team_id);
+   const sideHtml=teamId=>{
+    const lineup=lineupRows.find(l=>l.match_id===m.id&&l.team_id===teamId);
+    const report=reportRows.find(r=>r.match_id===m.id&&r.team_id===teamId);
+    const stats=Array.isArray(report?.player_stats)?report.player_stats:[];
+    const players=(Array.isArray(lineup?.slots)?lineup.slots:[]).filter(slot=>slot.played!==false).map(slot=>{
+     const p=directoryMap.get(slot.player_id),st=stats.find(x=>x.player_id===slot.player_id)||{};
+     if(!p)return '';
+     return '<li><b>'+esc(p.gamertag||'Jugador')+'</b> · '+esc(slot.position_code||p.primary_position||'—')+(Number(st.goals)?' · '+st.goals+' G':'')+(Number(st.assists)?' · '+st.assists+' A':'')+(st.mvp?' · MVP':'')+'</li>';
+    }).join('');
+    const files=Array.isArray(report?.evidence_files)?report.evidence_files:[];
+    return '<div><b>'+esc(teamMap.get(teamId)?.name||'Equipo')+'</b><ul>'+(players||'<li>Sin alineación publicada</li>')+'</ul>'+(files.length?'<small>Evidencias: '+files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver archivo')+'</a>').join(' · ')+'</small>':'')+'</div>';
+   };
+   return '<details class="nexus-league-fixture"><summary><b>'+esc(home?.name||'Local')+' '+(m.status==='finished'?m.home_goals+' - '+m.away_goals:'vs')+' '+esc(away?.name||'Visitante')+'</b></summary><div class="nexus-league-player-grid">'+sideHtml(m.home_team_id)+sideHtml(m.away_team_id)+'</div></details>';
+  }).join('');
   const leaderTable=(title,key,filter=()=>true)=>{const rows=playerRows.filter(p=>filter(p)&&p[key]>0).sort((a,b)=>b[key]-a[key]||a.name.localeCompare(b.name,'es'));return '<section class="nexus-league-block"><h3>'+title+'</h3>'+(rows.length?'<div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Jugador</th><th>Pos.</th><th>Equipo</th><th>Total</th></tr></thead><tbody>'+rows.slice(0,(typeof session!=='undefined'&&['admin','dt'].includes(session?.role)?rows.length:3)).map((p,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.position||'—')+'</td><td>'+esc(p.team)+'</td><td><b>'+p[key]+'</b></td></tr>').join('')+'</tbody></table></div>':'<div class="nexus-league-empty">Las estadísticas aparecerán cuando se registren resultados y actuaciones de esta temporada.</div>')+'</section>';};
   const goalsLeaders=leaderTable('Goleadores','goals');
   const assistLeaders=leaderTable('Asistidores','assists');
@@ -140,7 +159,7 @@ async function renderSelected(){
    '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+adminAddHtml+entryHtml+'</div>'+
    enrolledPlayersHtml+'<div class="nexus-league-block"><h3>Clasificación · '+(typeof session!=='undefined'&&['admin','dt'].includes(session?.role)?'tabla completa':'primeros lugares')+'</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
    '<div class="nexus-league-block"><h3>Estadísticas individuales</h3>'+goalsLeaders+assistLeaders+mvpLeaders+gkLeaders+defLeaders+'</div>'+
-   '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
+   '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+(matchAppearancesHtml?'<div class="nexus-league-block"><h3>Alineaciones y jugadores que participaron</h3>'+matchAppearancesHtml+'</div>':'')+
    '<div class="nexus-league-block"><h3>Fases finales y palmarés</h3>'+playoffHtml+'</div>';
   $('nexusLeagueSeasonSelect').addEventListener('change',()=>{selectedSeasonId=$('nexusLeagueSeasonSelect').value;renderSelected();});
   panel.querySelectorAll('[data-entry-confirm]').forEach(b=>b.addEventListener('click',()=>confirmEntry(b.dataset.entryConfirm)));
