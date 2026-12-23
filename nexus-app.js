@@ -1018,14 +1018,95 @@ function weekScore(p,st){const group=positionGroup(p.pos);const attacking=(Numbe
 function positionGroup(pos){pos=String(pos||'').toUpperCase();if(pos==='PO')return'GK';if(['DFC','LI','LD'].includes(pos))return'DEF';if(['MCD','MC','MCO','MI','MD'].includes(pos))return'MID';return'FWD';}
 function buildAutomaticTeam(round,season){const entries=db.matchStats.filter(x=>x.round===round&&x.season===season);const byPlayer=new Map();for(const st of entries){const p=db.players.find(x=>x.id===st.playerId);if(!p)continue;let a=byPlayer.get(p.id)||{player:p,goals:0,assists:0,score:0,mvp:false,cleanSheets:0,ratingBonus:0};a.goals+=Number(st.goals)||0;a.assists+=Number(st.assists)||0;a.cleanSheets+=Number(st.cleanSheets)||0;a.ratingBonus=Math.max(a.ratingBonus,Number(st.ratingBonus)||0);a.mvp=a.mvp||!!st.mvp;byPlayer.set(p.id,a);}const candidates=[...byPlayer.values()].map(x=>({...x,score:weekScore(x.player,x)}));const choose=(group,n)=>candidates.filter(x=>positionGroup(x.player.pos)===group).sort((a,b)=>b.score-a.score||b.goals-a.goals||b.assists-a.assists).slice(0,n);let selected=[...choose('GK',1),...choose('DEF',4),...choose('MID',3),...choose('FWD',3)];if(selected.length<11){const used=new Set(selected.map(x=>x.player.id));selected=[...selected,...candidates.filter(x=>!used.has(x.player.id)).sort((a,b)=>b.score-a.score||b.goals-a.goals||b.assists-a.assists).slice(0,11-selected.length)];}return selected.map(x=>({playerId:x.player.id,name:x.player.name,pos:x.player.pos,team:db.teams.find(t=>t.id===x.player.team)?.name||'Agente libre',score:x.score,goals:x.goals,assists:x.assists,mvp:!!x.mvp,cleanSheets:x.cleanSheets||0}));}
 async function renderRelampagos(){
- const picker=$('relampTeamPicker');if(picker)picker.innerHTML=db.teams.map(t=>`<label class="player"><input type="checkbox" class="relamp-team-check" value="${t.id}" style="width:auto"> ${esc(t.name)}</label>`).join('')||'<div class="empty">Primero registra equipos.</div>';
- const list=$('relampCompetitionList');if(!list)return;list.textContent='Consultando Supabase…';
- try{const {data,error}=await supabase.from('competitions').select('id,name,competition_type,status,start_date,season_id,group_matches').in('competition_type',['night_session','midnight_session']).order('created_at',{ascending:false});if(error)throw error;
- if(!data?.length){list.innerHTML='<div class="empty">Todavía no hay Night Session ni Midnight Session registradas.</div>';return;}
- const ids=data.map(x=>x.id);const [entries,groups,matches]=await Promise.all([supabase.from('competition_entries').select('competition_id,team_id,status').in('competition_id',ids),supabase.from('competition_groups').select('id,competition_id,group_name').in('competition_id',ids),supabase.from('matches').select('id,competition_id,competition_group_id,competition_round_id,home_team_id,away_team_id,home_goals,away_goals,status').in('competition_id',ids)]);for(const r of [entries,groups,matches])if(r.error)throw r.error;const groupIds=(groups.data||[]).map(g=>g.id);const groupTeams=groupIds.length?await supabase.from('competition_group_teams').select('group_id,team_id').in('group_id',groupIds):{data:[],error:null};if(groupTeams.error)throw groupTeams.error;const rounds=await supabase.from('competition_rounds').select('id,competition_id,round_number,round_name,status').in('competition_id',ids);if(rounds.error)throw rounds.error;const roundNames=new Map((rounds.data||[]).map(r=>[r.id,r.round_name]));
- const teamNames=new Map(db.teams.map(t=>[t.id,t.name]));
- list.innerHTML=data.map(c=>{const es=(entries.data||[]).filter(e=>e.competition_id===c.id),gs=(groups.data||[]).filter(g=>g.competition_id===c.id),ms=(matches.data||[]).filter(m=>m.competition_id===c.id),played=ms.filter(m=>m.status==='finished').length;const label=c.competition_type==='night_session'?'NIGHT SESSION':'MIDNIGHT SESSION';const eventTime=c.competition_type==='night_session'?'21:00 horas de México':'23:00 horas de México';const groupHtml=gs.map(g=>{const idsIn=(groupTeams.data||[]).filter(x=>x.group_id===g.id).map(x=>x.team_id);const rows=new Map(idsIn.map(id=>[id,{id,name:teamNames.get(id)||'Equipo',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0}]));for(const m of ms.filter(x=>x.status==='finished'&&idsIn.includes(x.home_team_id)&&idsIn.includes(x.away_team_id))){const h=rows.get(m.home_team_id),a=rows.get(m.away_team_id);if(!h||!a)continue;h.pj++;a.pj++;h.gf+=m.home_goals;h.gc+=m.away_goals;a.gf+=m.away_goals;a.gc+=m.home_goals;if(m.home_goals>m.away_goals){h.g++;h.pts+=3;a.p++;}else if(m.home_goals<m.away_goals){a.g++;a.pts+=3;h.p++;}else{h.e++;a.e++;h.pts++;a.pts++;}}const table=[...rows.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf);return `<div class="card"><h3>${esc(g.group_name)}</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th></tr></thead><tbody>${table.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.name)}</td><td>${t.pj}</td><td>${t.g}</td><td>${t.e}</td><td>${t.p}</td><td>${t.gf}</td><td>${t.gc}</td><td><b>${t.pts}</b></td></tr>`).join('')}</tbody></table></div></div>`}).join('');const matchHtml=ms.map(m=>'<div class="player"><div><b>'+esc(roundNames.get(m.competition_round_id)||'Jornada')+' · '+esc(teamNames.get(m.home_team_id)||'Equipo')+' '+(m.status==='finished'?m.home_goals+' - '+m.away_goals:'vs')+' '+esc(teamNames.get(m.away_team_id)||'Equipo')+'</b><small>'+(m.status==='finished'?'Finalizado · resultado confirmado':'Pendiente de las actas de ambos DT')+'</small></div></div>').join('');return `<div class="card"><div class="row"><div><b>${esc(c.name)} · ${label}</b><small>${es.length} equipos · ${gs.length} grupos · ${played}/${ms.length} partidos finalizados · Horario oficial: ${eventTime} · ${c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha pendiente'}</small></div><span class="pill">${esc(c.status)}</span></div>${groupHtml}${matchHtml}</div>`}).join('');
+ const list=$('relampCompetitionList');if(!list)return;
+ const admin=session?.role==='admin';
+ const dt=session?.role==='dt'&&!!playerSessionId;
+ const createPanel=$('relampAdminCreate');if(createPanel)createPanel.style.display=admin?'':'none';
+ list.textContent='Consultando Supabase…';
+ try{
+  const {data,error}=await supabase.from('competitions').select('id,name,competition_type,status,start_date,season_id,group_matches').in('competition_type',['night_session','midnight_session']).order('created_at',{ascending:false});
+  if(error)throw error;
+  if(!data?.length){list.innerHTML='<div class="empty">Todavía no hay Night Session ni Midnight Session creadas. Administración podrá abrir la inscripción.</div>';return;}
+  const ids=data.map(x=>x.id);
+  const [entries,groups,matches]=await Promise.all([
+   supabase.from('competition_entries').select('competition_id,team_id,status').in('competition_id',ids),
+   supabase.from('competition_groups').select('id,competition_id,group_name').in('competition_id',ids),
+   supabase.from('matches').select('id,competition_id,competition_group_id,competition_round_id,home_team_id,away_team_id,home_goals,away_goals,status').in('competition_id',ids)
+  ]);
+  for(const r of [entries,groups,matches])if(r.error)throw r.error;
+  const groupIds=(groups.data||[]).map(g=>g.id);
+  const groupTeams=groupIds.length?await supabase.from('competition_group_teams').select('group_id,team_id').in('group_id',groupIds):{data:[],error:null};
+  if(groupTeams.error)throw groupTeams.error;
+  const rounds=await supabase.from('competition_rounds').select('id,competition_id,round_number,round_name,status').in('competition_id',ids);
+  if(rounds.error)throw rounds.error;
+  let myCoachTeams=[];
+  if(dt){
+   const mine=await supabase.from('team_members').select('team_id,membership_role').eq('profile_id',playerSessionId).in('membership_role',['head_coach','co_coach']);
+   if(mine.error)throw mine.error;
+   myCoachTeams=(mine.data||[]).map(x=>x.team_id);
+  }
+  const roundNames=new Map((rounds.data||[]).map(r=>[r.id,r.round_name]));
+  const teamNames=new Map(db.teams.map(t=>[t.id,t.name]));
+  const approvedTeams=db.teams.filter(t=>(t.approvalStatus||'approved')==='approved');
+  list.innerHTML=data.map(c=>{
+   const es=(entries.data||[]).filter(e=>e.competition_id===c.id&&['registered','confirmed'].includes(e.status));
+   const registered=new Set(es.map(e=>e.team_id));
+   const gs=(groups.data||[]).filter(g=>g.competition_id===c.id);
+   const ms=(matches.data||[]).filter(m=>m.competition_id===c.id);
+   const played=ms.filter(m=>m.status==='finished').length;
+   const label=c.competition_type==='night_session'?'NIGHT SESSION':'MIDNIGHT SESSION';
+   const eventTime=c.competition_type==='night_session'?'21:00 horas de México':'23:00 horas de México';
+   const groupHtml=gs.map(g=>{
+    const idsIn=(groupTeams.data||[]).filter(x=>x.group_id===g.id).map(x=>x.team_id);
+    const rows=new Map(idsIn.map(id=>[id,{id,name:teamNames.get(id)||'Equipo',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0}]));
+    for(const m of ms.filter(x=>x.status==='finished'&&idsIn.includes(x.home_team_id)&&idsIn.includes(x.away_team_id))){
+     const h=rows.get(m.home_team_id),a=rows.get(m.away_team_id);if(!h||!a)continue;
+     h.pj++;a.pj++;h.gf+=m.home_goals||0;h.gc+=m.away_goals||0;a.gf+=m.away_goals||0;a.gc+=m.home_goals||0;
+     if(m.home_goals>m.away_goals){h.g++;h.pts+=3;a.p++;}else if(m.home_goals<m.away_goals){a.g++;a.pts+=3;h.p++;}else{h.e++;a.e++;h.pts++;a.pts++;}
+    }
+    const table=[...rows.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf).slice(0,3);
+    while(table.length<3)table.push({id:'empty-'+table.length,name:'Por definir',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0,empty:true});
+    return '<div class="card"><h3>Primeros lugares · '+esc(g.group_name)+'</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th></tr></thead><tbody>'+
+     table.map((t,i)=>'<tr><td><b>'+(i+1)+'</b></td><td>'+esc(t.name)+'</td><td>'+t.pj+'</td><td>'+t.g+'</td><td>'+t.e+'</td><td>'+t.p+'</td><td>'+t.gf+'</td><td>'+t.gc+'</td><td><b>'+t.pts+'</b></td></tr>').join('')+
+     '</tbody></table></div></div>';
+   }).join('')||'<div class="card"><h3>Primeros lugares</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>Pts</th></tr></thead><tbody><tr><td>1</td><td>Por definir</td><td>0</td><td>0</td></tr><tr><td>2</td><td>Por definir</td><td>0</td><td>0</td></tr><tr><td>3</td><td>Por definir</td><td>0</td><td>0</td></tr></tbody></table></div></div>';
+   let registrationHtml='';
+   if(admin&&c.status==='registration'){
+    const options=approvedTeams.filter(t=>!registered.has(t.id)).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
+    registrationHtml='<div class="card"><b>Administración · agregar equipo</b><div class="formgrid"><div class="wide"><select id="relampAdminTeam-'+c.id+'">'+(options?options:'<option value="">No hay equipos disponibles</option>')+'</select></div><div class="wide"><button class="btn gold" '+(options?'':'disabled')+' onclick="nexusAdminAddRelampagoTeam(\''+c.id+'\')">Agregar equipo directamente</button></div></div></div>';
+   }else if(dt&&c.status==='registration'){
+    const own=approvedTeams.filter(t=>myCoachTeams.includes(t.id));
+    const eligible=own.filter(t=>!registered.has(t.id));
+    if(eligible.length){
+     registrationHtml='<div class="card"><b>Inscripción de DT</b><p class="muted">Al pulsar, tu equipo queda inscrito automáticamente. No hay solicitudes ni aprobación pendiente.</p>'+
+      eligible.map(t=>'<button class="btn primary" style="margin:6px 8px 6px 0" onclick="nexusRegisterRelampagoTeam(\''+c.id+'\',\''+t.id+'\')">Inscribir '+esc(t.name)+'</button>').join('')+'</div>';
+    }else if(own.length){
+     registrationHtml='<div class="notice">Tu equipo ya está inscrito en este Relámpago.</div>';
+    }
+   }
+   const matchHtml=ms.map(m=>'<div class="player"><div><b>'+esc(roundNames.get(m.competition_round_id)||'Jornada')+' · '+esc(teamNames.get(m.home_team_id)||'Equipo')+' '+(m.status==='finished'?(m.home_goals||0)+' - '+(m.away_goals||0):'vs')+' '+esc(teamNames.get(m.away_team_id)||'Equipo')+'</b><small>'+(m.status==='finished'?'Finalizado · resultado confirmado':'Pendiente de las actas de ambos DT')+'</small></div></div>').join('');
+   const closeButton=admin&&c.status==='registration'?'<div class="actions"><button class="btn primary" onclick="nexusFinalizeRelampago(\''+c.id+'\')">Cerrar inscripción y generar calendario</button></div>':'';
+   const statusText=c.status==='registration'?'Inscripciones abiertas':c.status==='active'?'En competencia':c.status==='finished'?'Finalizado':c.status;
+   return '<div class="card"><div class="row"><div><b>'+esc(c.name)+' · '+label+'</b><small>'+es.length+' equipos inscritos · '+played+'/'+ms.length+' partidos finalizados · Horario oficial: '+eventTime+' · '+(c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha pendiente')+'</small></div><span class="pill">'+esc(statusText)+'</span></div>'+registrationHtml+groupHtml+closeButton+matchHtml+'</div>';
+  }).join('');
  }catch(e){list.textContent='No se pudieron cargar los torneos: '+(e.message||e);}
+}
+async function nexusRegisterRelampagoTeam(competitionId,teamId){
+ if(session?.role!=='dt'||!playerSessionId)return alert('Solo los DTs pueden inscribir equipos.');
+ try{const {data,error}=await supabase.rpc('nexus_register_relampago_team',{p_competition_id:competitionId,p_team_id:teamId});if(error)throw error;await renderRelampagos();alert('¡Equipo inscrito automáticamente en el Relámpago!');}
+ catch(e){alert('No se pudo completar la inscripción: '+(e.message||e));}
+}
+async function nexusAdminAddRelampagoTeam(competitionId){
+ if(session?.role!=='admin')return alert('Solo administración puede agregar equipos.');
+ const select=$('relampAdminTeam-'+competitionId);if(!select?.value)return alert('Selecciona un equipo aprobado.');
+ try{const {data,error}=await supabase.rpc('nexus_admin_add_relampago_team',{p_competition_id:competitionId,p_team_id:select.value});if(error)throw error;await renderRelampagos();alert('Equipo agregado directamente al Relámpago.');}
+ catch(e){alert('No se pudo agregar el equipo: '+(e.message||e));}
+}
+async function nexusFinalizeRelampago(competitionId){
+ if(session?.role!=='admin')return alert('Solo administración puede cerrar inscripciones.');
+ if(!confirm('Se cerrarán las inscripciones y se generarán tres jornadas para todos los equipos. ¿Continuar?'))return;
+ try{const {data,error}=await supabase.rpc('nexus_finalize_relampago',{p_competition_id:competitionId});if(error)throw error;await renderRelampagos();alert('Inscripción cerrada. Calendario generado para '+data+' equipos.');}
+ catch(e){alert('No se pudo generar el calendario: '+(e.message||e));}
 }
 async function recordRelampagoResult(id){return alert('Los resultados de Relámpagos se registran desde el panel Partidos de cada DT y requieren confirmación del rival.');}
 function nexusMexicoToday(){
@@ -1049,9 +1130,17 @@ function setRelampagoDefaultTimes(){
 
 async function createRelampago(type){
  if(session?.role!=='admin')return alert('Solo administración puede crear torneos.');
- const teams=[...document.querySelectorAll('.relamp-team-check:checked')].map(x=>x.value);if(teams.length<8)return alert('Selecciona al menos ocho equipos.');if(teams.length%2!==0)return alert('Selecciona un número par de equipos para garantizar exactamente tres partidos por equipo.');
- try{const seasonId=await nexusEnsureSeason(db.settings.currentSeason);const name=$(type==='night_session'?'nightName':'midnightName').value.trim();const dateValue=$(type==='night_session'?'nightDate':'midnightDate').value;const fixedTime=type==='night_session'?'21:00':'23:00';const startDate=dateValue?nexusMexicoDateTimeToISO(`${dateValue}T${fixedTime}`):null;const {data,error}=await supabase.rpc('nexus_create_relampago',{p_name:name,p_type:type,p_season_id:seasonId,p_team_ids:teams,p_start_date:startDate});if(error)throw error;await renderRelampagos();alert('Torneo creado en Supabase. ID: '+data+'. Se generaron grupos y tres jornadas.');}
- catch(e){console.error(e);alert('No se pudo crear el torneo: '+(e.message||e));}
+ try{
+  const seasonId=await nexusEnsureSeason(db.settings.currentSeason);
+  const name=$(type==='night_session'?'nightName':'midnightName').value.trim();
+  const dateValue=$(type==='night_session'?'nightDate':'midnightDate').value;
+  const fixedTime=type==='night_session'?'21:00':'23:00';
+  const startDate=dateValue?nexusMexicoDateTimeToISO(dateValue+'T'+fixedTime):null;
+  const {data,error}=await supabase.rpc('nexus_create_relampago_empty',{p_name:name,p_type:type,p_season_id:seasonId,p_start_date:startDate});
+  if(error)throw error;
+  await renderRelampagos();
+  alert('Relámpago creado con la tabla vacía y las inscripciones abiertas. Los DTs ya pueden registrar sus equipos.');
+ }catch(e){console.error(e);alert('No se pudo crear el torneo: '+(e.message||e));}
 }
 async function generateNexusPlayoffs(){
  if(session?.role!=='admin')return alert('Solo administración puede generar playoffs.');
