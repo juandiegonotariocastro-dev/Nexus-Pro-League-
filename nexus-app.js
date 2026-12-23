@@ -182,9 +182,36 @@ async function loginByRole(){
   }
   const {data,error}=await supabase.auth.signInWithPassword({email:user,password:pass});
   if(error||!data.user)return alert('Correo o contraseña incorrectos.');
-  const profileResult=await supabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
+  let profileResult=await supabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
   if(profileResult.error)return alert('No se pudo consultar el perfil: '+profileResult.error.message);
-  if(!profileResult.data)return alert('No existe un perfil asociado a esta cuenta. Entra desde la sección Perfil jugador para completar el registro.');
+  if(!profileResult.data){
+    const meta=data.user.user_metadata||{};
+    if(!meta.gamertag){
+      await supabase.auth.signOut();
+      return alert('Esta cuenta todavía no tiene datos de registro de jugador. Vuelve a crear tu cuenta desde “Crear cuenta” o contacta con administración.');
+    }
+    const created=await supabase.from('profiles').insert({
+      id:data.user.id,
+      gamertag:String(meta.gamertag).trim(),
+      ea_id:meta.ea_id||null,
+      primary_position:meta.primary_position||null,
+      secondary_position:meta.secondary_position||null,
+      jersey_number:meta.jersey_number??null,
+      role:'player',
+      coach_approved:false
+    }).select('*').single();
+    if(created.error){
+      // Si otro inicio de sesión creó el perfil al mismo tiempo, recupera ese registro.
+      const retry=await supabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
+      if(retry.error||!retry.data)return alert('Tu cuenta está autenticada, pero no se pudo completar el perfil: '+(created.error.message||'Error desconocido')+'. Inténtalo de nuevo o contacta con administración.');
+      profileResult={data:retry.data,error:null};
+    }else profileResult={data:created.data,error:null};
+  }
+  if(profileResult.data.role!=='player'){
+    await supabase.auth.signOut();
+    return alert('Esta cuenta no está registrada con el rol de jugador. Usa el acceso correspondiente o contacta con administración.');
+  }
+  try{await nexusEnsurePlayerDraftRegistration(profileResult.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
   const player=nexusMapPlayer(profileResult.data);await nexusSyncPlayerMembership(profileResult.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
   playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp('inicio');renderPlayerProfile();
 }
