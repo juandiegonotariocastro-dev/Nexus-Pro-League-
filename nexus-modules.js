@@ -33,9 +33,9 @@ function setup(){
  '<div class="notice">Centro exclusivo de administración. Las operaciones sensibles siguen protegidas por Supabase.</div><div class="grid" id="nexusAdminMetrics"></div><div class="card"><h2>Competiciones registradas</h2><div id="nexusAdminCompetitions"></div></div><div class="card"><h2>Mapa de módulos</h2><div id="nexusAdminModules"></div></div>');
  const oldRender=renderAll;renderAll=function(){oldRender();nexusModuleRefresh().catch(e=>console.warn('NEXUS modules:',e));};
  const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
- const oldLogout=logout;logout=function(){oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display='none';};
+ const oldLogout=logout;logout=async function(){await oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
- nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
+ applyPermissions();nexusRefreshNavGroups();nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
 }
 async function loadNews(){
  msg('nexusNewsStatus','Consultando publicaciones…');
