@@ -1,0 +1,149 @@
+/* NEXUS PRO LEAGUE — panel de las tres ligas oficiales. */
+(function(){
+'use strict';
+const KEYS={
+  liga_mexicana_nexus:{name:'Liga Mexicana Nexus',tag:'MÉXICO',color:'mex'},
+  nexus_premier_league:{name:'Nexus Premier League',tag:'PREMIER',color:'premier'},
+  nexus_mundial:{name:'Nexus Mundial',tag:'GLOBAL',color:'world'}
+};
+let selectedKey='liga_mexicana_nexus';
+let competitions=[];
+let activeSeason=null;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const admin=()=>typeof session!=='undefined'&&session?.role==='admin';
+const signed=()=>typeof session!=='undefined'&&['player','dt','admin'].includes(session?.role);
+const statusLabel=s=>({registration:'Inscripciones abiertas',active:'En competencia',finished:'Finalizada',cancelled:'Cancelada',upcoming:'Próximamente',registered:'Pendiente de confirmación',confirmed:'Inscrito',withdrawn:'Retirado',pending:'Pendiente',scheduled:'Programado',finished_match:'Finalizado'}[s]||s||'—');
+const notice=(id,msg,bad=false)=>{const e=$(id);if(e){e.textContent=msg;e.classList.toggle('nexus-module-error',bad);}};
+function init(){
+ const root=$('competiciones');if(!root||typeof supabase==='undefined')return;
+ if($('nexusLeagueHub'))return;
+ const hub=document.createElement('section');hub.id='nexusLeagueHub';hub.className='card';hub.innerHTML=
+ '<div class="row"><div><div class="eyebrow">CENTRO DE COMPETICIONES</div><h2>Panel de las ligas oficiales</h2><p class="muted">Cada campeonato conserva su propia temporada, inscripciones, jornadas y clasificación.</p></div><button class="btn" id="nexusLeagueRefresh">Actualizar</button></div>'+
+ '<div class="nexus-league-tabs" id="nexusLeagueTabs"></div>'+
+ '<div id="nexusLeagueStatus" class="muted" aria-live="polite">Consultando las tres ligas…</div>'+
+ '<div id="nexusLeagueSeasonAdmin" class="card" style="display:none;margin-top:14px"><h3>Crear temporada oficial</h3><div class="formgrid"><div><label>Nombre de temporada</label><input id="nexusLeagueSeasonName" maxlength="80" placeholder="Ej. Temporada 2027"></div><div><label>Fecha de inicio (opcional)</label><input id="nexusLeagueSeasonStart" type="datetime-local"></div><div class="actions"><button class="btn primary" id="nexusLeagueCreateSeason">Crear temporada</button></div></div></div>'+
+ '<div id="nexusLeagueSeasonPanel"></div>';
+ root.appendChild(hub);
+ const style=document.createElement('style');style.id='nexus-league-hub-css';style.textContent=
+ '#nexusLeagueHub{margin-top:22px}#nexusLeagueHub .nexus-league-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}#nexusLeagueHub .nexus-league-tabs button{border:1px solid rgba(142,171,205,.3);background:#101e31;color:#e9f0fa;border-radius:10px;padding:10px 13px;font-weight:800}#nexusLeagueHub .nexus-league-tabs button[aria-pressed=true]{border-color:#d7b66f;background:linear-gradient(135deg,#243c55,#3b3325);color:#f3d99b}#nexusLeagueHub .nexus-league-block{border:1px solid rgba(143,174,210,.22);border-radius:14px;padding:15px;margin:14px 0;background:rgba(8,17,30,.5)}#nexusLeagueHub .nexus-league-block h3{margin:0 0 10px}#nexusLeagueHub .nexus-league-table{width:100%;border-collapse:collapse;font-size:13px}#nexusLeagueHub .nexus-league-table th,#nexusLeagueHub .nexus-league-table td{padding:9px 7px;text-align:left;border-bottom:1px solid rgba(143,174,210,.14);white-space:nowrap}#nexusLeagueHub .nexus-league-table th{color:#d8bd82}#nexusLeagueHub .nexus-league-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#nexusLeagueHub .nexus-league-fixture{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(143,174,210,.12)}#nexusLeagueHub .nexus-league-fixture small{color:#a9b7cb}#nexusLeagueHub .nexus-league-status{font-size:11px;color:#d8bd82;text-transform:uppercase;letter-spacing:1px}#nexusLeagueHub .nexus-league-scroll{overflow-x:auto}#nexusLeagueHub .nexus-league-empty{padding:15px;border:1px dashed rgba(143,174,210,.25);border-radius:10px;color:#a9b7cb}';
+ document.head.appendChild(style);
+ $('nexusLeagueRefresh').addEventListener('click',()=>load(true));
+ $('nexusLeagueCreateSeason').addEventListener('click',createSeason);
+ renderTabs();load();
+}
+function renderTabs(){
+ const el=$('nexusLeagueTabs');if(!el)return;
+ el.innerHTML=Object.entries(KEYS).map(([key,v])=>'<button type="button" data-league="'+key+'" aria-pressed="'+(key===selectedKey)+'">'+esc(v.name)+'</button>').join('');
+ el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selectedKey=b.dataset.league;renderTabs();renderSelected();}));
+}
+async function load(force){
+ notice('nexusLeagueStatus','Actualizando competiciones oficiales…');
+ try{
+  const r=await supabase.from('competitions').select('id,name,nexus_league_key,status,season_id,competition_policy').not('nexus_league_key','is',null);
+  if(r.error)throw r.error;
+  competitions=r.data||[];
+  const missing=Object.keys(KEYS).filter(k=>!competitions.some(c=>c.nexus_league_key===k));
+  if(missing.length)throw new Error('Faltan definiciones de liga en la base de datos: '+missing.join(', ')+'. Aplica la migración oficial.');
+  notice('nexusLeagueStatus','3 ligas oficiales conectadas · sin mezclar temporadas ni registros.');
+  renderTabs();await renderSelected();
+ }catch(e){notice('nexusLeagueStatus','No se pudieron cargar las ligas: '+(e.message||e),true);}
+}
+async function renderSelected(){
+ const comp=competitions.find(c=>c.nexus_league_key===selectedKey),panel=$('nexusLeagueSeasonPanel'),adminBox=$('nexusLeagueSeasonAdmin');
+ if(!comp||!panel)return;
+ adminBox.style.display=admin()?'':'none';
+ panel.innerHTML='<div class="nexus-league-empty">Cargando temporada, inscripciones y resultados…</div>';
+ try{
+  const s=await supabase.from('nexus_league_seasons').select('id,season_id,season_label,status,starts_at,created_at').eq('competition_id',comp.id).order('created_at',{ascending:false});
+  if(s.error)throw s.error;
+  const seasons=s.data||[];
+  if(!seasons.length){
+   panel.innerHTML='<div class="nexus-league-empty">Esta liga ya está definida, pero todavía no tiene una temporada creada.'+(admin()?' Usa el panel superior para crear su primera temporada.':' Espera el anuncio oficial de apertura.')+'</div>';
+   return;
+  }
+  activeSeason=seasons[0];
+  const seasonIds=seasons.map(x=>x.season_id);
+  const [names,entries,fixtures,standings,playoffs]=await Promise.all([
+   supabase.from('seasons').select('id,name,status').in('id',seasonIds),
+   supabase.from('competition_entries').select('id,team_id,season_id,status,registered_at').eq('competition_id',comp.id).in('season_id',seasonIds).order('registered_at',{ascending:true}),
+   supabase.from('league_fixtures').select('id,season_id,home_team_id,away_team_id,leg,round_number,match_id,status').in('season_id',seasonIds).order('round_number',{ascending:true}),
+   supabase.from('league_standings').select('season_id,team_id,played,won,drawn,lost,goals_for,goals_against,goal_difference,points,position').in('season_id',seasonIds).order('position',{ascending:true}),
+   supabase.from('league_playoffs').select('id,season_id,round_name,team_a_id,team_b_id,team_a_position,team_b_position,status,winner_team_id').in('season_id',seasonIds)
+  ]);
+  for(const q of [names,entries,fixtures,standings,playoffs])if(q.error)throw q.error;
+  const teamsRes=await supabase.from('teams').select('id,name,badge_url,approval_status').in('id',[...new Set([...(entries.data||[]).map(x=>x.team_id),...(standings.data||[]).map(x=>x.team_id),...(fixtures.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id])])]);
+  if(teamsRes.error)throw teamsRes.error;
+  const teamMap=new Map((teamsRes.data||[]).map(t=>[t.id,t]));
+  const matchIds=(fixtures.data||[]).map(f=>f.match_id).filter(Boolean);
+  const matchRes=matchIds.length?await supabase.from('matches').select('id,home_goals,away_goals,status,match_date').in('id',matchIds):{data:[],error:null};
+  if(matchRes.error)throw matchRes.error;
+  const matchMap=new Map((matchRes.data||[]).map(m=>[m.id,m]));
+  const seasonMap=new Map((names.data||[]).map(x=>[x.id,x]));
+  const seasonOptions=seasons.map(x=>'<option value="'+x.season_id+'" '+(x.season_id===activeSeason.season_id?'selected':'')+'>'+esc(x.season_label)+' · '+esc(statusLabel(x.status))+'</option>').join('');
+  const seasonEntries=(entries.data||[]).filter(x=>x.season_id===activeSeason.season_id);
+  const seasonFixtures=(fixtures.data||[]).filter(x=>x.season_id===activeSeason.season_id);
+  const seasonStandings=(standings.data||[]).filter(x=>x.season_id===activeSeason.season_id);
+  const seasonPlayoffs=(playoffs.data||[]).filter(x=>x.season_id===activeSeason.season_id);
+  const entryHtml=seasonEntries.map(e=>{const t=teamMap.get(e.team_id);return '<div class="player"><div><b>'+esc(t?.name||'Equipo')+'</b><small>'+esc(statusLabel(e.status))+(t?.approval_status==='pending'?' · Club pendiente de aprobación':'')+'</small></div>'+(admin()&&e.status==='registered'?'<button class="btn small primary" data-entry-confirm="'+e.id+'">Confirmar</button>':'')+'</div>';}).join('')||'<div class="nexus-league-empty">Aún no hay equipos inscritos en esta temporada.</div>';
+  const standingsHtml=seasonStandings.map((x,i)=>{const t=teamMap.get(x.team_id);return '<tr><td>'+(x.position||i+1)+'</td><td>'+esc(t?.name||'Equipo')+'</td><td>'+x.played+'</td><td>'+x.won+'</td><td>'+x.drawn+'</td><td>'+x.lost+'</td><td>'+x.goals_for+':'+x.goals_against+'</td><td><b>'+x.points+'</b></td></tr>';}).join('')||'<tr><td colspan="8">La clasificación aparecerá cuando se genere el calendario.</td></tr>';
+  const fixtureHtml=seasonFixtures.map(f=>{const h=teamMap.get(f.home_team_id),a=teamMap.get(f.away_team_id),m=matchMap.get(f.match_id);return '<div class="nexus-league-fixture"><div><small>Jornada '+f.round_number+' · '+(f.leg===1?'Ida':'Vuelta')+'</small><br><b>'+esc(h?.name||'Local')+'</b> vs <b>'+esc(a?.name||'Visitante')+'</b></div><div style="text-align:right"><b>'+(m&&m.status==='finished'?m.home_goals+' - '+m.away_goals:'—')+'</b><br><small>'+esc(statusLabel(m?.status||f.status))+'</small></div></div>';}).join('')||'<div class="nexus-league-empty">El calendario se generará al confirmar al menos dos equipos.</div>';
+  const playoffHtml=seasonPlayoffs.map(p=>'<div class="player"><div><b>'+esc(p.round_name)+'</b><small>'+esc(teamMap.get(p.team_a_id)?.name||'Por definir')+' vs '+esc(teamMap.get(p.team_b_id)?.name||'Por definir')+'</small></div><span class="pill">'+esc(statusLabel(p.status))+'</span></div>').join('')||'<div class="nexus-league-empty">Las eliminatorias se habilitarán cuando concluya la fase regular y se defina el formato de clasificación.</div>';
+  const seasonName=activeSeason.season_label||seasonMap.get(activeSeason.season_id)?.name||'Temporada';
+  panel.innerHTML=
+   '<div class="row"><div><h3>'+esc(comp.name)+'</h3><div class="nexus-league-status">'+esc(statusLabel(activeSeason.status))+'</div><small class="muted">'+esc(seasonName)+(activeSeason.starts_at?' · Inicio '+new Date(activeSeason.starts_at).toLocaleString('es-MX'):'')+'</small></div><div><label for="nexusLeagueSeasonSelect">Temporada</label><select id="nexusLeagueSeasonSelect">'+seasonOptions+'</select></div></div>'+
+   '<div class="nexus-league-actions">'+(signed()&&activeSeason.status==='registration'?'<button class="btn primary" id="nexusLeagueRegister">Inscribir mi equipo</button>':'')+(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Generar calendario</button>':'')+'</div>'+
+   '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+entryHtml+'</div>'+
+   '<div class="nexus-league-block"><h3>Clasificación</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
+   '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
+   '<div class="nexus-league-block"><h3>Fases finales y palmarés</h3>'+playoffHtml+'</div>';
+  $('nexusLeagueSeasonSelect').addEventListener('change',()=>{activeSeason=seasons.find(x=>x.season_id===$('nexusLeagueSeasonSelect').value)||activeSeason;renderSeasonById(comp,seasons,activeSeason);});
+  panel.querySelectorAll('[data-entry-confirm]').forEach(b=>b.addEventListener('click',()=>confirmEntry(b.dataset.entryConfirm)));
+  const reg=$('nexusLeagueRegister');if(reg)reg.addEventListener('click',()=>registerTeam(comp,activeSeason));
+  const sched=$('nexusLeagueSchedule');if(sched)sched.addEventListener('click',()=>generateSchedule(activeSeason));
+ }catch(e){panel.innerHTML='<div class="nexus-league-empty">Error al cargar la liga: '+esc(e.message||e)+'</div>';}
+}
+async function renderSeasonById(comp,seasons,season){
+ // Reloading the view keeps every query scoped to the chosen league and season.
+ activeSeason=season;
+ const old=selectedKey;selectedKey=comp.nexus_league_key;
+ await renderSelected();
+ selectedKey=old;
+}
+async function createSeason(){
+ if(!admin())return;
+ const comp=competitions.find(c=>c.nexus_league_key===selectedKey),name=$('nexusLeagueSeasonName')?.value.trim(),raw=$('nexusLeagueSeasonStart')?.value;
+ if(!comp||!name)return alert('Escribe el nombre de la temporada.');
+ const starts=raw?new Date(raw).toISOString():null;
+ try{const r=await supabase.rpc('nexus_create_league_season',{p_league_key:selectedKey,p_season_label:name,p_starts_at:starts});if(r.error)throw r.error;$('nexusLeagueSeasonName').value='';$('nexusLeagueSeasonStart').value='';await load(true);alert('Temporada creada para '+comp.name+'.');}
+ catch(e){alert('No se pudo crear la temporada: '+(e.message||e));}
+}
+async function registerTeam(comp,season){
+ if(!signed())return alert('Inicia sesión para inscribir un equipo.');
+ try{
+  const u=await supabase.auth.getUser();if(u.error)throw u.error;if(!u.data.user)throw new Error('Sesión no válida.');
+  const tm=await supabase.from('team_members').select('team_id,membership_role').eq('profile_id',u.data.user.id).in('membership_role',['head_coach','co_coach']);
+  if(tm.error)throw tm.error;
+  if(!tm.data?.length)throw new Error('Para inscribir un equipo debes ser DT o co-DT de un club.');
+  if(tm.data.length>1)throw new Error('Tu cuenta tiene más de un equipo como DT. Contacta a administración para validar el club.');
+  const teamId=tm.data[0].team_id;
+  const r=await supabase.from('competition_entries').insert({competition_id:comp.id,season_id:season.season_id,team_id:teamId,status:'registered'});
+  if(r.error)throw r.error;
+  alert('Solicitud de inscripción enviada. Administración debe confirmarla.');
+  await renderSelected();
+ }catch(e){alert('No se pudo inscribir el equipo: '+(e.message||e));}
+}
+async function confirmEntry(id){
+ if(!admin())return;
+ try{const r=await supabase.rpc('nexus_set_league_entry_status',{p_entry_id:id,p_status:'confirmed'});if(r.error)throw r.error;await renderSelected();}
+ catch(e){alert('No se pudo confirmar la inscripción: '+(e.message||e));}
+}
+async function generateSchedule(season){
+ if(!admin()||!season)return;
+ if(!confirm('Se generará un calendario de ida y vuelta únicamente con los equipos confirmados de esta liga. ¿Continuar?'))return;
+ try{const r=await supabase.rpc('nexus_generate_league_fixtures',{p_season_id:season.season_id});if(r.error)throw r.error;alert('Calendario creado: '+r.data+' partidos.');await renderSelected();}
+ catch(e){alert('No se pudo generar el calendario: '+(e.message||e));}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+window.nexusLeaguesInit=init;
+})();
