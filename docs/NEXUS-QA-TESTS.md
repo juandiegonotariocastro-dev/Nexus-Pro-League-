@@ -46,6 +46,7 @@ No publicar contenido ni ajustar créditos.
 - [ ] Abrir Competiciones y cambiar entre las tres ligas.
 - [ ] Confirmar que cada una aparece por separado y que no comparte temporada, inscripciones o clasificación.
 - [ ] Confirmar que no aparecen ligas adicionales y que Relámpago Draft sigue separado de estas tres.
+- [ ] Confirmar que las temporadas oficiales no aparecen como temporada del Draft ni alteran sus turnos, inscripciones o resultados.
 
 No crear temporadas, inscribir equipos, confirmar participantes ni generar calendarios desde el preview: esas acciones escribirían en el proyecto Supabase actual. El calendario de ida/vuelta se genera solo cuando existan equipos aprobados e inscripciones confirmadas. Las eliminatorias están configuradas como semifinales y final a partido único entre los cuatro primeros; con menos de cuatro equipos, el campeón se determina por la clasificación final.
 
