@@ -24,5 +24,7 @@ jobs:
           node --check nexus-leagues.js
       - name: Check patch whitespace
         run: git diff --check origin/main...HEAD
-      - name: Verify module script is loaded
-        run: grep -q './nexus-modules.js' index.html
+      - name: Verify NEXUS modules are loaded
+        run: |
+          grep -q './nexus-leagues.js' index.html
+          grep -q './nexus-modules.js' index.html
