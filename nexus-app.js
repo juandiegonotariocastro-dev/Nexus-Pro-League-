@@ -45,7 +45,7 @@ async function nexusLoadPublicData(){
       db.fixtures=(fixturesRes.data||[]).filter(x=>x.season_id===active.id).map(f=>({...f,match:byMatch.get(f.match_id)||null}));
       db.results=db.fixtures.filter(f=>f.match?.status==='finished').map(f=>({home:db.teams.find(t=>t.id===f.home_team_id)?.name||'Equipo',away:db.teams.find(t=>t.id===f.away_team_id)?.name||'Equipo',hg:f.match.home_goals,ag:f.match.away_goals,date:'Jornada '+f.round_number}));
       for(const row of (standingsRes.data||[]).filter(x=>x.season_id===active.id)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
-    }else{db.picks=[];db.fixtures=[];db.results=[];}
+    }else{db.picks=[];db.fixtures=[];db.results=[];db.turn=0;}
     await nexusLoadSeasonSettings(nexusSeasonId);
     await nexusLoadLeagueExtras();
     nexusStatus('DATOS PÚBLICOS DE SUPABASE');
