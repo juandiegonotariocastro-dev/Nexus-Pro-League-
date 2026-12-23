@@ -116,7 +116,7 @@ async function requestScout(id){
  catch(e){alert('No se pudo enviar la solicitud: '+(e.message||e));}
 }
 async function respondScout(id,accepted){
- try{const r=await supabase.from('scouting_requests').update({status:accepted?'accepted':'rejected',response:accepted?'Solicitud aceptada por el jugador.':'Solicitud rechazada por el jugador.',updated_at:new Date().toISOString()}).eq('id',id);if(r.error)throw r.error;alert(accepted?'Solicitud aceptada.':'Solicitud rechazada.');await loadScouting();}
+ try{const r=await supabase.from('scouting_requests').update({status:accepted?'accepted':'rejected',response:accepted?'Solicitud aceptada por el jugador.':'Solicitud rechazada por el jugador.',updated_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)throw new Error('La solicitud ya no está pendiente o no tienes permisos para responderla.');alert(accepted?'Solicitud aceptada.':'Solicitud rechazada.');await loadScouting();}
  catch(e){alert('No se pudo responder: '+(e.message||e));}
 }
 async function loadCalendar(){
