@@ -3,7 +3,7 @@
 URL de prueba: https://deploy-preview-8--glittering-granita-052ca8.netlify.app
 
 ## Importante
-El preview está conectado al proyecto Supabase actual. Hasta contar con una base de staging aislada, realizar únicamente comprobaciones de lectura. No abrir sobres, publicar noticias, editar fichas, enviar solicitudes, responder solicitudes, marcar notificaciones ni ajustar créditos. No compartir contraseñas, códigos de acceso ni tokens.
+El preview está conectado al proyecto Supabase compartido con producción. Las pruebas que guarden resultados, alineaciones, evidencias, inscripciones o cambios de temporada escribirán datos persistentes. No crear torneos o partidos ficticios sobre competiciones oficiales; usa únicamente un partido de prueba acordado o datos reales que estés dispuesto a registrar. No compartir contraseñas, códigos de acceso ni tokens. Las pruebas de sobres, publicaciones, créditos y operaciones ajenas a este QA siguen fuera de alcance.
 
 ## 1. Visitante (sin iniciar sesión)
 - [ ] La página abre y la navegación no se desacomoda en móvil.
@@ -58,3 +58,27 @@ El Worker de `src/index.js` conserva un backend D1 legado separado de Supabase y
 
 ## Qué reportar
 Indicar el rol usado, el módulo abierto y el mensaje exacto de cualquier error. Se pueden adjuntar capturas de pantalla de la interfaz, ocultando correos, gamertags privados y cualquier dato de cuenta.
+
+## 6. Reporte de partidos de Ligas oficiales
+- [ ] Como DT, abrir Mi Equipo y localizar un partido de Liga pendiente.
+- [ ] Seleccionar exactamente 11 titulares de la plantilla registrada; añadir suplentes si corresponde.
+- [ ] Guardar la formación y comprobar que un jugador que no pertenece al equipo o está sancionado no puede ser alineado.
+- [ ] Marcar quiénes jugaron realmente; registrar goles, asistencias, MVP y tarjetas rojas solo para quienes participaron.
+- [ ] Adjuntar hasta 8 evidencias (JPG, PNG, WEBP o PDF; máximo 15 MB cada una).
+- [ ] Enviar el acta; confirmar que queda pendiente de la revisión del rival.
+- [ ] Como DT rival, revisar marcador, alineación, estadísticas y archivos; confirmar o disputar el acta.
+- [ ] Confirmar que el resultado solo se publica cuando ambos DT confirman marcadores coincidentes.
+- [ ] Comprobar que el calendario, clasificación y playoffs avanzan; las porterías a cero se asignan automáticamente solo a porteros/defensas que jugaron.
+- [ ] En la página de la Liga, comprobar que visitantes/jugadores ven los primeros lugares y los DTs ven tabla completa, jugadores participantes y estadísticas individuales.
+- [ ] Cambiar de Liga y temporada; comprobar que no se mezclan estadísticas.
+
+## 7. Relámpagos (Night Session / Midnight Session)
+- [ ] Como DT, comprobar que solo aparece la opción de inscripción durante el periodo abierto.
+- [ ] Como jugador normal o visitante, comprobar que solo aparece la tabla de primeros lugares.
+- [ ] Como DT, comprobar que no existe un formulario para reportar marcador ni estadísticas individuales.
+- [ ] Como administrador, abrir un Relámpago activo y registrar el resultado desde los controles de cada partido.
+- [ ] Confirmar que el calendario y la tabla se actualizan automáticamente.
+- [ ] Al completar una fase, comprobar que el cuadro de playoffs crea la siguiente ronda y avanza al ganador.
+- [ ] Confirmar que no se solicitan pruebas ni estadísticas individuales en Relámpagos.
+- [ ] Confirmar que un DT no puede insertar un acta de Relámpago aunque intente llamar el flujo de reportes.
+
