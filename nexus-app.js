@@ -387,16 +387,42 @@ function nexusRefreshNavGroups(){
 }
 
 function show(id){
+  const target=document.getElementById(id);
   const role=session?.role;
-  if((role==='visitor'||role==='player')&&!NEXUS_PUBLIC_VIEWS.includes(id))return;
-  if(role==='dt'&&!NEXUS_PUBLIC_VIEWS.includes(id)&&!['miEquipo','bajas'].includes(id))return;
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
-  renderAll();
+  const allowed=role==='admin'||(!role)||role==='visitor'||role==='player'
+    ? (role==='admin'||!role||role==='visitor'||role==='player' ? (role==='admin'||!role||role==='visitor'||role==='player' ? (role==='admin'||!role||role==='visitor'||role==='player' ? true : false) : false) : false)
+    : (NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id)));
+  if(!target||!target.classList.contains('view')){
+    console.warn('NEXUS navigation: destination not found:',id);
+    return false;
+  }
+  if(!allowed){
+    console.warn('NEXUS navigation: access denied for current role:',id);
+    return false;
+  }
+  document.querySelectorAll('main .view').forEach(v=>v.classList.toggle('active',v===target));
+  document.querySelectorAll('#nav button[data-view]').forEach(b=>{
+    const active=b.dataset.view===id;
+    b.classList.toggle('active',active);
+    if(active)b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
+  try{renderAll();}catch(error){console.error('NEXUS: error rendering view',id,error);}
+  const main=document.querySelector('#appShell main');
+  if(main)main.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  const navButton=document.querySelector('#nav button[data-view="'+CSS.escape(id)+'"]');
+  if(navButton&&window.matchMedia('(max-width: 760px)').matches)navButton.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+  return true;
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.view));
+document.querySelectorAll('#nav button[data-view]').forEach(b=>{
+  b.type='button';
+  b.addEventListener('click',()=>show(b.dataset.view));
+});
 nexusDecorateInterface();
 nexusRefreshNavGroups();
+document.querySelectorAll('#nav button[data-view]').forEach(b=>{
+  if(b.dataset.view==='inicio')b.setAttribute('aria-current','page');
+});
 function nexusUpdateMexicoClock(){
   const el=$('nexusMexicoClock');if(!el)return;
   try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
