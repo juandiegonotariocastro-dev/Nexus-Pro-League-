@@ -133,6 +133,7 @@ async function registerTeam(comp,season){
   if(!tm.data?.length)throw new Error('Para inscribir un equipo debes ser DT o co-DT de un club.');
   if(tm.data.length>1)throw new Error('Tu cuenta tiene más de un equipo como DT. Contacta a administración para validar el club.');
   const teamId=tm.data[0].team_id;
+  const team=await supabase.from('teams').select('approval_status').eq('id',teamId).maybeSingle();if(team.error)throw team.error;if(team.data?.approval_status!=='approved')throw new Error('Tu equipo debe estar aprobado por NEXUS antes de inscribirse.');
   const r=await supabase.from('competition_entries').insert({competition_id:comp.id,season_id:season.season_id,team_id:teamId,status:'registered'});
   if(r.error)throw r.error;
   alert('Solicitud de inscripción enviada. Administración debe confirmarla.');
