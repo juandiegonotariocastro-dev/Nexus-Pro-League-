@@ -168,7 +168,7 @@ async function loginByRole(){
     session={role:'admin',user:data.user.email};
     $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
     $('accessPass').value='';applyPermissions();
-    await nexusLoadAdminData();show('inicio');
+    await nexusLoadAdminData();show('competiciones');
     return;
   }
   if(type==='dt'){
@@ -395,7 +395,8 @@ function applyPermissions(){
   teamButton.style.display=role==='dt'?'':'none';
   document.querySelectorAll('nav button[data-view]').forEach(b=>{
     const id=b.dataset.view;
-    const allowed=role==='admin'||!role||role==='visitor'||NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id));
+    const adminOnlyViews=['jugadores','relampagos','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
+    const allowed=role==='admin'||(!adminOnlyViews.includes(id)&&(!role||role==='visitor'||NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id))));
     b.style.display=allowed?'':'none';
   });
   const approval=$('dtApprovalCard');if(approval)approval.style.display='none';
@@ -577,6 +578,8 @@ function show(id){
   const target=document.getElementById(id);
   const role=session?.role;
   let allowed=true;
+  const adminOnlyViews=['jugadores','relampagos','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
+  if(role!=='admin'&&adminOnlyViews.includes(id))allowed=false;
   if((role==='visitor'||role==='player')&&!NEXUS_PUBLIC_VIEWS.includes(id))allowed=false;
   if(role==='dt'&&!NEXUS_PUBLIC_VIEWS.includes(id)&&!['miEquipo','bajas'].includes(id))allowed=false;
   if(!target||!target.classList.contains('view')){
