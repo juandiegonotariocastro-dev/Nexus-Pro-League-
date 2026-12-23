@@ -26,7 +26,6 @@ const layout = [
   { name: "02・COMPETICIONES", type: 4, children: [{ name: "liga-nexus", type: 0 }, { name: "relampagos", type: 0 }, { name: "resultados", type: 0 }, { name: "clasificaciones", type: 0 }] },
   { name: "03・MERCADO", type: 4, children: [{ name: "fichajes", type: 0 }, { name: "jugadores-libres", type: 0 }, { name: "busco-equipo", type: 0 }] },
   { name: "04・COMUNIDAD", type: 4, children: [{ name: "chat-general", type: 0 }, { name: "clips-y-jugadas", type: 0 }, { name: "transmisiones", type: 0 }, { name: "voz-general", type: 2 }] },
-  { name: "05・STAFF NEXUS", type: 4, children: [{ name: "staff-chat", type: 0 }, { name: "arbitros", type: 0 }, { name: "organizacion", type: 0 }, { name: "reunion-staff", type: 2 }] }
 ];
 async function setupGuild(guildId, token) {
   const existing = await discordFetch("/guilds/" + guildId + "/channels", token);
@@ -75,14 +74,14 @@ export async function handleDiscordInteractions(request, env, ctx) {
   if (sub !== "preparar-servidor") return reply("Usa /nexus estado o /nexus preparar-servidor.");
   if (!interaction.guild_id) return reply("Este comando solo funciona dentro del servidor oficial.");
   if (!env.DISCORD_BOT_TOKEN) return reply("Falta configurar DISCORD_BOT_TOKEN como secreto en Cloudflare.");
-  if (!interaction.member?.permissions || !(BigInt(interaction.member.permissions) & 0x20n)) return reply("Necesitas permiso Gestionar servidor para ejecutar esta preparación.");
+  if (!interaction.member?.permissions || !(BigInt(interaction.member.permissions) & (0x10n | 0x20n))) return reply("Necesitas permiso Gestionar canales o Gestionar servidor para ejecutar esta preparación.");
   const deferred = json({ type: 5, data: { flags: 64 } });
   const work = (async () => {
     try {
       const created = await setupGuild(interaction.guild_id, env.DISCORD_BOT_TOKEN);
       const message = created.length
-        ? "Estructura inicial creada. Canales nuevos: " + created.map(n => "`" + n + "`").join(", ")
-        : "La estructura inicial ya estaba creada; no se duplicó ningún canal.";
+        ? "Estructura inicial creada. Canales nuevos: " + created.map(n => "`" + n + "`").join(", ") + ". La categoría privada de Staff se habilitará al configurar un rol de staff específico."
+        : "La estructura inicial ya estaba creada; no se duplicó ningún canal. La categoría privada de Staff se habilitará al configurar un rol de staff específico.";
       await followup(interaction.application_id, interaction.token, message);
     } catch (error) {
       await followup(interaction.application_id, interaction.token, "No se pudo completar la estructura: " + String(error.message || error).slice(0, 300));
