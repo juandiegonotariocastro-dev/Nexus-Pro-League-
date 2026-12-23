@@ -685,6 +685,14 @@ async function loginPlayerAccount(){
   try{await nexusEnsurePlayerDraftRegistration(result.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
   const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
 }
+function nexusToggleProfileEdit(){
+  const editor=$('nexusProfileEdit');
+  if(!editor||!playerSessionId)return;
+  const opening=editor.style.display!=='block';
+  editor.hidden=false;
+  editor.style.display=opening?'block':'none';
+  if(opening)editor.scrollIntoView({behavior:'smooth',block:'start'});
+}
 function renderPlayerProfile(){
   const panel=$('playerProfilePanel');if(!panel)return;
   const p=db.players.find(x=>x.id===playerSessionId);
@@ -705,7 +713,7 @@ function renderPlayerProfile(){
       <div class="nexus-player-photo-wrap"><img class="nexus-player-photo" src="${esc(p.avatarUrl||'')}" alt="Foto de ${esc(p.name)}" onerror="this.style.display='none'"><span class="nexus-player-photo-fallback" ${p.avatarUrl?'hidden':''}>⚽</span><label class="nexus-photo-edit" for="playerAvatarFile" title="Cambiar foto">✎</label><input id="playerAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="uploadPlayerAvatar()"></div>
       <div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER CARD · ${esc(p.pos)} ${p.num!=='—'?'· #'+esc(p.num):''}</div><h2>${esc(p.name)}</h2><div class="nexus-player-meta"><span>🌎 ${esc(p.nationality||'Nacionalidad por definir')}</span><span>🎮 ${esc(p.platform||'Clubes Pro')}</span><span>🛡️ ${esc(teamName)}</span></div><div class="nexus-player-badges"><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible'}</span><span class="pill ${premium?'gold':''}">${premium?'NEXUS PREMIUM':'NEXUS FREE'}</span></div></div>
     </div>
-    <button class="btn small nexus-edit-toggle" type="button" onclick="document.getElementById('nexusProfileEdit').hidden=!document.getElementById('nexusProfileEdit').hidden">Editar perfil</button>
+    <button class="btn small nexus-edit-toggle" type="button" onclick="nexusToggleProfileEdit()">Editar perfil</button>
   </section>
   <section class="nexus-social-stats">
     <div><strong>${points.toLocaleString('es-MX')}</strong><span>Puntos de clasificación</span></div>
