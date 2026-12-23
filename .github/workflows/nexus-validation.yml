@@ -34,3 +34,6 @@ jobs:
           grep -q "supabase.from('profiles').update" nexus-app.js
           test "$(grep -o 'src="./nexus-leagues.js"' index.html | wc -l)" -eq 1
           ! grep -q "nexusLeagueScript.src" nexus-modules.js
+          grep -q "'womens-world-cup'" nexus-app.js
+          grep -q "window.NEXUS_EVENT_CALENDAR" nexus-modules.js
+          grep -q "body.npl-theme-womens-world-cup" index.html
