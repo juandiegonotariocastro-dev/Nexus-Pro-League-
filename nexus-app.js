@@ -19,7 +19,7 @@ function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[
 function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',rating:'—',team:null,status:'available',membership:'free',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
 async function nexusLoadPublicData(){
   try{
-    const [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes]=await Promise.all([
+    const [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes]=await Promise.all([
       supabase.from('teams').select('*').order('created_at',{ascending:true}),
       supabase.from('seasons').select('id,name,status,created_at').order('created_at',{ascending:false}),
       supabase.from('draft_team_order').select('season_id,team_id,draw_position').order('draw_position',{ascending:true}),
@@ -27,12 +27,17 @@ async function nexusLoadPublicData(){
       supabase.from('league_fixtures').select('*').order('round_number',{ascending:true}),
       supabase.from('matches').select('*'),
       supabase.from('league_standings').select('*'),
-      supabase.from('public_player_directory').select('*').order('gamertag',{ascending:true})
+      supabase.from('nexus_league_seasons').select('season_id'),
+      supabase.from('public_player_directory').select('*').order('gamertag',{ascending:true}),
+      supabase.from('nexus_league_seasons').select('season_id')
     ]);
-    for(const r of [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes])if(r.error)throw r.error;
+    for(const r of [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes])if(r.error)throw r.error;
     db.teams=(teamsRes.data||[]).filter(t=>(t.approval_status||'approved')==='approved').map(nexusMapTeam);
     db.players=(playersRes.data||[]).map(row=>{const p=nexusMapPlayer(row);if(row.team_id&&db.teams.some(t=>t.id===row.team_id)){p.team=row.team_id;if(row.membership_role==='player')p.status='picked';if(row.membership_role==='head_coach'||row.membership_role==='co_coach'){p.isHeadCoach=true;p.coachTeamId=row.team_id;}}return p;});
-    const active=(seasonsRes.data||[]).find(x=>x.status==='active')||(seasonsRes.data||[])[0];
+    const leagueSeasonIds=new Set((leagueSeasonsRes.data||[]).map(x=>x.season_id));
+    const draftSeasons=(seasonsRes.data||[]).filter(x=>!leagueSeasonIds.has(x.id));
+    const active=draftSeasons.find(x=>x.status==='active')||draftSeasons[0]||null;
+    nexusSeasonId=active?.id||null;
     if(active){
       nexusSeasonId=active.id;db.settings.currentSeason=active.name;
       const official=(orderRes.data||[]).filter(x=>x.season_id===active.id);if(official.length)official.forEach(x=>{const t=db.teams.find(y=>y.id===x.team_id);if(t)t.order=x.draw_position;});
@@ -41,7 +46,7 @@ async function nexusLoadPublicData(){
       db.fixtures=(fixturesRes.data||[]).filter(x=>x.season_id===active.id).map(f=>({...f,match:byMatch.get(f.match_id)||null}));
       db.results=db.fixtures.filter(f=>f.match?.status==='finished').map(f=>({home:db.teams.find(t=>t.id===f.home_team_id)?.name||'Equipo',away:db.teams.find(t=>t.id===f.away_team_id)?.name||'Equipo',hg:f.match.home_goals,ag:f.match.away_goals,date:'Jornada '+f.round_number}));
       for(const row of (standingsRes.data||[]).filter(x=>x.season_id===active.id)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
-    }
+    }else{db.picks=[];db.fixtures=[];db.results=[];}
     await nexusLoadSeasonSettings(nexusSeasonId);
     await nexusLoadLeagueExtras();
     nexusStatus('DATOS PÚBLICOS DE SUPABASE');
@@ -52,7 +57,7 @@ async function nexusLoadPublicData(){
 async function nexusLoadAdminData(){
   nexusStatus('SINCRONIZANDO DATOS…');
   try{
-    const [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes]=await Promise.all([
+    const [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes]=await Promise.all([
       supabase.from('teams').select('*').order('created_at',{ascending:true}),
       supabase.from('profiles').select('*'),
       supabase.from('team_members').select('*'),
@@ -65,7 +70,7 @@ async function nexusLoadAdminData(){
       supabase.from('matches').select('*'),
       supabase.from('league_standings').select('*')
     ]);
-    for(const r of [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes])if(r.error)throw r.error;
+    for(const r of [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes])if(r.error)throw r.error;
     const profiles=(profilesRes.data||[]).filter(p=>p.role!=='admin');
     const byId=new Map(profiles.map(p=>[p.id,p]));
     const members=membersRes.data||[];
@@ -78,15 +83,18 @@ async function nexusLoadAdminData(){
       team._memberProfiles=players.map(x=>x.p.id);
       return team;
     });
-    const season=(seasonsRes.data||[]).find(x=>x.status==='active')||(seasonsRes.data||[])[0];
+    const leagueSeasonIds=new Set((leagueSeasonsRes.data||[]).map(x=>x.season_id));
+    const draftSeasons=(seasonsRes.data||[]).filter(x=>!leagueSeasonIds.has(x.id));
+    const season=draftSeasons.find(x=>x.status==='active')||draftSeasons[0]||null;
+    nexusSeasonId=season?.id||null;
     if(season){nexusSeasonId=season.id;db.settings.currentSeason=season.name;const official=(orderRes.data||[]).filter(x=>x.season_id===season.id);if(official.length)official.forEach(x=>{const t=db.teams.find(y=>y.id===x.team_id);if(t)t.order=x.draw_position;});}
-    const seasonFixtures=(fixturesRes.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId);
-    const seasonMatches=(matchesRes.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId);
+    const seasonFixtures=nexusSeasonId?(fixturesRes.data||[]).filter(x=>x.season_id===nexusSeasonId):[];
+    const seasonMatches=nexusSeasonId?(matchesRes.data||[]).filter(x=>x.season_id===nexusSeasonId):[];
     const matchById=new Map(seasonMatches.map(x=>[x.id,x]));
     db.fixtures=seasonFixtures.map(f=>({...f,match:matchById.get(f.match_id)||null}));
     db.results=db.fixtures.filter(f=>f.match?.status==='finished').map(f=>({home:db.teams.find(t=>t.id===f.home_team_id)?.name||'Equipo',away:db.teams.find(t=>t.id===f.away_team_id)?.name||'Equipo',hg:f.match.home_goals,ag:f.match.away_goals,date:'Jornada '+f.round_number,fixtureId:f.id,matchId:f.match_id}));
     for(const row of (standingsRes.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
-    const registeredIds=new Set((draftRegsRes.data||[]).filter(x=>!nexusSeasonId||x.season_id===nexusSeasonId).filter(x=>x.status==='registered').map(x=>x.profile_id));
+    const registeredIds=new Set(nexusSeasonId?(draftRegsRes.data||[]).filter(x=>x.season_id===nexusSeasonId&&x.status==='registered').map(x=>x.profile_id):[]);
     const rosterIds=new Set(members.filter(m=>m.membership_role==='player').map(m=>m.profile_id));
     const coachIds=new Set(members.filter(m=>/head_coach|co_coach|coach|dt/i.test(m.membership_role||'')).map(m=>m.profile_id));
     db.players=profiles.filter(p=>p.role==='player'&&(registeredIds.has(p.id)||rosterIds.has(p.id)||coachIds.has(p.id))).map(nexusMapPlayer);
@@ -94,7 +102,7 @@ async function nexusLoadAdminData(){
       if(db.teams.some(t=>t.id===m.team_id)){player.team=m.team_id;if(m.membership_role==='player')player.status='picked';}
       if(/head_coach|co_coach|coach|dt/i.test(m.membership_role||'')){player.isHeadCoach=true;player.coachTeamId=m.team_id;}
     }
-    db.picks=(picksRes.data||[]).filter(p=>!nexusSeasonId||p.season_id===nexusSeasonId).map(p=>({id:p.id,team:p.team_id,player:p.player_id,number:p.pick_number}));
+    db.picks=nexusSeasonId?(picksRes.data||[]).filter(p=>p.season_id===nexusSeasonId).map(p=>({id:p.id,team:p.team_id,player:p.player_id,number:p.pick_number})):[];
     db.turn=db.picks.length;
     db.picks.forEach(p=>{const player=db.players.find(x=>x.id===p.player);if(player){player.team=p.team;player.status='picked';}});
     await nexusLoadSeasonSettings(nexusSeasonId);
@@ -106,16 +114,18 @@ async function nexusLoadAdminData(){
     localStorage.setItem('draftpro_v1',JSON.stringify(db));renderAll();
   }catch(err){console.error('NEXUS admin sync:',err);nexusStatus('ERROR AL SINCRONIZAR');alert('El acceso fue validado, pero no se pudieron cargar todos los datos de Supabase: '+(err.message||err));}
 }
-async function nexusGetActiveSeasonId(){if(nexusSeasonId)return nexusSeasonId;const {data,error}=await supabase.from('seasons').select('id').eq('status','active').order('created_at',{ascending:false}).limit(1).maybeSingle();if(error)throw error;if(data){nexusSeasonId=data.id;return data.id;}if(session?.role==='admin')return await nexusEnsureSeason(db.settings.currentSeason);return null;}
+async function nexusGetActiveSeasonId(){if(nexusSeasonId)return nexusSeasonId;const [s,l]=await Promise.all([supabase.from('seasons').select('id,created_at').eq('status','active').order('created_at',{ascending:false}).limit(30),supabase.from('nexus_league_seasons').select('season_id')]);if(s.error)throw s.error;if(l.error)throw l.error;const leagueIds=new Set((l.data||[]).map(x=>x.season_id));const draft=(s.data||[]).find(x=>!leagueIds.has(x.id));if(draft){nexusSeasonId=draft.id;return draft.id;}if(session?.role==='admin')return await nexusEnsureSeason(db.settings.currentSeason);return null;}
 function nexusToLocalDateTime(value){if(!value)return'';const d=new Date(value);if(Number.isNaN(d.getTime()))return'';const pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
 async function nexusLoadSeasonSettings(seasonId){if(!seasonId)return;const {data,error}=await supabase.from('league_settings').select('*').eq('season_id',seasonId).maybeSingle();if(error)throw error;if(!data)return;Object.assign(db.settings,{withdrawHours:data.withdraw_window_hours,draftStartAt:nexusToLocalDateTime(data.draft_start_at),seasonStart:nexusToLocalDateTime(data.season_start),seasonEnd:nexusToLocalDateTime(data.season_end),duration:data.draft_duration_seconds,rounds:data.draft_rounds,mode:data.draft_mode,timeout:data.draft_timeout_mode});db.started=!!data.draft_started;db.turn=Number(data.draft_current_turn)||0;const base=Math.max(0,Number(data.draft_remaining_seconds)||0);const elapsed=db.started&&data.draft_turn_started_at?Math.floor((Date.now()-new Date(data.draft_turn_started_at).getTime())/1000):0;remaining=Math.max(0,base-elapsed);if(db.started&&remaining>0)startClock();else if(!db.started)clearInterval(ticker);}
 async function nexusPersistDraftState(){if(session?.role!=='admin')return;const seasonId=await nexusEnsureSeason(db.settings.currentSeason);if(!seasonId)return;const payload={season_id:seasonId,draft_started:!!db.started,draft_current_turn:Math.max(0,Number(db.turn)||0),draft_remaining_seconds:Math.max(0,Number(remaining)||0),draft_turn_started_at:new Date().toISOString()};const {error}=await supabase.from('league_settings').upsert(payload,{onConflict:'season_id'});if(error)throw error;}
 async function nexusEnsureSeason(name){
   if(session?.role!=='admin')return null;
   const clean=(name||'Temporada 1').trim();
-  const found=await supabase.from('seasons').select('id,name,status').eq('name',clean).maybeSingle();
-  if(found.error)throw found.error;
-  if(found.data){nexusSeasonId=found.data.id;return found.data.id;}
+  const [found,league]=await Promise.all([supabase.from('seasons').select('id,name,status,created_at').eq('name',clean).order('created_at',{ascending:false}).limit(30),supabase.from('nexus_league_seasons').select('season_id')]);
+  if(found.error)throw found.error;if(league.error)throw league.error;
+  const leagueIds=new Set((league.data||[]).map(x=>x.season_id));
+  const existing=(found.data||[]).find(x=>!leagueIds.has(x.id));
+  if(existing){nexusSeasonId=existing.id;return existing.id;}
   const created=await supabase.from('seasons').insert({name:clean,status:'active'}).select('id,name,status').single();
   if(created.error)throw created.error;
   nexusSeasonId=created.data.id;return created.data.id;
@@ -436,12 +446,13 @@ function publicRegister(){alert('Para que tu inscripción quede guardada y sea v
 let playerSessionId = null;
 async function nexusEnsurePlayerDraftRegistration(profileId){
   if(!profileId)return;
-  const season=await supabase.from('seasons').select('id').eq('status','active').order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(season.error)throw season.error;
-  if(!season.data)return;
-  const existing=await supabase.from('draft_registrations').select('id').eq('season_id',season.data.id).eq('profile_id',profileId).maybeSingle();
+  const [seasons,league]=await Promise.all([supabase.from('seasons').select('id,created_at').eq('status','active').order('created_at',{ascending:false}).limit(30),supabase.from('nexus_league_seasons').select('season_id')]);
+  if(seasons.error)throw seasons.error;if(league.error)throw league.error;
+  const leagueIds=new Set((league.data||[]).map(x=>x.season_id));const season=(seasons.data||[]).find(x=>!leagueIds.has(x.id));
+  if(!season)return;
+  const existing=await supabase.from('draft_registrations').select('id').eq('season_id',season.id).eq('profile_id',profileId).maybeSingle();
   if(existing.error)throw existing.error;
-  if(!existing.data){const inserted=await supabase.from('draft_registrations').insert({season_id:season.data.id,profile_id:profileId,status:'registered'});if(inserted.error)throw inserted.error;}
+  if(!existing.data){const inserted=await supabase.from('draft_registrations').insert({season_id:season.id,profile_id:profileId,status:'registered'});if(inserted.error)throw inserted.error;}
 }
 async function nexusSyncPlayerMembership(profileId,player){if(!profileId||!player)return;try{const [teamRes,premiumRes]=await Promise.all([supabase.from('team_members').select('team_id,membership_role').eq('profile_id',profileId),supabase.from('player_memberships').select('status,ends_at').eq('profile_id',profileId).eq('status','active').order('created_at',{ascending:false}).limit(1).maybeSingle()]);if(teamRes.error)throw teamRes.error;if(premiumRes.error)throw premiumRes.error;const memberships=teamRes.data||[],playerMembership=memberships.find(x=>x.membership_role==='player'),coachMembership=memberships.find(x=>x.membership_role==='head_coach'||x.membership_role==='co_coach');player.team=playerMembership?.team_id||coachMembership?.team_id||null;player.isHeadCoach=!!coachMembership;player.coachTeamId=coachMembership?.team_id||null;if(playerMembership)player.status='picked';player.membership=premiumRes.data&&(!premiumRes.data.ends_at||new Date(premiumRes.data.ends_at)>new Date())?'premium':'free';}catch(e){console.warn('No se pudo sincronizar membresía del jugador:',e.message||e);}}
 function showPlayerAuth(mode){
