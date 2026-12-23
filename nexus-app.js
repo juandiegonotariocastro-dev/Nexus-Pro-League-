@@ -692,6 +692,16 @@ async function loginPlayerAccount(){
 let nexusViewedPlayerId=null;
 window.nexusPublicDirectoryRows=[];
 function nexusOpenPublicPlayer(id){nexusViewedPlayerId=id;show('perfilPublicoJugador');}
+async function nexusLoadOwnGlobalRank(profileId){
+ const el=$('nexusMyGlobalRank');if(!el)return;
+ try{
+  const [players,stats]=await Promise.all([supabase.from('public_player_directory').select('id').limit(500),supabase.from('player_match_stats').select('player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def').limit(10000)]);
+  if(players.error)throw players.error;if(stats.error)throw stats.error;
+  const scores=new Map();(stats.data||[]).forEach(s=>{const v=scores.get(s.player_id)||0;scores.set(s.player_id,v+(Number(s.goals)||0)*5+(Number(s.assists)||0)*3+(s.mvp?8:0)+((Number(s.clean_sheets_gk)||0)+(Number(s.clean_sheets_def)||0))*4);});
+  const ordered=(players.data||[]).map(p=>({id:p.id,points:scores.get(p.id)||0})).sort((a,b)=>b.points-a.points);let rank=0,last=null;ordered.forEach((p,i)=>{if(p.points!==last)rank=i+1;last=p.points;if(p.id===profileId)el.textContent='#'+rank;});if(!ordered.some(p=>p.id===profileId))el.textContent='—';
+ }catch(e){el.textContent='—';console.warn('NEXUS global rank:',e.message||e);}
+}
+
 async function nexusLoadPlayerDirectory(){
  const box=$('nexusPlayerDirectoryList');if(!box)return;
  box.innerHTML='<div class="empty">Cargando jugadores registrados…</div>';
@@ -780,7 +790,7 @@ function renderPlayerProfile(){
   const totals=stats.reduce((t,x)=>({matches:t.matches+1,goals:t.goals+(Number(x.goals)||0),assists:t.assists+(Number(x.assists)||0),mvp:t.mvp+(x.mvp?1:0),clean:t.clean+(Number(x.cleanSheets)||0)}),{matches:0,goals:0,assists:0,mvp:0,clean:0});
   const points=totals.goals*5+totals.assists*3+totals.mvp*8+totals.clean*4;
   const scores=db.players.map(player=>{const rows=(db.matchStats||[]).filter(x=>x.playerId===player.id);return{id:player.id,points:rows.reduce((n,x)=>n+(Number(x.goals)||0)*5+(Number(x.assists)||0)*3+(x.mvp?8:0)+(Number(x.cleanSheets)||0)*4,0)}}).sort((a,b)=>b.points-a.points);
-  const rank=Math.max(1,scores.findIndex(x=>x.id===p.id)+1);
+  const rank='—';
   const premium=p.membership==='premium',teamName=db.teams.find(t=>t.id===p.team)?.name||'Agente libre';
   const trophyMarkup=honors.length?honors.slice().reverse().map(a=>'<article class="nexus-career-trophy"><span>🏆</span><div><b>'+esc(a.award)+'</b><small>'+esc(a.season||'Temporada sin indicar')+(a.detail?' · '+esc(a.detail):'')+'</small>'+(a.teamName?'<small>'+esc(a.teamName)+'</small>':'')+'</div></article>').join(''):'<div class="empty">Tu vitrina se llenará con campeonatos, premios y reconocimientos oficiales.</div>';
   panel.innerHTML=`
@@ -793,7 +803,7 @@ function renderPlayerProfile(){
   </section>
   <section class="nexus-social-stats">
     <div><strong>${points.toLocaleString('es-MX')}</strong><span>Puntos de clasificación</span></div>
-    <div><strong>#${rank}</strong><span>Ranking Nexus</span></div>
+    <div><strong id="nexusMyGlobalRank">—</strong><span>Ranking global</span><small><button class="nexus-text-link" type="button" onclick="show(&quot;rankingJugadores&quot;)">Ver clasificación</button></small></div>
     <div><strong id="nexusFollowerCount">—</strong><span>Seguidores</span></div>
     <div><strong id="nexusFollowingCount">—</strong><span>Siguiendo</span></div>
   </section>
@@ -824,6 +834,7 @@ function renderPlayerProfile(){
   ${p.isHeadCoach?'<div class="notice">También eres DT principal de '+esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')+'.</div>':!p.team?'<section class="nexus-profile-section"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT</h3><p class="muted">Crea tu equipo para asumir el cargo de DT principal.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div class="wide"><label>Escudo del equipo (opcional)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></section>':''}
   <section class="nexus-profile-section"><div class="nexus-section-heading"><h3>Membresía</h3></div><p>${premium?'Tienes NEXUS PREMIUM activo.':'Tienes NEXUS FREE.'}</p>${premium?'<button class="btn" onclick="cancelPremiumMembership()">Cancelar Premium</button>':'<button class="btn primary" onclick="requestPremiumMembership()">Pasar a Premium · $99 MXN/mes</button>'}${p.status==='picked'?' <button class="btn danger" onclick="requestTeamExit()">Solicitar salida del equipo</button>':''} <button class="btn" onclick="playerLogout()">Cerrar sesión</button></section>`;
   nexusLoadPlayerSocialCounts(p.id);
+  nexusLoadOwnGlobalRank(p.id);
 }
 async function nexusLoadPlayerSocialCounts(profileId){
   try{
