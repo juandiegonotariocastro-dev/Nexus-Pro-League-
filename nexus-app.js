@@ -469,6 +469,14 @@ async function renderDTMatchReports(){
   if(playoffTiesQ.error)throw playoffTiesQ.error;
   const playoffTies=playoffTiesQ.data||[];
   const lineups=pair[0].data||[],reports=pair[1].data||[],roster=db.players.filter(p=>p.team===teamId);
+  for(const report of reports){
+   for(const file of (Array.isArray(report.evidence_files)?report.evidence_files:[])){
+    if(file.path){
+     const signed=await supabase.storage.from('match-evidence').createSignedUrl(file.path,300);
+     if(!signed.error)file.signedUrl=signed.data.signedUrl;
+    }
+   }
+  }
   const positions=['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'];
   el.innerHTML=matches.map(m=>{
    const home=m.home_team_id===teamId,oppId=home?m.away_team_id:m.home_team_id;
@@ -491,7 +499,7 @@ async function renderDTMatchReports(){
    const confirm=(m.status!=='finished'&&own&&own.status!=='disputed'&&rival&&rival.status==='submitted')?'<button class="btn gold" data-match="'+m.id+'" onclick="confirmDTMatchReport(this.dataset.match)">Confirmar reporte rival</button>':'';
    const buttons=!locked?'<button class="btn" data-match="'+m.id+'" onclick="saveDTMatchLineup(this.dataset.match)">Guardar alineación</button><button class="btn primary" data-match="'+m.id+'" onclick="submitDTMatchReport(this.dataset.match)" '+(!lineup?'disabled':'')+'>Enviar mi reporte</button>':(m.status==='finished'?'<span class="pill">Resultado confirmado</span>':'<span class="pill">Tu reporte confirmado · esperando al rival</span>');
    const score=m.status==='finished'?'<p><b>Resultado oficial: '+m.home_goals+' - '+m.away_goals+'</b></p>':'';
-   return '<details class="card"><summary><b>'+esc(opp?.name||'Rival')+'</b> · '+esc(matchLabel)+' · '+date+' · '+(m.status==='finished'?'CONFIRMADO':'PENDIENTE')+'</summary><div>'+score+'<p class="muted">'+status+'</p>'+(own?.evidence_files?.length?'<div><b>Pruebas de tu equipo:</b> '+own.evidence_files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver evidencia')+'</a>').join(' · ')+'</div>':'')+(rival?.evidence_files?.length?'<div><b>Pruebas del rival:</b> '+rival.evidence_files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver evidencia')+'</a>').join(' · ')+'</div>':'')+'<label>Formación <input id="ml-form-'+m.id+'" value="'+esc(lineup?.formation_name||'4-3-3')+'" '+(locked?'disabled':'')+'></label><label>Goles de mi equipo <input id="mr-for-'+m.id+'" type="number" min="0" value="'+(own?.goals_for??0)+'" '+(locked?'disabled':'')+'></label><label>Goles recibidos <input id="mr-against-'+m.id+'" type="number" min="0" value="'+(own?.goals_against??0)+'" '+(locked?'disabled':'')+'></label><label>Pruebas del partido (capturas o PDF, máximo 8 archivos de 15 MB) <input id="mr-files-'+m.id+'" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple '+(locked?'disabled':'')+'></label><h3>Convocatoria y estadísticas</h3>'+rows+buttons+confirm+((!locked&&own&&rival?.status==='submitted')?'<button class="btn danger" data-match="'+m.id+'" onclick="disputeDTMatchReport(this.dataset.match)">Marcar discrepancia</button>':'')+(own?.status==='disputed'?'<div class="notice">Tu acta fue disputada. Corrige el marcador o las estadísticas y vuelve a enviarla.</div>':(rival?.status==='disputed'?'<div class="notice">El acta rival está disputada. El DT que la envió debe corregirla antes de la confirmación.</div>':''))+'</div></details>';
+   return '<details class="card"><summary><b>'+esc(opp?.name||'Rival')+'</b> · '+esc(matchLabel)+' · '+date+' · '+(m.status==='finished'?'CONFIRMADO':'PENDIENTE')+'</summary><div>'+score+'<p class="muted">'+status+'</p>'+(own?.evidence_files?.length?'<div><b>Pruebas de tu equipo:</b> '+own.evidence_files.map(x=>'<a href="'+esc(x.signedUrl||'')+'" target="_blank" rel="noopener">'+esc(x.name||'Ver evidencia')+'</a>').join(' · ')+'</div>':'')+(rival?.evidence_files?.length?'<div><b>Pruebas del rival:</b> '+rival.evidence_files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver evidencia')+'</a>').join(' · ')+'</div>':'')+'<label>Formación <input id="ml-form-'+m.id+'" value="'+esc(lineup?.formation_name||'4-3-3')+'" '+(locked?'disabled':'')+'></label><label>Goles de mi equipo <input id="mr-for-'+m.id+'" type="number" min="0" value="'+(own?.goals_for??0)+'" '+(locked?'disabled':'')+'></label><label>Goles recibidos <input id="mr-against-'+m.id+'" type="number" min="0" value="'+(own?.goals_against??0)+'" '+(locked?'disabled':'')+'></label><label>Pruebas del partido (capturas o PDF, máximo 8 archivos de 15 MB) <input id="mr-files-'+m.id+'" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple '+(locked?'disabled':'')+'></label><h3>Convocatoria y estadísticas</h3>'+rows+buttons+confirm+((!locked&&own&&rival?.status==='submitted')?'<button class="btn danger" data-match="'+m.id+'" onclick="disputeDTMatchReport(this.dataset.match)">Marcar discrepancia</button>':'')+(own?.status==='disputed'?'<div class="notice">Tu acta fue disputada. Corrige el marcador o las estadísticas y vuelve a enviarla.</div>':(rival?.status==='disputed'?'<div class="notice">El acta rival está disputada. El DT que la envió debe corregirla antes de la confirmación.</div>':''))+'</div></details>';
   }).join('');
  }catch(e){console.error(e);el.innerHTML='<div class="notice">No se pudieron cargar los partidos: '+esc(e.message||e)+'</div>';}
 }
@@ -518,8 +526,7 @@ async function submitDTMatchReport(matchId){
   const path=playerSessionId+'/'+matchId+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
   const up=await supabase.storage.from('match-evidence').upload(path,file,{contentType:file.type,upsert:false});
   if(up.error)throw up.error;
-  const pub=supabase.storage.from('match-evidence').getPublicUrl(path);
-  evidence.push({path,url:pub.data.publicUrl,name:file.name,type:file.type,size:file.size});
+  evidence.push({path,name:file.name,type:file.type,size:file.size});
  }
  if(evidence.length){const attached=await supabase.rpc('nexus_attach_match_evidence',{p_match_id:matchId,p_files:evidence});if(attached.error)throw attached.error;}
  alert('Reporte enviado'+(evidence.length?' con '+evidence.length+' evidencias':'')+'. Falta la revisión y confirmación del DT rival.');await renderDTMatchReports();}catch(e){alert('No se pudo enviar el reporte: '+(e.message||e));}
