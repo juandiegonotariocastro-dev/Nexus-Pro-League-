@@ -583,6 +583,15 @@ function show(id){
     return false;
   }
   document.querySelectorAll('main .view').forEach(v=>v.classList.toggle('active',v===target));
+  if(id==='perfilJugador'){
+    const authStage=target.querySelector('.auth-stage');
+    const profilePanel=$('playerProfilePanel');
+    const hasPlayerProfile=!!playerSessionId&&['player','dt'].includes(role);
+    if(authStage)authStage.style.display=hasPlayerProfile?'none':'';
+    if(profilePanel)profilePanel.style.display=hasPlayerProfile?'block':'none';
+    if(hasPlayerProfile)renderPlayerProfile();
+    else if(role==='visitor')showPlayerAuth('register');
+  }
   document.querySelectorAll('#nav button[data-view]').forEach(b=>{
     const active=b.dataset.view===id;
     b.classList.toggle('active',active);
