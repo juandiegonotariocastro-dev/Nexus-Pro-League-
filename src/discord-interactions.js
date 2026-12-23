@@ -8,7 +8,7 @@ function hexBytes(hex) {
 async function verifyDiscordRequest(request, body, publicKey) {
   const signature = request.headers.get("x-signature-ed25519");
   const timestamp = request.headers.get("x-signature-timestamp");
-  if (!signature || !/^[0-9a-f]{128}$/i.test(signature) || !timestamp || !/^\\d{10,}$/.test(timestamp) || !publicKey) return false;
+  if (!signature || !/^[0-9a-f]{128}$/i.test(signature) || !timestamp || !/^\d{10,}$/.test(timestamp) || !publicKey) return false;
   if (Math.abs(Date.now() - Number(timestamp) * 1000) > 5 * 60 * 1000) return false;
   try {
     const key = await crypto.subtle.importKey("raw", hexBytes(publicKey), { name: "Ed25519" }, false, ["verify"]);
