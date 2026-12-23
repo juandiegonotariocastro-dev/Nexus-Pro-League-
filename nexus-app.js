@@ -509,7 +509,7 @@ async function disputeDTMatchReport(matchId){
 }
 function submitDTStats(){alert('Las estadísticas oficiales solo se registran mediante el acta del partido y la confirmación del DT contrario.');}
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
-const NEXUS_PUBLIC_VIEWS=['inicio','draft','competiciones','relampagos','jugadores','equipos','mercado','perfilJugador','membresias'];
+const NEXUS_PUBLIC_VIEWS=['inicio','draft','competiciones','relampagos','jugadores','explorarJugadores','rankingJugadores','perfilPublicoJugador','equipos','mercado','perfilJugador','membresias'];
 
 function nexusBrandLogoSource(){
   return document.querySelector('.home-crest')?.currentSrc||document.querySelector('.home-crest')?.src||'/favicon.svg';
@@ -550,7 +550,7 @@ function nexusApplySeasonalTheme(){
   }catch(e){console.warn('NEXUS seasonal theme:',e);}
 }
 function nexusDecorateInterface(){
-  const icons={inicio:'home',draft:'cup',competiciones:'league',liga:'league',relampagos:'cup',jugadores:'players',equipos:'teams',mercado:'market',perfilJugador:'profile',membresias:'membership',ajustes:'settings',miEquipo:'team-panel',bajas:'market'};
+  const icons={inicio:'home',draft:'cup',competiciones:'league',liga:'league',relampagos:'cup',jugadores:'players',explorarJugadores:'players',rankingJugadores:'league',perfilPublicoJugador:'profile',equipos:'teams',mercado:'market',perfilJugador:'profile',membresias:'membership',ajustes:'settings',miEquipo:'team-panel',bajas:'market'};
   document.querySelectorAll('#nav button[data-view]').forEach(button=>{
     const id=button.dataset.view,icon=icons[id]||'teams';
     if(button.querySelector('.npl-nav-icon'))return;
@@ -583,6 +583,9 @@ function show(id){
     return false;
   }
   document.querySelectorAll('main .view').forEach(v=>v.classList.toggle('active',v===target));
+  if(id==='explorarJugadores')nexusLoadPlayerDirectory();
+  if(id==='rankingJugadores')nexusLoadGlobalRanking();
+  if(id==='perfilPublicoJugador')nexusRenderPublicPlayerProfile();
   if(id==='perfilJugador'){
     const authStage=target.querySelector('.auth-stage');
     const profilePanel=$('playerProfilePanel');
@@ -685,6 +688,73 @@ async function loginPlayerAccount(){
   try{await nexusEnsurePlayerDraftRegistration(result.data.id);}catch(regErr){console.warn('No se pudo inscribir al Draft:',regErr);}
   const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
 }
+
+let nexusViewedPlayerId=null;
+window.nexusPublicDirectoryRows=[];
+function nexusOpenPublicPlayer(id){nexusViewedPlayerId=id;show('perfilPublicoJugador');}
+async function nexusLoadPlayerDirectory(){
+ const box=$('nexusPlayerDirectoryList');if(!box)return;
+ box.innerHTML='<div class="empty">Cargando jugadores registrados…</div>';
+ try{
+  const r=await supabase.from('public_player_directory').select('id,gamertag,primary_position,secondary_position,jersey_number,team_id,team_name,team_badge_url,membership_role,avatar_url').order('gamertag',{ascending:true}).limit(500);
+  if(r.error)throw r.error;window.nexusPublicDirectoryRows=r.data||[];nexusRenderPlayerDirectory();
+ }catch(e){box.innerHTML='<div class="empty">No se pudo cargar el directorio: '+esc(e.message||e)+'</div>';}
+}
+function nexusRenderPlayerDirectory(){
+ const box=$('nexusPlayerDirectoryList');if(!box)return;
+ const q=($('nexusPlayerDirectorySearch')?.value||'').trim().toLocaleLowerCase('es-MX');
+ const pos=$('nexusPlayerDirectoryPosition')?.value||'';
+ const rows=(window.nexusPublicDirectoryRows||[]).filter(p=>(!q||[p.gamertag,p.team_name,p.primary_position,p.secondary_position].some(v=>String(v||'').toLocaleLowerCase('es-MX').includes(q)))&&(!pos||p.primary_position===pos));
+ box.innerHTML=rows.map(p=>'<article class="nexus-directory-card"><div class="nexus-directory-avatar">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="Foto de '+esc(p.gamertag)+'">':'⚽')+'</div><div class="nexus-directory-info"><b>'+esc(p.gamertag)+'</b><small>'+esc(p.primary_position||'Posición por definir')+(p.secondary_position?' · '+esc(p.secondary_position):'')+'</small><small>'+esc(p.team_name||'Agente libre')+'</small></div><button class="btn small" type="button" onclick="nexusOpenPublicPlayer(\''+p.id+'\')">Ver perfil</button></article>').join('')||'<div class="empty">No hay jugadores que coincidan con tu búsqueda.</div>';
+ const status=$('nexusPlayerDirectoryStatus');if(status)status.textContent=rows.length+' jugadores encontrados';
+}
+async function nexusLoadGlobalRanking(){
+ const box=$('nexusGlobalRankingList');if(!box)return;
+ box.innerHTML='<div class="empty">Calculando clasificación con estadísticas oficiales…</div>';
+ try{
+  const [players,stats]=await Promise.all([
+   supabase.from('public_player_directory').select('id,gamertag,primary_position,team_name,avatar_url').order('gamertag',{ascending:true}).limit(500),
+   supabase.from('player_match_stats').select('player_id,goals,assists,mvp,clean_sheets_gk,clean_sheets_def').limit(10000)
+  ]);
+  if(players.error)throw players.error;if(stats.error)throw stats.error;
+  const totals=new Map();
+  (stats.data||[]).forEach(s=>{const t=totals.get(s.player_id)||{points:0,goals:0,assists:0,mvp:0,clean:0,matches:0};const goals=Number(s.goals)||0,assists=Number(s.assists)||0,clean=(Number(s.clean_sheets_gk)||0)+(Number(s.clean_sheets_def)||0);t.goals+=goals;t.assists+=assists;t.mvp+=s.mvp?1:0;t.clean+=clean;t.matches++;t.points+=goals*5+assists*3+(s.mvp?8:0)+clean*4;totals.set(s.player_id,t);});
+  const rows=(players.data||[]).map(p=>({...p,...(totals.get(p.id)||{points:0,goals:0,assists:0,mvp:0,clean:0,matches:0})})).sort((a,b)=>b.points-a.points||a.gamertag.localeCompare(b.gamertag,'es'));
+  let rank=0,last=null;
+  box.innerHTML=rows.map((p,i)=>{if(p.points!==last)rank=i+1;last=p.points;return '<div class="nexus-ranking-row"><strong class="nexus-ranking-position">#'+rank+'</strong><div class="nexus-directory-avatar small">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="">':'⚽')+'</div><div class="nexus-directory-info"><b><button class="nexus-text-link" type="button" onclick="nexusOpenPublicPlayer(\''+p.id+'\')">'+esc(p.gamertag)+'</button></b><small>'+esc(p.primary_position||'—')+' · '+esc(p.team_name||'Agente libre')+'</small><small>'+p.matches+' partidos · '+p.goals+' G · '+p.assists+' A</small></div><strong class="nexus-ranking-points">'+p.points.toLocaleString('es-MX')+' pts</strong></div>';}).join('')||'<div class="empty">Todavía no hay jugadores registrados.</div>';
+  const note=$('nexusRankingNote');if(note)note.textContent='Clasificación global acumulada · '+rows.length+' jugadores · puntos calculados con goles (5), asistencias (3), MVP (8) y porterías imbatidas (4). Los jugadores sin estadísticas oficiales aparecen con 0 puntos.';
+ }catch(e){box.innerHTML='<div class="empty">No se pudo generar el ranking: '+esc(e.message||e)+'</div>';}
+}
+async function nexusRenderPublicPlayerProfile(){
+ const box=$('nexusPublicPlayerProfile');if(!box||!nexusViewedPlayerId)return;
+ box.innerHTML='<div class="empty">Cargando perfil del jugador…</div>';
+ try{
+  const [pr,st,followers,following]=await Promise.all([
+   supabase.from('public_player_directory').select('id,gamertag,primary_position,secondary_position,jersey_number,team_name,avatar_url').eq('id',nexusViewedPlayerId).maybeSingle(),
+   supabase.from('player_match_stats').select('goals,assists,mvp,clean_sheets_gk,clean_sheets_def').eq('player_id',nexusViewedPlayerId).limit(10000),
+   supabase.from('player_follows').select('follower_id',{count:'exact',head:true}).eq('followed_id',nexusViewedPlayerId),
+   supabase.from('player_follows').select('followed_id',{count:'exact',head:true}).eq('follower_id',nexusViewedPlayerId)
+  ]);
+  if(pr.error)throw pr.error;if(st.error)throw st.error;if(followers.error)throw followers.error;if(following.error)throw following.error;if(!pr.data)throw new Error('Este perfil no está disponible.');
+  const p=pr.data,me=playerSessionId,own=!!me&&me===p.id;let isFollowing=false;
+  if(me&&!own){const rel=await supabase.from('player_follows').select('follower_id').eq('follower_id',me).eq('followed_id',p.id).maybeSingle();if(rel.error)throw rel.error;isFollowing=!!rel.data;}
+  const totals=(st.data||[]).reduce((a,x)=>({matches:a.matches+1,goals:a.goals+(Number(x.goals)||0),assists:a.assists+(Number(x.assists)||0),mvp:a.mvp+(x.mvp?1:0),clean:a.clean+(Number(x.clean_sheets_gk)||0)+(Number(x.clean_sheets_def)||0)}),{matches:0,goals:0,assists:0,mvp:0,clean:0});
+  const points=totals.goals*5+totals.assists*3+totals.mvp*8+totals.clean*4;
+  const followButton=!me?'<p class="muted">Inicia sesión como jugador para seguir este perfil.</p>':own?'<span class="pill">Este es tu perfil</span>':'<button class="btn '+(isFollowing?'':'primary')+'" type="button" onclick="nexusToggleFollow(\''+p.id+'\','+(isFollowing?'false':'true')+')">'+(isFollowing?'Dejar de seguir':'Seguir jugador')+'</button>';
+  box.innerHTML='<section class="nexus-player-hero"><div class="nexus-player-identity"><div class="nexus-player-photo-wrap">'+(p.avatar_url?'<img class="nexus-player-photo" src="'+esc(p.avatar_url)+'" alt="Foto de '+esc(p.gamertag)+'">':'<span class="nexus-player-photo-fallback">⚽</span>')+'</div><div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER PROFILE · '+esc(p.primary_position||'—')+'</div><h2>'+esc(p.gamertag)+'</h2><div class="nexus-player-meta"><span>'+esc(p.secondary_position||'Sin segunda posición')+'</span><span>🛡️ '+esc(p.team_name||'Agente libre')+'</span><span>'+(p.jersey_number?'#'+p.jersey_number:'Dorsal por definir')+'</span></div></div></div><div class="actions">'+followButton+'<button class="btn" type="button" onclick="show(\'explorarJugadores\')">Volver a jugadores</button></div></section><section class="nexus-social-stats"><div><strong>'+points+'</strong><span>Puntos</span></div><div><strong>'+totals.matches+'</strong><span>Partidos</span></div><div><strong>'+(followers.count||0)+'</strong><span>Seguidores</span></div><div><strong>'+(following.count||0)+'</strong><span>Siguiendo</span></div></section><section class="nexus-career-card"><h3>Estadísticas oficiales</h3><div class="nexus-career-grid"><div><strong>'+totals.goals+'</strong><span>Goles</span></div><div><strong>'+totals.assists+'</strong><span>Asistencias</span></div><div><strong>'+totals.mvp+'</strong><span>MVP</span></div><div><strong>'+totals.clean+'</strong><span>Porterías imbatidas</span></div></div></section>';
+ }catch(e){box.innerHTML='<div class="empty">No se pudo abrir el perfil: '+esc(e.message||e)+'</div>';}
+}
+async function nexusToggleFollow(targetId,follow){
+ if(!playerSessionId)return alert('Inicia sesión como jugador para seguir a otros perfiles.');
+ if(targetId===playerSessionId)return;
+ try{
+  const r=follow?await supabase.from('player_follows').insert({follower_id:playerSessionId,followed_id:targetId}):await supabase.from('player_follows').delete().eq('follower_id',playerSessionId).eq('followed_id',targetId);
+  if(r.error)throw r.error;await nexusRenderPublicPlayerProfile();
+  if($('perfilJugador')?.classList.contains('active'))await nexusLoadPlayerSocialCounts(playerSessionId);
+  alert(follow?'Ahora sigues a este jugador.':'Has dejado de seguir a este jugador.');
+ }catch(e){alert('No se pudo actualizar el seguimiento: '+(e.message||e));}
+}
+
 function nexusToggleProfileEdit(){
   const editor=$('nexusProfileEdit');
   if(!editor||!playerSessionId)return;
