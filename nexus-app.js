@@ -268,7 +268,7 @@ function enterApp(view){
   $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
   applyPermissions();show(view);
 }
-function openLogin(){$('accessType').value='player';switchAccess();$('loginGate').style.display='grid'}
+function nexusOpenLoginModal(event){if(event){event.preventDefault();event.stopPropagation();}const gate=$('loginGate');if(!gate)return false;$('accessType').value='player';switchAccess();gate.style.display='grid';return false;}
 function closeLogin(){$('loginGate').style.display='none'}
 async function logout(){
   if(session&&session.role!=='visitor'){
