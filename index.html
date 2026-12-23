@@ -510,6 +510,8 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 </div>
 <div class="nav-group" data-group="community"><span class="nav-group-label">COMUNIDAD</span>
 <button data-view="jugadores">Jugadores</button>
+<button data-view="explorarJugadores">Explorar jugadores</button>
+<button data-view="rankingJugadores">Ranking global</button>
 <button data-view="equipos">Equipos</button>
 <button data-view="perfilJugador">Mi perfil</button>
 </div>
@@ -613,6 +615,21 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div class="wide"><button class="btn primary" onclick="addPlayer()">Agregar jugador</button></div></div></div>
 <div class="card"><h2>Importación rápida</h2><p class="muted">Pega un jugador por línea: <b>Gamertag, posición, dorsal</b>.</p><textarea id="bulk" rows="5" style="width:100%;background:#0b1423;color:white;border:1px solid var(--line);border-radius:8px;padding:10px" placeholder="Jugador1, DC, 9&#10;Jugador2, PO, 13"></textarea><button class="btn" style="margin-top:9px" onclick="bulkAdd()">Importar lista</button></div></div>
 <div class="card"><div class="row"><h2>Base de jugadores</h2><input id="playerSearch" placeholder="Buscar..." style="max-width:220px" oninput="renderPlayers()"></div><div id="playerTable" class="tablewrap"></div></div>
+</section>
+
+<section id="explorarJugadores" class="view">
+<div class="row"><div><div class="eyebrow">NEXUS COMMUNITY · DIRECTORIO</div><h1>Explorar jugadores</h1><p class="sub">Encuentra jugadores registrados, consulta sus posiciones y visita sus perfiles públicos.</p></div><span class="pill gold">DIRECTORIO GLOBAL</span></div>
+<div class="card"><div class="formgrid"><div class="wide"><label for="nexusPlayerDirectorySearch">Buscar por gamertag o equipo</label><input id="nexusPlayerDirectorySearch" type="search" placeholder="Escribe un gamertag o nombre de club" oninput="nexusRenderPlayerDirectory()"></div><div><label for="nexusPlayerDirectoryPosition">Posición principal</label><select id="nexusPlayerDirectoryPosition" onchange="nexusRenderPlayerDirectory()"><option value="">Todas las posiciones</option><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div><div class="wide"><span class="muted" id="nexusPlayerDirectoryStatus">Cargando directorio…</span></div></div></div>
+<div id="nexusPlayerDirectoryList" class="nexus-directory-grid"></div>
+</section>
+<section id="rankingJugadores" class="view">
+<div class="row"><div><div class="eyebrow">NEXUS COMPETITIVE · GLOBAL LEADERBOARD</div><h1>Ranking global de jugadores</h1><p class="sub">Clasificación acumulada según estadísticas oficiales registradas en partidos.</p></div><span class="pill gold">RANKING NEXUS</span></div>
+<div class="notice" id="nexusRankingNote">El ranking se calcula con datos oficiales confirmados. Los jugadores sin estadísticas aparecen con cero puntos.</div>
+<div class="card"><div class="row"><h2>Clasificación general</h2><button class="btn small" type="button" onclick="nexusLoadGlobalRanking()">Actualizar</button></div><div id="nexusGlobalRankingList" class="nexus-ranking-list"></div></div>
+</section>
+<section id="perfilPublicoJugador" class="view">
+<div class="row"><div><div class="eyebrow">NEXUS COMMUNITY · PLAYER PROFILE</div><h1>Perfil del jugador</h1><p class="sub">Trayectoria y estadísticas competitivas públicas.</p></div></div>
+<div id="nexusPublicPlayerProfile" class="card"></div>
 </section>
 <section id="equipos" class="view">
 <h1>Equipos y directores técnicos</h1><p class="sub">Registra los clubes participantes y define el orden inicial de selección. Cada equipo inicia con 18 plazas y puede comprar hasta 3 adicionales (máximo 21).</p>
@@ -870,4 +887,23 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
  background-image:radial-gradient(circle,rgba(239,207,116,.8) 1.2px,transparent 2px),radial-gradient(circle,rgba(112,212,180,.65) 1px,transparent 2px);
  background-size:83px 83px,137px 137px;background-position:0 0,43px 29px;
 }
-</style></body></html>
+</style>
+<style id="nexus-player-community-ui">
+.nexus-directory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin-top:14px}
+.nexus-directory-card,.nexus-ranking-row{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(135deg,rgba(18,31,51,.96),rgba(8,17,31,.96));min-width:0}
+.nexus-directory-avatar{width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#1a3554,#0a1424);border:1px solid rgba(214,190,132,.45);font-size:23px}
+.nexus-directory-avatar.small{width:42px;height:42px;flex-basis:42px;font-size:18px}
+.nexus-directory-avatar img{width:100%;height:100%;object-fit:cover}
+.nexus-directory-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.nexus-directory-info b{overflow-wrap:anywhere}
+.nexus-directory-info small{color:var(--muted);font-size:12px}
+.nexus-directory-card>.btn{flex:0 0 auto}
+.nexus-ranking-list{display:grid;gap:8px}
+.nexus-ranking-position{width:42px;text-align:center;color:var(--gold);font-size:17px}
+.nexus-ranking-points{white-space:nowrap;color:var(--gold);font-variant-numeric:tabular-nums}
+.nexus-text-link{padding:0;border:0;background:none;color:var(--text);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.nexus-text-link:hover{color:var(--gold);text-decoration:underline}
+@media(max-width:520px){.nexus-directory-card{gap:9px;padding:10px}.nexus-directory-avatar{width:44px;height:44px;flex-basis:44px}.nexus-directory-card>.btn{font-size:11px;padding:8px}.nexus-ranking-row{gap:8px;padding:10px}.nexus-ranking-points{font-size:12px}}
+</style>
+
+</body></html>
