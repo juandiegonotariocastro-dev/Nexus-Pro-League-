@@ -330,9 +330,7 @@ function nexusRenderHeaderAccount(){
       img.onerror=()=>{img.replaceWith(makeFallback());};
       indicator.appendChild(img);
     }else indicator.appendChild(makeFallback());
-    const label=document.createElement('span');
-    label.textContent=session?.user||player?.name||'Jugador';
-    indicator.appendChild(label);
+
   }
   function makeFallback(){
     const fallback=document.createElement('span');
