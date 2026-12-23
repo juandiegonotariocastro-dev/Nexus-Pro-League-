@@ -282,7 +282,7 @@ async function nexusRestoreAdminAfterOAuth(){
     session={role:'admin',user:authSession.user.email};
     nexusAuthRestoredUserId=authSession.user.id;
     $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
-    applyPermissions();await nexusLoadAdminData();show('nexusControl');
+    applyPermissions();await nexusLoadAdminData();show('competiciones');
     const googleLinked=(authSession.user.identities||[]).some(identity=>identity.provider==='google');
     if(callbackPresent){
       history.replaceState({},document.title,window.location.pathname);
@@ -378,6 +378,8 @@ function nexusRenderHeaderAccount(){
 }
 function applyPermissions(){
   const role=session?.role;
+  const adminNav=document.getElementById('nexusAdminNav');if(adminNav)adminNav.style.display=role==='admin'?'':'none';
+  const oldAdminView=document.getElementById('nexusControl');if(oldAdminView)oldAdminView.style.display='none';
   document.getElementById('nexusGoogleLinkButton')?.remove();
   nexusRenderHeaderAccount();
   if(!document.getElementById('miEquipo')){
