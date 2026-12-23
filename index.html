@@ -60,6 +60,41 @@ footer{padding:22px;text-align:center;color:#65758f;font-size:11px}
 
 
 .profile-avatar-area{display:flex;align-items:center;gap:16px;padding:14px 0 18px;margin-bottom:16px;border-bottom:1px solid var(--line);flex-wrap:wrap}.profile-avatar{width:92px;height:92px;border-radius:50%;object-fit:cover;border:2px solid #c8a45b;background:#142235}.profile-avatar[src=""]{display:none}.profile-avatar-area>div{min-width:220px;flex:1}
+
+/* NEXUS competitive player profile */
+#playerProfilePanel{padding:0!important;overflow:hidden;background:#09131c;border:1px solid #284357}
+.nexus-player-hero{padding:24px;background:radial-gradient(ellipse at 15% 0%,#17415b 0,transparent 55%),linear-gradient(125deg,#0c1c2b,#101923 70%,#172a2b);border-bottom:1px solid #29445a}
+.nexus-player-identity{display:flex;align-items:center;gap:20px;min-width:0}
+.nexus-player-photo-wrap{position:relative;flex:0 0 132px;width:132px;height:132px;border-radius:50%;border:2px solid #d4b15d;background:#111f2c;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 6px #d4b15d18}
+.nexus-player-photo{width:100%;height:100%;object-fit:cover}
+.nexus-player-photo-fallback{font-size:56px;color:#e7c66e}
+.nexus-photo-edit{position:absolute;right:3px;bottom:3px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#d5b45e;color:#101923;font-size:21px;font-weight:900;border:2px solid #0d1a25;cursor:pointer}
+.nexus-player-nameblock{min-width:0}.nexus-player-kicker{font-size:10px;font-weight:900;letter-spacing:1.8px;color:#71bde6;text-transform:uppercase}
+.nexus-player-nameblock h2{font-size:clamp(26px,5vw,42px);line-height:1.05;margin:8px 0;color:#f4f2e9;overflow-wrap:anywhere}
+.nexus-player-meta,.nexus-player-badges{display:flex;gap:8px 14px;flex-wrap:wrap;margin-top:10px;color:#aab9c8;font-size:13px}
+.nexus-player-badges{margin-top:12px}.nexus-edit-toggle{margin-top:18px}
+.nexus-social-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0c1721;border-bottom:1px solid #273b4a}
+.nexus-social-stats>div{padding:18px 12px;border-right:1px solid #273b4a;min-width:0}.nexus-social-stats>div:last-child{border-right:0}
+.nexus-social-stats strong{display:block;font-size:clamp(23px,4vw,34px);line-height:1.1;color:#f5f2e9;font-weight:900;font-variant-numeric:tabular-nums}
+.nexus-social-stats span{display:block;color:#8fa1b1;font-size:12px;margin-top:7px}
+.nexus-career-card{margin:20px;padding:18px;background:linear-gradient(145deg,#142b3b,#101b26);border-top:4px solid #3b9bc9;border-radius:4px}
+.nexus-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nexus-section-heading h3{font-size:27px;margin:4px 0 0;color:#f4f1e9}
+.nexus-season-tag{font-size:11px;color:#f2cf73;border:1px solid #806b37;border-radius:20px;padding:5px 9px}
+.nexus-career-tabs{display:flex;gap:20px;overflow:auto;margin:16px 0 18px;padding-bottom:8px;border-bottom:1px solid #385064;color:#9baebe;font-size:13px;font-weight:800;white-space:nowrap}
+.nexus-career-tabs .active{color:#f4f0e7;border-bottom:3px solid #39a4db;padding-bottom:8px;margin-bottom:-11px}
+.nexus-career-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 10px}
+.nexus-career-grid>div strong{display:block;font-size:clamp(28px,5vw,42px);font-weight:900;color:#f4f0e7;line-height:1.1}
+.nexus-career-grid>div:first-child strong{color:#f2c957}
+.nexus-career-grid>div span{display:block;color:#91a1b0;font-size:12px;margin-top:5px}
+.nexus-profile-section{margin:20px;padding:18px;background:#0d1923;border:1px solid #273e50;border-radius:10px}
+.nexus-trophy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.nexus-career-trophy{display:flex;align-items:center;gap:12px;padding:14px;background:linear-gradient(110deg,#182d3b,#101c27);border:1px solid #344b5c;border-top:2px solid #d2ad56;border-radius:7px;min-width:0}
+.nexus-career-trophy>span{font-size:30px}.nexus-career-trophy>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.nexus-career-trophy b{color:#f4f0e7;font-size:13px}.nexus-career-trophy small{color:#98a9b8;font-size:11px;overflow-wrap:anywhere}
+#nexusProfileEdit[hidden]{display:none!important}
+@media(max-width:600px){.nexus-player-hero{padding:17px}.nexus-player-identity{align-items:flex-start;gap:13px}.nexus-player-photo-wrap{flex-basis:94px;width:94px;height:94px}.nexus-player-photo-fallback{font-size:42px}.nexus-player-nameblock h2{font-size:26px}.nexus-player-meta{font-size:11px;gap:6px 10px}.nexus-social-stats>div{padding:14px 8px}.nexus-social-stats span{font-size:10px}.nexus-career-card,.nexus-profile-section{margin:13px;padding:14px}.nexus-career-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nexus-trophy-grid{grid-template-columns:1fr}}
+
 /* NEXUS PRO LEAGUE identity */
 .npl-logo{object-fit:contain;display:block;filter:drop-shadow(0 4px 12px #0009)}
 .crest{width:52px;height:52px;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;overflow:hidden}
