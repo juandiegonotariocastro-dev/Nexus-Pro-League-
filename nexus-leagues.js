@@ -9,6 +9,7 @@ const KEYS={
 let selectedKey='liga_mexicana_nexus';
 let competitions=[];
 let activeSeason=null;
+let selectedSeasonId=null;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=()=>typeof session!=='undefined'&&session?.role==='admin';
@@ -35,7 +36,7 @@ function init(){
 function renderTabs(){
  const el=$('nexusLeagueTabs');if(!el)return;
  el.innerHTML=Object.entries(KEYS).map(([key,v])=>'<button type="button" data-league="'+key+'" aria-pressed="'+(key===selectedKey)+'">'+esc(v.name)+'</button>').join('');
- el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selectedKey=b.dataset.league;renderTabs();renderSelected();}));
+ el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selectedKey=b.dataset.league;selectedSeasonId=null;renderTabs();renderSelected();}));
 }
 async function load(force){
  notice('nexusLeagueStatus','Actualizando competiciones oficiales…');
@@ -62,7 +63,8 @@ async function renderSelected(){
    panel.innerHTML='<div class="nexus-league-empty">Esta liga ya está definida, pero todavía no tiene una temporada creada.'+(admin()?' Usa el panel superior para crear su primera temporada.':' Espera el anuncio oficial de apertura.')+'</div>';
    return;
   }
-  activeSeason=seasons[0];
+  activeSeason=seasons.find(x=>x.season_id===selectedSeasonId)||seasons[0];
+  selectedSeasonId=activeSeason.season_id;
   const seasonIds=seasons.map(x=>x.season_id);
   const [names,entries,fixtures,standings,playoffs]=await Promise.all([
    supabase.from('seasons').select('id,name,status').in('id',seasonIds),
@@ -97,7 +99,7 @@ async function renderSelected(){
    '<div class="nexus-league-block"><h3>Clasificación</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
    '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
    '<div class="nexus-league-block"><h3>Fases finales y palmarés</h3>'+playoffHtml+'</div>';
-  $('nexusLeagueSeasonSelect').addEventListener('change',()=>{activeSeason=seasons.find(x=>x.season_id===$('nexusLeagueSeasonSelect').value)||activeSeason;renderSeasonById(comp,seasons,activeSeason);});
+  $('nexusLeagueSeasonSelect').addEventListener('change',()=>{selectedSeasonId=$('nexusLeagueSeasonSelect').value;renderSelected();});
   panel.querySelectorAll('[data-entry-confirm]').forEach(b=>b.addEventListener('click',()=>confirmEntry(b.dataset.entryConfirm)));
   const reg=$('nexusLeagueRegister');if(reg)reg.addEventListener('click',()=>registerTeam(comp,activeSeason));
   const sched=$('nexusLeagueSchedule');if(sched)sched.addEventListener('click',()=>generateSchedule(activeSeason));
