@@ -1,5 +1,5 @@
 const API = "https://discord.com/api/v10";
-const headers = (token) => ({ authorization: "Bot " + token, "content-type": "application/json" });
+const headers = (token) => ({ authorization: token.startsWith("Bearer ") ? token : "Bot " + token, "content-type": "application/json" });
 const reply = (content, ephemeral = true) => Response.json({ type: 4, data: { content, flags: ephemeral ? 64 : 0 } });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 function hexBytes(hex) {
@@ -67,7 +67,7 @@ export async function handleDiscordInteractions(request, env, ctx) {
     });
     if (!tokenResponse.ok) return json({ error: "Discord rechazó la autenticación de la aplicación para registrar comandos." }, 502);
     const appToken = (await tokenResponse.json()).access_token;
-    const registered = await discordFetch("/applications/" + env.DISCORD_CLIENT_ID + "/commands", appToken, { method: "PUT", body: JSON.stringify(nexusCommands) });
+    const registered = await discordFetch("/applications/" + env.DISCORD_CLIENT_ID + "/commands", "Bearer " + appToken, { method: "PUT", body: JSON.stringify(nexusCommands) });
     return json({ ok: true, commands: registered.map(c => c.name), authentication: "client_credentials" });
   }
   const body = await request.text();
