@@ -15,7 +15,7 @@ const localDateValue=v=>{if(!v)return'';const d=new Date(v);if(Number.isNaN(d.ge
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const admin=()=>typeof session!=='undefined'&&session?.role==='admin';
 const signed=()=>typeof session!=='undefined'&&['player','dt','admin'].includes(session?.role);
-const statusLabel=s=>({registration:'Inscripciones abiertas',active:'En competencia',finished:'Finalizada',cancelled:'Cancelada',upcoming:'Próximamente',registered:'Pendiente de confirmación',confirmed:'Inscrito',withdrawn:'Retirado',pending:'Pendiente',scheduled:'Programado',finished_match:'Finalizado'}[s]||s||'—');
+const statusLabel=s=>({registration:'Altas exclusivas de administración',active:'En competencia',finished:'Finalizada',cancelled:'Cancelada',upcoming:'Próximamente',registered:'Pendiente de confirmación',confirmed:'Inscrito',withdrawn:'Retirado',pending:'Pendiente',scheduled:'Programado',finished_match:'Finalizado'}[s]||s||'—');
 const notice=(id,msg,bad=false)=>{const e=$(id);if(e){e.textContent=msg;e.classList.toggle('nexus-module-error',bad);}};
 function init(){
  const root=$('competiciones');if(!root||typeof supabase==='undefined')return;
@@ -91,13 +91,15 @@ async function renderSelected(){
   const allMatchesRes=await supabase.from('matches').select('id,season_id,competition_round_id,match_number,home_team_id,away_team_id,home_goals,away_goals,home_penalties,away_penalties,winner_team_id,status,match_date').eq('competition_id',comp.id).in('season_id',seasonIds);
   if(allMatchesRes.error)throw allMatchesRes.error;
   const teamIds=[...new Set([...(entries.data||[]).map(x=>x.team_id),...(standings.data||[]).map(x=>x.team_id),...(fixtures.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id]),...(allMatchesRes.data||[]).flatMap(x=>[x.home_team_id,x.away_team_id]),comp.champion_team_id].filter(Boolean))];
-  const teamsRes=teamIds.length?await supabase.from('teams').select('id,name,badge_url,approval_status').in('id',teamIds):{data:[],error:null};
+  const teamsRes=admin()?await supabase.from('teams').select('id,name,badge_url,approval_status').eq('approval_status','approved').order('name'):(teamIds.length?await supabase.from('teams').select('id,name,badge_url,approval_status').in('id',teamIds):{data:[],error:null});
   if(teamsRes.error)throw teamsRes.error;
   const teamMap=new Map((teamsRes.data||[]).map(t=>[t.id,t]));
   const matchMap=new Map((allMatchesRes.data||[]).map(m=>[m.id,m]));
   const seasonMap=new Map((names.data||[]).map(x=>[x.id,x]));
   const seasonOptions=seasons.map(x=>'<option value="'+x.season_id+'" '+(x.season_id===activeSeason.season_id?'selected':'')+'>'+esc(x.season_label)+' · '+esc(statusLabel(x.status))+'</option>').join('');
   const seasonEntries=(entries.data||[]).filter(x=>x.season_id===activeSeason.season_id);
+  const availableTeams=(teamsRes.data||[]).filter(t=>t.approval_status==='approved'&&!seasonEntries.some(e=>e.team_id===t.id));
+  const adminAddHtml=admin()&&activeSeason.status==='registration'?'<div class="nexus-league-actions"><label for="nexusLeagueAdminTeamSelect">Agregar equipo aprobado</label><select id="nexusLeagueAdminTeamSelect" '+(!availableTeams.length?'disabled':'')+'><option value="">'+(availableTeams.length?'Selecciona un equipo':'No hay equipos aprobados disponibles')+'</option>'+availableTeams.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')+'</select><button class="btn primary" id="nexusLeagueAdminAddTeam" '+(!availableTeams.length?'disabled':'')+'>Agregar a la temporada</button></div>':'';
   const seasonFixtures=(fixtures.data||[]).filter(x=>x.season_id===activeSeason.season_id);
   const seasonStandings=(standings.data||[]).filter(x=>x.season_id===activeSeason.season_id);
   const seasonRounds=(playoffs.data||[]).filter(x=>x.season_id===activeSeason.season_id).sort((a,b)=>a.round_number-b.round_number);
@@ -108,8 +110,8 @@ async function renderSelected(){
   const seasonName=activeSeason.season_label||seasonMap.get(activeSeason.season_id)?.name||'Temporada';
   panel.innerHTML=
    '<div class="row"><div><h3>'+esc(comp.name)+'</h3><div class="nexus-league-status">'+esc(statusLabel(activeSeason.status))+'</div><small class="muted">'+esc(seasonName)+(activeSeason.starts_at?' · Inicio '+new Date(activeSeason.starts_at).toLocaleString('es-MX'):'')+'</small></div><div><label for="nexusLeagueSeasonSelect">Temporada</label><select id="nexusLeagueSeasonSelect">'+seasonOptions+'</select></div></div>'+
-   '<div class="nexus-league-actions">'+(session?.role==='dt'&&activeSeason.status==='registration'?'<button class="btn primary" id="nexusLeagueRegister">Inscribir mi equipo</button>':'')+(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Generar calendario</button>':'')+'</div>'+
-   '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+entryHtml+'</div>'+
+   '<div class="nexus-league-actions">'(admin()&&activeSeason.status==='registration'?'<button class="btn" id="nexusLeagueSchedule">Generar calendario</button>':'')+'</div>'+
+   '<div class="nexus-league-block"><h3>Equipos inscritos</h3>'+adminAddHtml+entryHtml+'</div>'+
    '<div class="nexus-league-block"><h3>Clasificación</h3><div class="nexus-league-scroll"><table class="nexus-league-table"><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF:GC</th><th>PTS</th></tr></thead><tbody>'+standingsHtml+'</tbody></table></div></div>'+
    '<div class="nexus-league-block"><h3>Jornadas y resultados</h3>'+fixtureHtml+'</div>'+
    '<div class="nexus-league-block"><h3>Fases finales y palmarés</h3>'+playoffHtml+'</div>';
@@ -117,7 +119,7 @@ async function renderSelected(){
   panel.querySelectorAll('[data-entry-confirm]').forEach(b=>b.addEventListener('click',()=>confirmEntry(b.dataset.entryConfirm)));
   panel.querySelectorAll('[data-match-date]').forEach(b=>b.addEventListener('click',()=>saveMatchDate(b.dataset.matchDate)));
   panel.querySelectorAll('[data-playoff-resolve]').forEach(b=>b.addEventListener('click',()=>resolvePlayoff(b.dataset.playoffResolve)));
-  const reg=$('nexusLeagueRegister');if(reg)reg.addEventListener('click',()=>registerTeam(comp,activeSeason));
+  const addTeam=$('nexusLeagueAdminAddTeam');if(addTeam)addTeam.addEventListener('click',addTeamToSeason);
   const sched=$('nexusLeagueSchedule');if(sched)sched.addEventListener('click',()=>generateSchedule(activeSeason));
  }catch(e){panel.innerHTML='<div class="nexus-league-empty">Error al cargar la liga: '+esc(e.message||e)+'</div>';}
 }
@@ -135,6 +137,22 @@ async function createSeason(){
  const starts=raw?new Date(raw).toISOString():null;
  try{const r=await supabase.rpc('nexus_create_league_season',{p_league_key:selectedKey,p_season_label:name,p_starts_at:starts});if(r.error)throw r.error;$('nexusLeagueSeasonName').value='';$('nexusLeagueSeasonStart').value='';await load(true);alert('Temporada creada para '+comp.name+'.');}
  catch(e){alert('No se pudo crear la temporada: '+(e.message||e));}
+}
+async function addTeamToSeason(){
+ if(!admin())return;
+ const teamId=$('nexusLeagueAdminTeamSelect')?.value;
+ const comp=competitions.find(c=>c.nexus_league_key===selectedKey);
+ if(!teamId||!comp||!activeSeason||activeSeason.status!=='registration')return alert('Selecciona un equipo y verifica que la temporada admita altas administrativas.');
+ try{
+  const exists=await supabase.from('competition_entries').select('id').eq('competition_id',comp.id).eq('season_id',activeSeason.season_id).eq('team_id',teamId).maybeSingle();
+  if(exists.error)throw exists.error;
+  if(exists.data)throw new Error('Este equipo ya está agregado a la temporada.');
+  const saved=await supabase.from('competition_entries').insert({competition_id:comp.id,season_id:activeSeason.season_id,team_id:teamId,status:'confirmed'}).select('id').maybeSingle();
+  if(saved.error)throw saved.error;
+  if(!saved.data)throw new Error('La base de datos no confirmó el alta del equipo.');
+  alert('Equipo agregado correctamente a '+comp.name+'.');
+  await renderSelected();
+ }catch(e){alert('No se pudo agregar el equipo: '+(e.message||e));}
 }
 async function registerTeam(comp,season){
  if(session?.role!=='dt')return alert('Solo un DT puede inscribir a su equipo.');
