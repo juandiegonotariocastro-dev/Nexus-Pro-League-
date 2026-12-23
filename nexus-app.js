@@ -378,7 +378,6 @@ function nexusRenderHeaderAccount(){
 }
 function applyPermissions(){
   const role=session?.role;
-  const adminNav=document.getElementById('nexusAdminNav');if(adminNav)adminNav.style.display=role==='admin'?'':'none';
   const oldAdminView=document.getElementById('nexusControl');if(oldAdminView)oldAdminView.style.display='none';
   document.getElementById('nexusGoogleLinkButton')?.remove();
   nexusRenderHeaderAccount();
@@ -404,6 +403,7 @@ function applyPermissions(){
   if(role==='dt')renderMyTeam();
   nexusDecorateInterface();
   nexusRefreshNavGroups();
+  if(typeof window.nexusSyncAdminNavigation==='function')window.nexusSyncAdminNavigation();
 }
 function renderDTRequests(){
   const el=$('dtRequestsList');if(!el)return;
