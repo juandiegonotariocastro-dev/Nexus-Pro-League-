@@ -28,3 +28,9 @@ jobs:
         run: |
           grep -q './nexus-leagues.js' index.html
           grep -q './nexus-modules.js' index.html
+      - name: Verify player profile persistence and single league script load
+        run: |
+          grep -q "async function savePlayerProfile" nexus-app.js
+          grep -q "supabase.from('profiles').update" nexus-app.js
+          test "$(grep -o 'src="./nexus-leagues.js"' index.html | wc -l)" -eq 1
+          ! grep -q "nexusLeagueScript.src" nexus-modules.js
