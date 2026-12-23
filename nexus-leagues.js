@@ -112,6 +112,17 @@ async function renderSelected(){
    leagueMatchIds.length?supabase.from('match_team_reports').select('match_id,team_id,player_stats,evidence_files,status').in('match_id',leagueMatchIds):Promise.resolve({data:[],error:null})
   ]);
   for(const q of [playerStatsRes,playerDirectoryRes,lineupsRes,reportsRes])if(q.error)throw q.error;
+  const reportRows=reportsRes.data||[];
+  if(admin()||signed()){
+   for(const report of reportRows){
+    for(const file of (Array.isArray(report.evidence_files)?report.evidence_files:[])){
+     if(file.path){
+      const signedUrl=await supabase.storage.from('match-evidence').createSignedUrl(file.path,300);
+      if(!signedUrl.error)file.signedUrl=signedUrl.data.signedUrl;
+     }
+    }
+   }
+  }
   const directoryRows=playerDirectoryRes.data||[];
   const directoryMap=new Map(directoryRows.map(p=>[p.id,p]));
   const enrolledTeamIds=new Set(seasonEntries.filter(e=>['confirmed','registered'].includes(e.status)).map(e=>e.team_id));
@@ -126,7 +137,7 @@ async function renderSelected(){
    old.goals+=Number(row.goals||0);old.assists+=Number(row.assists||0);old.mvps+=row.mvp?1:0;old.gk+=Number(row.clean_sheets_gk||0);old.def+=Number(row.clean_sheets_def||0);playerTotals.set(row.player_id,old);
   });
   const playerRows=[...playerTotals.values()];
-  const lineupRows=lineupsRes.data||[],reportRows=reportsRes.data||[];
+  const lineupRows=lineupsRes.data||[];
   const matchAppearancesHtml=(allMatchesRes.data||[]).filter(m=>m.season_id===activeSeason.season_id&&(m.status==='finished'||lineupRows.some(l=>l.match_id===m.id))).sort((a,b)=>(a.match_number||0)-(b.match_number||0)).map(m=>{
    const home=teamMap.get(m.home_team_id),away=teamMap.get(m.away_team_id);
    const sideHtml=teamId=>{
@@ -139,7 +150,7 @@ async function renderSelected(){
      return '<li><b>'+esc(p.gamertag||'Jugador')+'</b> · '+esc(slot.position_code||p.primary_position||'—')+(Number(st.goals)?' · '+st.goals+' G':'')+(Number(st.assists)?' · '+st.assists+' A':'')+(st.mvp?' · MVP':'')+'</li>';
     }).join('');
     const files=Array.isArray(report?.evidence_files)?report.evidence_files:[];
-    return '<div><b>'+esc(teamMap.get(teamId)?.name||'Equipo')+'</b><ul>'+(players||'<li>Sin alineación publicada</li>')+'</ul>'+(files.length?'<small>Evidencias: '+files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver archivo')+'</a>').join(' · ')+'</small>':'')+'</div>';
+    return '<div><b>'+esc(teamMap.get(teamId)?.name||'Equipo')+'</b><ul>'+(players||'<li>Sin alineación publicada</li>')+'</ul>'+(files.length?'<small>Evidencias: '+files.map(x=>'<a href="'+esc(x.signedUrl||'')+'" target="_blank" rel="noopener">'+esc(x.name||'Ver archivo')+'</a>').join(' · ')+'</small>':'')+'</div>';
    };
    return '<details class="nexus-league-fixture"><summary><b>'+esc(home?.name||'Local')+' '+(m.status==='finished'?m.home_goals+' - '+m.away_goals:'vs')+' '+esc(away?.name||'Visitante')+'</b></summary><div class="nexus-league-player-grid">'+sideHtml(m.home_team_id)+sideHtml(m.away_team_id)+'</div></details>';
   }).join('');
