@@ -69,7 +69,7 @@ async function discordApi(request, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/discord/interactions") return handleDiscordInteractions(request, env, ctx);
+    if (url.pathname === "/api/discord/interactions" || url.pathname === "/api/discord/register-commands") return handleDiscordInteractions(request, env, ctx);
     if (url.pathname.startsWith("/api/integrations/discord/")) {
       try { const response=await discordApi(request,env); if(response)return response; }
       catch(error) { return json({error:"Error procesando la integración de Discord."},500); }
