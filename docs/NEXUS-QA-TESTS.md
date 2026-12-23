@@ -9,6 +9,8 @@ El preview está conectado al proyecto Supabase actual. Hasta contar con una bas
 - [ ] La página abre y la navegación no se desacomoda en móvil.
 - [ ] Aparecen Newsroom, Cartas Nexus, Scouting, Calendario y Notificaciones.
 - [ ] Administración Nexus no aparece.
+- [ ] Nexus Newsroom muestra comunicados y contenido multimedia publicados; los formularios de publicación no aparecen.
+- [ ] Scouting permite consultar perfiles y no habilita solicitudes de prueba para cuentas de jugador.
 - [ ] Competiciones muestra exactamente las tres ligas oficiales: Liga Mexicana Nexus, Nexus Premier League y Nexus Mundial.
 - [ ] El panel de ligas indica que las tres definiciones están conectadas y que aún no hay temporadas creadas.
 - [ ] Newsroom carga sin error de permisos. Si no hay publicaciones, debe mostrar un estado vacío.
@@ -48,7 +50,7 @@ No publicar contenido ni ajustar créditos.
 - [ ] Confirmar que no aparecen ligas adicionales y que Relámpago Draft sigue separado de estas tres.
 - [ ] Confirmar que las temporadas oficiales no aparecen como temporada del Draft ni alteran sus turnos, inscripciones o resultados.
 
-No crear temporadas, inscribir equipos, confirmar participantes ni generar calendarios desde el preview: esas acciones escribirían en el proyecto Supabase actual. El calendario de ida/vuelta se genera solo cuando existan equipos aprobados e inscripciones confirmadas. Las eliminatorias están configuradas como semifinales y final a partido único entre los cuatro primeros; con menos de cuatro equipos, el campeón se determina por la clasificación final.
+No crear temporadas, inscribir equipos, confirmar participantes, generar calendarios, publicar comunicados, abrir sobres ni enviar solicitudes desde el preview: esas acciones escribirían en el proyecto Supabase actual. El calendario de ida/vuelta se genera solo cuando existan equipos aprobados e inscripciones confirmadas. Las eliminatorias están configuradas como semifinales y final a partido único entre los cuatro primeros; con menos de cuatro equipos, el campeón se determina por la clasificación final.
 
 ## Nota sobre Cloudflare
 El Worker de `src/index.js` conserva un backend D1 legado separado de Supabase y el proxy `_worker.js` dirige `/api` a ese servicio. Su preview no se habilita apuntándolo a la base D1 de producción. La vista principal actual se valida mediante Netlify Preview y Supabase; la migración o retirada del backend D1 requiere una revisión aparte para no perder datos ni abrir un segundo sistema de cuentas.
