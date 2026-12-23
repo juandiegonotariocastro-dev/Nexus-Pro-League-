@@ -282,7 +282,7 @@ async function nexusRestoreAdminAfterOAuth(){
     session={role:'admin',user:authSession.user.email};
     nexusAuthRestoredUserId=authSession.user.id;
     $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
-    applyPermissions();await nexusLoadAdminData();show('inicio');
+    applyPermissions();await nexusLoadAdminData();show('nexusControl');
     const googleLinked=(authSession.user.identities||[]).some(identity=>identity.provider==='google');
     if(callbackPresent){
       history.replaceState({},document.title,window.location.pathname);
