@@ -34,7 +34,7 @@ function setup(){
  const oldRender=renderAll;renderAll=function(){oldRender();nexusModuleRefresh().catch(e=>console.warn('NEXUS modules:',e));};
  const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  const oldLogout=logout;logout=async function(){await oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
- window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
+ window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleUpdateThemeEvent=updateThemeEventStatus;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
  applyPermissions();nexusRefreshNavGroups();nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
 }
 async function loadNews(){
@@ -147,7 +147,8 @@ async function loadCalendar(){
  try{const now=new Date().toISOString();let eventQuery=supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,timezone,description,status,source_url,priority').order('starts_at',{ascending:true}).limit(100);if(!admin())eventQuery=eventQuery.eq('status','published').gt('ends_at',now);const [c,e]=await Promise.all([supabase.from('competitions').select('id,name,competition_type,status,start_date,competition_scope,platform').order('start_date',{ascending:true}).limit(100),eventQuery]);if(c.error)throw c.error;if(e.error)throw e.error;
  const ce=document.getElementById('nexusCompetitionCalendar'),te=document.getElementById('nexusThemeCalendar');
  if(ce)ce.innerHTML=(c.data||[]).map(x=>card(x.name,'<p>'+esc(x.competition_type)+' · '+esc(x.competition_scope)+' · '+esc(x.platform)+'</p><small class="muted">'+(x.start_date?new Date(x.start_date).toLocaleString('es-MX'):'Fecha por confirmar')+' · '+esc(x.status)+'</small>','COMPETICIÓN')).join('')||empty('No hay competiciones programadas.');
- if(te)te.innerHTML=(e.data||[]).map(x=>{const u=safeUrl(x.source_url);return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>'+(admin()?'<small class="muted">'+esc(x.status)+' · prioridad '+x.priority+'</small>':'')+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Más información</a></p>':''),x.theme_key);}).join('')||empty(admin()?'No hay eventos temáticos registrados.':'No hay eventos temáticos publicados.');
+ if(te)te.innerHTML=(e.data||[]).map(x=>{const u=safeUrl(x.source_url);const editor=admin()?'<div class="nexus-module-toolbar"><select id="nexusEventStatus-'+x.id+'"><option value="draft" '+(x.status==='draft'?'selected':'')+'>Borrador</option><option value="scheduled" '+(x.status==='scheduled'?'selected':'')+'>Programado</option><option value="published" '+(x.status==='published'?'selected':'')+'>Publicado</option><option value="cancelled" '+(x.status==='cancelled'?'selected':'')+'>Cancelado</option></select><button class="btn small" data-event-status="'+x.id+'">Guardar estado</button></div>':'';return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>'+(admin()?'<small class="muted">'+esc(x.status)+' · prioridad '+x.priority+'</small>':'')+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Más información</a></p>':'')+editor,x.theme_key);}).join('')||empty(admin()?'No hay eventos temáticos registrados.':'No hay eventos temáticos publicados.');
+ if(te)te.querySelectorAll('[data-event-status]').forEach(b=>b.addEventListener('click',()=>updateThemeEventStatus(b.dataset.eventStatus)));
  msg('nexusCalendarStatus',(c.data||[]).length+' competiciones · '+(e.data||[]).length+' eventos temáticos.');
  }catch(e){msg('nexusCalendarStatus','No se pudo cargar el calendario: '+(e.message||e),true);}
 }
@@ -179,6 +180,13 @@ async function createThemeEvent(){
   ['nexusEventKey','nexusEventTitle','nexusEventStart','nexusEventEnd','nexusEventSource','nexusEventDescription'].forEach(id=>document.getElementById(id).value='');
   await loadCalendar();alert('Evento guardado en Calendario Nexus.');
  }catch(e){alert('No se pudo guardar el evento: '+(e.message||e));}
+}
+async function updateThemeEventStatus(id){
+ if(!admin())return;
+ const status=document.getElementById('nexusEventStatus-'+id)?.value;
+ if(!['draft','scheduled','published','cancelled'].includes(status))return alert('Estado de evento no válido.');
+ try{const r=await supabase.from('nexus_theme_events').update({status,updated_at:new Date().toISOString()}).eq('id',id).select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)throw new Error('No se pudo actualizar el evento.');await loadCalendar();}
+ catch(e){alert('No se pudo actualizar el evento: '+(e.message||e));}
 }
 async function loadNotifications(){
  const el=document.getElementById('nexusNotificationsList');if(!signed()){if(el)el.innerHTML=empty('Inicia sesión para ver tus notificaciones.');return;}
