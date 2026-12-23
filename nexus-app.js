@@ -444,8 +444,17 @@ async function renderDTMatchReports(){
   const teamId=session.team;
   const q=await supabase.from('matches').select('*').or('home_team_id.eq.'+teamId+',away_team_id.eq.'+teamId).order('match_date',{ascending:true,nullsFirst:false});
   if(q.error)throw q.error;
-  const matches=q.data||[];
-  if(!matches.length){el.innerHTML='<div class="empty">Todavía no hay partidos programados para tu equipo.</div>';return;}
+  let matches=q.data||[];
+  if(matches.length){
+   const compIds=[...new Set(matches.map(x=>x.competition_id).filter(Boolean))];
+   if(compIds.length){
+    const cq=await supabase.from('competitions').select('id,competition_type').in('id',compIds);
+    if(cq.error)throw cq.error;
+    const relampIds=new Set((cq.data||[]).filter(c=>['night_session','midnight_session'].includes(c.competition_type)).map(c=>c.id));
+    matches=matches.filter(m=>!relampIds.has(m.competition_id));
+   }
+  }
+  if(!matches.length){el.innerHTML='<div class="empty">No hay partidos de Liga pendientes de reporte. Los resultados de Relámpagos los registra exclusivamente administración.</div>';return;}
   const ids=matches.map(x=>x.id);
   const playoffMatchIds=matches.map(x=>x.playoff_match_id).filter(Boolean);
   const [pair,playoffQ]=await Promise.all([
@@ -482,7 +491,7 @@ async function renderDTMatchReports(){
    const confirm=(m.status!=='finished'&&own&&own.status!=='disputed'&&rival&&rival.status==='submitted')?'<button class="btn gold" data-match="'+m.id+'" onclick="confirmDTMatchReport(this.dataset.match)">Confirmar reporte rival</button>':'';
    const buttons=!locked?'<button class="btn" data-match="'+m.id+'" onclick="saveDTMatchLineup(this.dataset.match)">Guardar alineación</button><button class="btn primary" data-match="'+m.id+'" onclick="submitDTMatchReport(this.dataset.match)" '+(!lineup?'disabled':'')+'>Enviar mi reporte</button>':(m.status==='finished'?'<span class="pill">Resultado confirmado</span>':'<span class="pill">Tu reporte confirmado · esperando al rival</span>');
    const score=m.status==='finished'?'<p><b>Resultado oficial: '+m.home_goals+' - '+m.away_goals+'</b></p>':'';
-   return '<details class="card"><summary><b>'+esc(opp?.name||'Rival')+'</b> · '+esc(matchLabel)+' · '+date+' · '+(m.status==='finished'?'CONFIRMADO':'PENDIENTE')+'</summary><div>'+score+'<p class="muted">'+status+'</p><label>Formación <input id="ml-form-'+m.id+'" value="'+esc(lineup?.formation_name||'4-3-3')+'" '+(locked?'disabled':'')+'></label><label>Goles de mi equipo <input id="mr-for-'+m.id+'" type="number" min="0" value="'+(own?.goals_for??0)+'" '+(locked?'disabled':'')+'></label><label>Goles recibidos <input id="mr-against-'+m.id+'" type="number" min="0" value="'+(own?.goals_against??0)+'" '+(locked?'disabled':'')+'></label><h3>Convocatoria y estadísticas</h3>'+rows+buttons+confirm+((!locked&&own&&rival?.status==='submitted')?'<button class="btn danger" data-match="'+m.id+'" onclick="disputeDTMatchReport(this.dataset.match)">Marcar discrepancia</button>':'')+(own?.status==='disputed'?'<div class="notice">Tu acta fue disputada. Corrige el marcador o las estadísticas y vuelve a enviarla.</div>':(rival?.status==='disputed'?'<div class="notice">El acta rival está disputada. El DT que la envió debe corregirla antes de la confirmación.</div>':''))+'</div></details>';
+   return '<details class="card"><summary><b>'+esc(opp?.name||'Rival')+'</b> · '+esc(matchLabel)+' · '+date+' · '+(m.status==='finished'?'CONFIRMADO':'PENDIENTE')+'</summary><div>'+score+'<p class="muted">'+status+'</p>'+(own?.evidence_files?.length?'<div><b>Pruebas de tu equipo:</b> '+own.evidence_files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver evidencia')+'</a>').join(' · ')+'</div>':'')+(rival?.evidence_files?.length?'<div><b>Pruebas del rival:</b> '+rival.evidence_files.map(x=>'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.name||'Ver evidencia')+'</a>').join(' · ')+'</div>':'')+'<label>Formación <input id="ml-form-'+m.id+'" value="'+esc(lineup?.formation_name||'4-3-3')+'" '+(locked?'disabled':'')+'></label><label>Goles de mi equipo <input id="mr-for-'+m.id+'" type="number" min="0" value="'+(own?.goals_for??0)+'" '+(locked?'disabled':'')+'></label><label>Goles recibidos <input id="mr-against-'+m.id+'" type="number" min="0" value="'+(own?.goals_against??0)+'" '+(locked?'disabled':'')+'></label><label>Pruebas del partido (capturas o PDF, máximo 8 archivos de 15 MB) <input id="mr-files-'+m.id+'" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple '+(locked?'disabled':'')+'></label><h3>Convocatoria y estadísticas</h3>'+rows+buttons+confirm+((!locked&&own&&rival?.status==='submitted')?'<button class="btn danger" data-match="'+m.id+'" onclick="disputeDTMatchReport(this.dataset.match)">Marcar discrepancia</button>':'')+(own?.status==='disputed'?'<div class="notice">Tu acta fue disputada. Corrige el marcador o las estadísticas y vuelve a enviarla.</div>':(rival?.status==='disputed'?'<div class="notice">El acta rival está disputada. El DT que la envió debe corregirla antes de la confirmación.</div>':''))+'</div></details>';
   }).join('');
  }catch(e){console.error(e);el.innerHTML='<div class="notice">No se pudieron cargar los partidos: '+esc(e.message||e)+'</div>';}
 }
@@ -490,6 +499,7 @@ async function saveDTMatchLineup(matchId){
  if(session?.role!=='dt'||!session.team)return alert('Solo un DT puede guardar alineaciones.');
  const formation=$('ml-form-'+matchId)?.value.trim();if(!formation)return alert('Escribe la formación.');
  const slots=db.players.filter(p=>p.team===session.team).map(p=>({player_id:p.id,position_code:$('ml-pos-'+matchId+'-'+p.id)?.value||p.pos||'MC',slot_type:$('ml-slot-'+matchId+'-'+p.id)?.value||'none',played:!!$('ml-played-'+matchId+'-'+p.id)?.checked})).filter(x=>x.slot_type!=='none');
+ if(slots.filter(x=>x.slot_type==='starter').length!==11)return alert('Debes seleccionar exactamente 11 titulares. Puedes añadir suplentes además del once inicial.');
  if(!slots.length)return alert('Selecciona al menos un titular o suplente.');
  try{const r=await supabase.rpc('nexus_save_match_lineup',{p_match_id:matchId,p_formation_name:formation,p_slots:slots});if(r.error)throw r.error;alert('Alineación guardada.');await renderDTMatchReports();}catch(e){alert('No se pudo guardar la alineación: '+(e.message||e));}
 }
@@ -498,7 +508,21 @@ async function submitDTMatchReport(matchId){
  const gf=Number($('mr-for-'+matchId)?.value),ga=Number($('mr-against-'+matchId)?.value);
  if(!Number.isInteger(gf)||!Number.isInteger(ga)||gf<0||ga<0)return alert('Marcador inválido.');
  const stats=db.players.filter(p=>p.team===session.team).map(p=>{const kind=$('ml-slot-'+matchId+'-'+p.id)?.value||'none';if(kind==='none'||!$('ml-played-'+matchId+'-'+p.id)?.checked)return null;return{player_id:p.id,goals:Number($('ml-goals-'+matchId+'-'+p.id)?.value)||0,assists:Number($('ml-assists-'+matchId+'-'+p.id)?.value)||0,red_cards:Number($('ml-red-'+matchId+'-'+p.id)?.value)||0,mvp:!!$('ml-mvp-'+matchId+'-'+p.id)?.checked};}).filter(Boolean);
- try{const r=await supabase.rpc('nexus_submit_team_match_report',{p_match_id:matchId,p_goals_for:gf,p_goals_against:ga,p_player_stats:stats});if(r.error)throw r.error;alert('Reporte enviado. Falta la revisión y confirmación del DT rival.');await renderDTMatchReports();}catch(e){alert('No se pudo enviar el reporte: '+(e.message||e));}
+ try{const r=await supabase.rpc('nexus_submit_team_match_report',{p_match_id:matchId,p_goals_for:gf,p_goals_against:ga,p_player_stats:stats});if(r.error)throw r.error;
+ const input=$('mr-files-'+matchId),files=Array.from(input?.files||[]);
+ if(files.length>8)throw new Error('Puedes adjuntar hasta 8 evidencias.');
+ const evidence=[];
+ for(const file of files){
+  if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)||file.size>15*1024*1024)throw new Error('Archivo no permitido o mayor de 15 MB: '+file.name);
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const path=playerSessionId+'/'+matchId+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
+  const up=await supabase.storage.from('match-evidence').upload(path,file,{contentType:file.type,upsert:false});
+  if(up.error)throw up.error;
+  const pub=supabase.storage.from('match-evidence').getPublicUrl(path);
+  evidence.push({path,url:pub.data.publicUrl,name:file.name,type:file.type,size:file.size});
+ }
+ if(evidence.length){const attached=await supabase.rpc('nexus_attach_match_evidence',{p_match_id:matchId,p_files:evidence});if(attached.error)throw attached.error;}
+ alert('Reporte enviado'+(evidence.length?' con '+evidence.length+' evidencias':'')+'. Falta la revisión y confirmación del DT rival.');await renderDTMatchReports();}catch(e){alert('No se pudo enviar el reporte: '+(e.message||e));}
 }
 async function confirmDTMatchReport(matchId){
  if(session?.role!=='dt'||!session.team)return alert('Solo el DT rival puede confirmar.');
@@ -1084,7 +1108,12 @@ async function renderRelampagos(){
      registrationHtml='<div class="notice">Tu equipo ya está inscrito en este Relámpago.</div>';
     }
    }
-   const matchHtml=ms.map(m=>'<div class="player"><div><b>'+esc(roundNames.get(m.competition_round_id)||'Jornada')+' · '+esc(teamNames.get(m.home_team_id)||'Equipo')+' '+(m.status==='finished'?(m.home_goals||0)+' - '+(m.away_goals||0):'vs')+' '+esc(teamNames.get(m.away_team_id)||'Equipo')+'</b><small>'+(m.status==='finished'?'Finalizado · resultado confirmado':'Pendiente de las actas de ambos DT')+'</small></div></div>').join('');
+   const matchHtml=ms.map(m=>{
+    const homeName=esc(teamNames.get(m.home_team_id)||'Equipo'),awayName=esc(teamNames.get(m.away_team_id)||'Equipo');
+    const score=m.status==='finished'?(m.home_goals||0)+' - '+(m.away_goals||0):'vs';
+    const adminResult=admin&&c.status==='active'&&m.status!=='finished'?'<div class="formgrid"><div><label>Goles '+homeName+'<input id="relamp-home-'+m.id+'" type="number" min="0" max="99" value="'+(m.home_goals??0)+'"></label></div><div><label>Goles '+awayName+'<input id="relamp-away-'+m.id+'" type="number" min="0" max="99" value="'+(m.away_goals??0)+'"></label></div><div class="wide"><button class="btn primary" onclick="recordRelampagoResult(\''+m.id+'\')">Guardar resultado (administración)</button></div></div>':'';
+    return '<div class="player"><div><b>'+esc(roundNames.get(m.competition_round_id)||'Jornada')+' · '+homeName+' '+score+' '+awayName+'</b><small>'+(m.status==='finished'?'Finalizado · tabla actualizada':'Pendiente de resultado administrativo')+'</small>'+adminResult+'</div></div>';
+   }).join('');
    const closeButton=admin&&c.status==='registration'?'<div class="actions"><button class="btn primary" onclick="nexusFinalizeRelampago(\''+c.id+'\')">Cerrar inscripción y generar calendario</button></div>':'';
    const statusText=c.status==='registration'?'Inscripciones abiertas':c.status==='active'?'En competencia':c.status==='finished'?'Finalizado':c.status;
    return '<div class="card"><div class="row"><div><b>'+esc(c.name)+' · '+label+'</b><small>'+es.length+' equipos inscritos · '+played+'/'+ms.length+' partidos finalizados · Horario oficial: '+eventTime+' · '+(c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha pendiente')+'</small></div><span class="pill">'+esc(statusText)+'</span></div>'+registrationHtml+groupHtml+closeButton+matchHtml+'</div>';
@@ -1108,7 +1137,14 @@ async function nexusFinalizeRelampago(competitionId){
  try{const {data,error}=await supabase.rpc('nexus_finalize_relampago',{p_competition_id:competitionId});if(error)throw error;await renderRelampagos();alert('Inscripción cerrada. Calendario generado para '+data+' equipos.');}
  catch(e){alert('No se pudo generar el calendario: '+(e.message||e));}
 }
-async function recordRelampagoResult(id){return alert('Los resultados de Relámpagos se registran desde el panel Partidos de cada DT y requieren confirmación del rival.');}
+async function recordRelampagoResult(id){
+ if(session?.role!=='admin')return alert('Solo administración puede registrar resultados de Relámpagos.');
+ const home=Number($('relamp-home-'+id)?.value),away=Number($('relamp-away-'+id)?.value);
+ if(!Number.isInteger(home)||!Number.isInteger(away)||home<0||away<0||home>99||away>99)return alert('Introduce un marcador válido entre 0 y 99.');
+ if(!confirm('¿Publicar el resultado '+home+' - '+away+'? Se actualizarán calendario, clasificación y, si corresponde, playoffs.'))return;
+ try{const {data,error}=await supabase.rpc('nexus_admin_set_relampago_result',{p_match_id:id,p_home_goals:home,p_away_goals:away});if(error)throw error;await renderRelampagos();alert('Resultado publicado. Calendario y clasificación actualizados.');}
+ catch(e){alert('No se pudo guardar el resultado: '+(e.message||e));}
+}
 function nexusMexicoToday(){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
  return `${parts.year}-${parts.month}-${parts.day}`;
