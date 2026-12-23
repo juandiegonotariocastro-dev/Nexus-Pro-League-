@@ -1,6 +1,6 @@
 const corsHeaders = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers: corsHeaders });
-const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
 const fromB64url = value => Uint8Array.from(atob(value.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((value.length+3)%4)), c=>c.charCodeAt(0));
 async function signState(payload, secret) {
   const body=b64url(new TextEncoder().encode(JSON.stringify(payload)));
