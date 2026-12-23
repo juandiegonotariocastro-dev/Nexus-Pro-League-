@@ -9,6 +9,8 @@ El preview está conectado al proyecto Supabase actual. Hasta contar con una bas
 - [ ] La página abre y la navegación no se desacomoda en móvil.
 - [ ] Aparecen Newsroom, Cartas Nexus, Scouting, Calendario y Notificaciones.
 - [ ] Administración Nexus no aparece.
+- [ ] Competiciones muestra exactamente las tres ligas oficiales: Liga Mexicana Nexus, Nexus Premier League y Nexus Mundial.
+- [ ] El panel de ligas indica que las tres definiciones están conectadas y que aún no hay temporadas creadas.
 - [ ] Newsroom carga sin error de permisos. Si no hay publicaciones, debe mostrar un estado vacío.
 - [ ] Cartas Nexus muestra el catálogo y los sobres; el catálogo actual tiene 106 cartas y 51 sobres activos.
 - [ ] Calendario carga los eventos publicados; actualmente hay 56.
@@ -39,6 +41,16 @@ No enviar invitaciones ni responder solicitudes.
 - [ ] Confirmar que aparece el panel de ajuste de créditos.
 
 No publicar contenido ni ajustar créditos.
+
+## 5. Ligas oficiales Nexus (solo lectura)
+- [ ] Abrir Competiciones y cambiar entre las tres ligas.
+- [ ] Confirmar que cada una aparece por separado y que no comparte temporada, inscripciones o clasificación.
+- [ ] Confirmar que no aparecen ligas adicionales y que Relámpago Draft sigue separado de estas tres.
+
+No crear temporadas, inscribir equipos, confirmar participantes ni generar calendarios desde el preview: esas acciones escribirían en el proyecto Supabase actual. El calendario de ida/vuelta se genera solo cuando existan equipos aprobados e inscripciones confirmadas. Las eliminatorias están configuradas como semifinales y final a partido único entre los cuatro primeros; con menos de cuatro equipos, el campeón se determina por la clasificación final.
+
+## Nota sobre Cloudflare
+El Worker de `src/index.js` conserva un backend D1 legado separado de Supabase y el proxy `_worker.js` dirige `/api` a ese servicio. Su preview no se habilita apuntándolo a la base D1 de producción. La vista principal actual se valida mediante Netlify Preview y Supabase; la migración o retirada del backend D1 requiere una revisión aparte para no perder datos ni abrir un segundo sistema de cuentas.
 
 ## Qué reportar
 Indicar el rol usado, el módulo abierto y el mensaje exacto de cualquier error. Se pueden adjuntar capturas de pantalla de la interfaz, ocultando correos, gamertags privados y cualquier dato de cuenta.
