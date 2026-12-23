@@ -545,14 +545,35 @@ async function uploadPlayerAvatar(){
     alert('Foto de perfil actualizada.');
   }catch(e){console.error('NEXUS avatar:',e);alert('No se pudo guardar la foto: '+(e.message||e));}
 }
-function savePlayerProfile(){
+async function savePlayerProfile(){
   const p=db.players.find(x=>x.id===playerSessionId);if(!p)return;
-  const name=$('myPlayerName').value.trim(), psn=$('myPlayerId').value.trim();
+  const name=$('myPlayerName').value.trim(),psn=$('myPlayerId').value.trim();
+  const primary=$('myPlayerPos').value,secondary=$('myPlayerSec').value;
+  const rawNumber=$('myPlayerNum').value.trim();
+  const jerseyNumber=rawNumber===''?null:Number(rawNumber);
   if(!name)return alert('El gamertag es obligatorio.');
+  if(name.length>60)return alert('El gamertag no puede superar 60 caracteres.');
+  if(rawNumber!==''&&(!Number.isInteger(jerseyNumber)||jerseyNumber<0||jerseyNumber>99))return alert('El dorsal debe ser un número entero entre 0 y 99.');
   if(db.players.some(x=>x.id!==p.id&&(x.name.toLowerCase()===name.toLowerCase()||(psn&&String(x.psn||'').toLowerCase()===psn.toLowerCase()))))return alert('Ese gamertag o ID ya está en uso.');
-  p.name=name;p.psn=psn;p.pos=$('myPlayerPos').value;p.secondary=$('myPlayerSec').value;p.num=$('myPlayerNum').value||'—';
-  
-  log('Perfil actualizado: '+name);save();renderPlayerProfile();alert('Tu perfil fue actualizado.');
+  try{
+    const saved=await supabase.from('profiles').update({
+      gamertag:name,
+      ea_id:psn||null,
+      primary_position:primary,
+      secondary_position:secondary||null,
+      jersey_number:jerseyNumber
+    }).eq('id',p.id).select('id').maybeSingle();
+    if(saved.error)throw saved.error;
+    if(!saved.data)throw new Error('No se pudo guardar el perfil. Verifica que sigues conectado con tu cuenta.');
+    p.name=name;p.psn=psn;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
+    if(session&&['player','dt'].includes(session.role))session.user=name;
+    log('Perfil actualizado en Supabase: '+name);save();renderPlayerProfile();
+    if(session?.role==='dt')renderMyTeam();
+    alert('Tu perfil fue guardado correctamente en tu cuenta NEXUS.');
+  }catch(e){
+    console.error('NEXUS profile update:',e);
+    alert('No se pudieron guardar los cambios: '+(e.message||e));
+  }
 }
 async function withdrawFromProfile(){const p=db.players.find(x=>x.id===playerSessionId);if(!p)return;if(p.status==='picked')return alert('Para salir de tu equipo usa Solicitar salida del equipo.');if(p.membership!=='premium'&&!isMidMarketOpen())return alert('Con NEXUS FREE solo puedes darte de baja durante el mercado oficial de mitad de temporada.');if(!confirm('¿Confirmas que deseas retirar tu inscripción?'))return;try{const seasonId=await nexusGetActiveSeasonId();if(seasonId){const {error}=await supabase.from('draft_registrations').update({status:'withdrawn'}).eq('season_id',seasonId).eq('profile_id',p.id).eq('status','registered');if(error)throw error;}db.players=db.players.filter(x=>x.id!==p.id);db.playerAccounts=db.playerAccounts.filter(x=>x.id!==p.id);db.withdrawals.unshift({name:p.name,psn:p.psn||'',date:new Date().toLocaleString(),by:'Jugador desde su perfil'});log('Baja desde perfil: '+p.name);playerSessionId=null;save();alert('Tu inscripción fue retirada en Supabase.');}catch(e){alert('No se pudo retirar la inscripción: '+(e.message||e));}}
 async function requestTeamExit(){const p=db.players.find(x=>x.id===playerSessionId);if(!p||p.status!=='picked')return;if(p.membership!=='premium'&&!isMidMarketOpen())return alert('NEXUS FREE solo puede salir durante el mercado oficial de mitad de temporada.');if(!confirm('¿Confirmas que deseas salir de tu equipo?'))return;try{const {error}=await supabase.from('team_members').delete().eq('profile_id',p.id).eq('membership_role','player');if(error)throw error;p.team=null;p.status='free';db.moves.unshift({player:p.name,team:'Agentes libres',type:'Salida voluntaria · '+(p.membership==='premium'?'Premium':'Free'),date:new Date().toLocaleString()});log('Salida voluntaria registrada en Supabase: '+p.name);save();alert('Tu salida del equipo fue guardada en Supabase.');}catch(e){alert('No se pudo registrar la salida: '+(e.message||e));}}
