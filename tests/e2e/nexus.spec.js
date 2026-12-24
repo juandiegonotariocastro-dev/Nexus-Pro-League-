@@ -117,7 +117,6 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
         const target = page.locator(`#${id}`);
         await expect(target).toHaveClass(/active/);
-        console.log('MOBILE_NAV_METRICS', JSON.stringify(await target.evaluate(el => ({ view: el.getBoundingClientRect().toJSON(), header: document.querySelector('#appShell>header').getBoundingClientRect().toJSON(), windowY: window.scrollY, root: { top: (document.scrollingElement||document.documentElement).scrollTop, height: (document.scrollingElement||document.documentElement).scrollHeight, client: (document.scrollingElement||document.documentElement).clientHeight }, ancestors: [el.parentElement,el.parentElement?.parentElement,el.parentElement?.parentElement?.parentElement].map(n=>n&&({tag:n.tagName,id:n.id,cls:n.className,top:n.getBoundingClientRect().top,scrollTop:n.scrollTop,scrollHeight:n.scrollHeight,clientHeight:n.clientHeight,overflow:getComputedStyle(n).overflowY})) }))));
         await expect.poll(async () => target.evaluate(el => {
           const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
           return el.getBoundingClientRect().top - headerBottom;
