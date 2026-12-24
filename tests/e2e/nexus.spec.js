@@ -76,6 +76,13 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('shows the Google sign-in button in the initial login modal', async ({ page }) => {
+    await page.locator('#nexusHeaderLogin').click();
+    await expect(page.locator('#loginGate')).toBeVisible();
+    await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
+    await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
+  });
+
   test('navigates every visible visitor module to its own view', async ({ page }) => {
     await page.locator('#nexusNavToggle').click();
     const ids = await page.locator('#nav button[data-view]:visible').evaluateAll(buttons =>
