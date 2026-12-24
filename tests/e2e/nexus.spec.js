@@ -124,7 +124,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         await expect.poll(async () => target.evaluate(el => {
           const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
           return el.getBoundingClientRect().top - headerBottom;
-        })).toBeLessThan(36);
+        }), { message: `Vista ${id} no quedó debajo del encabezado en ${width}px` }).toBeLessThan(36);
         await expect(page.locator('#nexusNavToggle')).toBeVisible();
         if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
       }
