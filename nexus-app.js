@@ -714,10 +714,14 @@ function show(id){
         const headerBottom=header?.getBoundingClientRect().bottom||0;
         const desiredTop=headerBottom+12;
         const align=()=>{
+          // The navigation drawer locks body scrolling. Always release that lock
+          // before moving the selected section into the visible mobile viewport.
+          document.body.style.overflow='';
           let delta=activeView.getBoundingClientRect().top-desiredTop;
           if(Math.abs(delta)>2){
             const root=document.scrollingElement;
-            if(root&&root.scrollHeight>root.clientHeight)root.scrollTop=Math.max(0,root.scrollTop+delta);
+            if(root)root.scrollTop=Math.max(0,root.scrollTop+delta);
+            window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
             delta=activeView.getBoundingClientRect().top-desiredTop;
             if(Math.abs(delta)>2&&main&&main.scrollHeight>main.clientHeight){
               main.scrollTop=Math.max(0,main.scrollTop+delta);
