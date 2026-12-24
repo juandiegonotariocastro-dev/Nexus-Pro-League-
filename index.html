@@ -698,7 +698,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 #appShell .npl-hero img.home-crest{width:154px!important;height:154px!important;object-fit:cover!important;border-radius:5px!important}
 @media(max-width:520px){#appShell>header .brand .crest{width:42px!important;height:42px!important}#appShell>header .brand .crest img.npl-header-full-logo{width:42px!important;height:42px!important}}
 
-/* NEXUS: retiro definitivo de Draft de la interfaz. */
+/* NEXUS: no se ofrece módulo ni flujo Draft en la interfaz. */
 #inicio .module-cards.nexus-single-module{grid-template-columns:minmax(0,1fr)!important}
 #equipos .formgrid>div:has(#tOrder){display:none!important}
 #equipos button[onclick="shuffleTeams()"],#equipos button[onclick="snakeOrder()"]{display:none!important}
@@ -708,7 +708,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 function apply(){const hero=document.querySelector('#inicio .npl-hero img.home-crest');const box=document.querySelector('#appShell > header .brand .crest');
 if(hero){const w=hero.closest('.npl-xmas-logo-wrap');if(w){w.parentNode.insertBefore(hero,w);w.remove();}hero.src=src;hero.removeAttribute('srcset');hero.alt='NEXUS PRO LEAGUE – Edición Navidad';}
 if(box){box.replaceChildren();const img=document.createElement('img');img.className='npl-header-full-logo';img.src=src;img.alt='NEXUS PRO LEAGUE – Edición Navidad';img.decoding='async';box.appendChild(img);}
-document.querySelectorAll('.npl-brand-crest,.npl-module-crest,.npl-card-crest,.module-crest').forEach(img=>{if(img.tagName==='IMG'){img.src=src;img.removeAttribute('srcset');img.alt='';img.setAttribute('aria-hidden','true');}});
+/* Los logos de módulo conservan su archivo individual aprobado; solo el escudo de marca usa el arte estacional. */
 document.documentElement.dataset.nplApprovedChristmasLogo='active';}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();window.addEventListener('load',apply,{once:true});setTimeout(apply,250);setTimeout(apply,900);})();
 </script><style id="npl-approved-christmas-logo-layout-fix">
@@ -719,21 +719,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #appShell .npl-hero img.home-crest{width:154px!important;height:154px!important;object-fit:cover!important;display:block!important;margin:0 auto 18px!important;border-radius:8px!important}
 </style>
 <style id="npl-home-logo-count-fix">
-/* Retira los emblemas repetidos de las tarjetas de módulos; conserva cabecera y hero. */
-#appShell .section-brand img.module-crest{display:none!important;visibility:hidden!important}
+/* Los logos propios de cada módulo permanecen visibles junto a su título. */
+#appShell .section-brand{display:flex!important;align-items:center!important;gap:12px!important}
+#appShell .section-brand img.module-crest{display:block!important;visibility:visible!important;opacity:1!important;width:58px!important;height:54px!important;object-fit:contain!important;flex:0 0 auto!important}
 </style>
 
 <style id="npl-remove-crest-beside-welcome">
-/* La bienvenida conserva su título y descripción, pero no muestra ningún escudo junto al texto. */
-#appShell .home-intro img,
-#appShell .home-intro svg,
-#appShell .home-intro .crest,
-#appShell .home-intro .module-crest,
-#appShell .home-intro .npl-module-crest,
-#appShell .home-intro .npl-brand-crest,
-#appShell .home-intro .npl-card-crest,
-#appShell .home-intro .section-brand{display:none!important;visibility:hidden!important}
-#appShell .home-intro h1:before,#appShell .home-intro h1:after{content:none!important;display:none!important;background:none!important}
+/* No se fuerza la desaparición de identidades: cada marca se muestra en su módulo correspondiente. */
+#appShell .home-intro .module-crest{display:inline-block;visibility:visible}
 </style>
 
 <div id="nexusSeasonalAtmosphere" aria-hidden="true"></div>
@@ -883,4 +876,47 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
 #appShell nav#nav .nav-group[style*="display: none"]{display:none!important}
 </style>
 
+
+<style id="npl-identity-motion-restoration">
+/* Identidad visual por módulo: visibilidad, posición correcta y movimiento continuo. */
+#appShell .section-brand{display:flex!important;align-items:center!important;gap:12px!important;min-height:58px}
+#appShell .section-brand img.module-crest,
+#appShell img.npl-module-crest,
+#appShell img.npl-card-crest{display:inline-block!important;visibility:visible!important;opacity:1!important;object-fit:contain!important;flex:0 0 auto!important}
+#appShell .section-brand img.module-crest{width:58px!important;height:54px!important}
+#appShell img.npl-module-crest{width:42px!important;height:42px!important}
+#appShell img.npl-card-crest{width:30px!important;height:30px!important}
+@keyframes nplLogoDrift2026{0%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}25%{transform:translate3d(0,-5px,0) rotate(-1.4deg) scale(1.025)}50%{transform:translate3d(0,-9px,0) rotate(0) scale(1.045)}75%{transform:translate3d(0,-5px,0) rotate(1.4deg) scale(1.025)}}
+@keyframes nplCardReveal2026{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes nplGlowPulse2026{0%,100%{filter:drop-shadow(0 2px 7px rgba(63,164,255,.22))}50%{filter:drop-shadow(0 4px 16px rgba(88,190,255,.55))}}
+#appShell .brand-crest-img,#appShell .brand-crest-svg,#appShell .home-crest,
+#appShell .section-brand img.module-crest,#appShell img.npl-module-crest,
+#appShell img.npl-card-crest,#appShell img.teamlogo{
+ animation:nplLogoDrift2026 4.2s ease-in-out infinite,nplGlowPulse2026 5.2s ease-in-out infinite!important;
+ transform-origin:50% 55%;will-change:transform,filter
+}
+#appShell .section-brand img.module-crest:nth-of-type(even),
+#appShell img.npl-module-crest:nth-of-type(even){animation-delay:.55s!important}
+#appShell .view.active .home-feature,#appShell .view.active .tournament-card,
+#appShell .view.active .card,#appShell .view.active .panel{
+ animation:nplCardReveal2026 .48s cubic-bezier(.2,.7,.2,1) both
+}
+#appShell .view.active .home-feature:nth-child(2n),
+#appShell .view.active .card:nth-child(2n){animation-delay:.07s}
+#appShell .btn,#appShell button{transition:transform .22s ease,filter .22s ease,box-shadow .22s ease}
+#appShell .btn:hover,#appShell button:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 7px 18px rgba(40,145,220,.18)}
+@media(max-width:850px){
+ #appShell .section-brand img.module-crest{width:48px!important;height:46px!important}
+ #appShell .view.active .home-feature,#appShell .view.active .tournament-card,
+ #appShell .view.active .card,#appShell .view.active .panel{animation-duration:.38s}
+}
+@media(prefers-reduced-motion:reduce){
+ #appShell .brand-crest-img,#appShell .brand-crest-svg,#appShell .home-crest,
+ #appShell .section-brand img.module-crest,#appShell img.npl-module-crest,
+ #appShell img.npl-card-crest,#appShell img.teamlogo,
+ #appShell .view.active .home-feature,#appShell .view.active .tournament-card,
+ #appShell .view.active .card,#appShell .view.active .panel{animation:none!important;will-change:auto}
+ #appShell .btn,#appShell button{transition:none!important}
+}
+</style>
 </body></html>
