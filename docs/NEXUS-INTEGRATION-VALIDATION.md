@@ -69,3 +69,13 @@ PR: #8 (permanece abierto y en borrador)
 - El workflow actual es estático: valida sintaxis JavaScript, whitespace y carga de módulos; no sustituye las pruebas de integración anteriores.
 - El Deploy Preview está disponible, pero no se pudo realizar la revisión visual automatizada en esta sesión por indisponibilidad del navegador de pruebas.
 - PR #8 continúa abierto, en borrador y sin fusionar. Producción permanece sin cambios.
+
+## Actualización de validación — 24 de diciembre de 2026
+
+- Corregida la carga de Supabase JS: el bundle local vendor/supabase.js se carga antes de los módulos; ya no se depende de una etiqueta de script que estaba dentro de CSS.
+- Corregido el filtrado de navegación para que visitantes/jugadores no vean accesos privados; DT conserva «Mi equipo» y «Bajas y solicitudes»; administración conserva tanto los módulos públicos como su grupo de administración.
+- CI #563: **18/18 pruebas Playwright aprobadas**. La suite usa respuestas Supabase simuladas y no escribe en producción. Incluye navegación de módulos, permisos, reloj/zona horaria, seis anchos de pantalla, cuatro páginas SEO y tablas de Liga para jugador/DT.
+- QA: prueba concurrente de plantilla con 17 jugadores y dos altas simultáneas; una alta aceptada y otra rechazada; total final 18. Se eliminó el fixture de prueba.
+- QA: retirada Draft y de funciones de pago verificada. Se detectó una sobrecarga remanente nexus_request_extra_slots(smallint), que no coincidía con la firma retirada por la migración anterior. Se añadió y aplicó en QA la migración 20261224110000_nexus_remove_remaining_paid_rpc; quedan cero funciones relacionadas con Premium/plazas extra/pago.
+
+Las pruebas con sesiones reales independientes de jugador, DT y administrador, además de la carga binaria y descarga real de evidencia privada, no forman parte de la suite simulada y siguen necesitando sesiones QA autenticadas. No se usó la base de datos de producción para pruebas de escritura.
