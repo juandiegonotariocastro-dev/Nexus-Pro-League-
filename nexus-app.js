@@ -605,6 +605,26 @@ function nexusRefreshNavGroups(){
   });
 }
 
+function nexusOpenCompetitionHub(){
+  // Visitors and players get the public competition directory; only admins enter the internal league console.
+  return show(session?.role==='admin'?'liga':'competiciones');
+}
+function nexusOpenDraft(){
+  if(session?.role==='admin')return show('draft');
+  if(session?.role==='visitor'){
+    alert('Para participar en el Draft necesitas iniciar sesión o crear tu cuenta de jugador. Te llevaremos a tu perfil.');
+    return show('perfilJugador');
+  }
+  alert('El acceso de Draft está reservado a la administración en esta etapa.');
+  return show('competiciones');
+}
+function nexusOpenPlayerDirectory(){return show('explorarJugadores');}
+function nexusOpenAdminPlayers(){
+  if(session?.role==='admin')return show('jugadores');
+  alert('La administración del registro de jugadores es exclusiva del administrador. Puedes consultar el directorio público.');
+  return show('explorarJugadores');
+}
+
 function show(id){
   const target=document.getElementById(id);
   const role=session?.role;
