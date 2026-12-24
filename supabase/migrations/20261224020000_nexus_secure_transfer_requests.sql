@@ -97,7 +97,7 @@ with check (
       )
       and (
         (from_team_id is not null and private.nexus_transfer_player_source_matches(player_id, from_team_id, to_team_id))
-        or (from_team_id is null and not private.nexus_transfer_player_source_matches(player_id, null, to_team_id))
+        or (from_team_id is null and private.nexus_transfer_player_source_matches(player_id, null, to_team_id))
       )
       and (
         exists (
