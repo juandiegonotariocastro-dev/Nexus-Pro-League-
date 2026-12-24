@@ -77,6 +77,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   });
 
   test('navigates every visible visitor module to its own view', async ({ page }) => {
+    await page.locator('#nexusNavToggle').click();
     const ids = await page.locator('#nav button[data-view]:visible').evaluateAll(buttons =>
       [...new Set(buttons.map(button => button.dataset.view))]
     );
