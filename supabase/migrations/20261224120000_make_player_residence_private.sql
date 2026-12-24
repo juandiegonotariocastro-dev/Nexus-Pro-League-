@@ -88,3 +88,19 @@ for each row execute function private.capture_signup_residence();
 -- Remove the duplicated sensitive values from profile rows after preserving them privately.
 update public.profiles set residence_city=null,residence_state=null,residence_country=null,timezone=null
 where residence_city is not null or residence_state is not null or residence_country is not null or timezone is not null;
+
+create or replace function private.clear_profile_residence_fields()
+returns trigger language plpgsql set search_path=pg_catalog
+as $$
+begin
+ new.residence_city := null;
+ new.residence_state := null;
+ new.residence_country := null;
+ new.timezone := null;
+ return new;
+end; $$;
+revoke all on function private.clear_profile_residence_fields() from public, anon, authenticated;
+drop trigger if exists zz_clear_profile_residence_fields on public.profiles;
+create trigger zz_clear_profile_residence_fields
+before insert or update on public.profiles
+for each row execute function private.clear_profile_residence_fields();
