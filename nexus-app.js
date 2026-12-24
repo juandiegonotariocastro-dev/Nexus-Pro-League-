@@ -313,12 +313,9 @@ function nexusRenderHeaderAccount(){
   }
   const role=session?.role||'visitor';
   const active=['admin','player','dt'].includes(role);
-  const clock=authHeader.querySelector('.nexus-live-clock');
-  const status=authHeader.querySelector('.status');
-  if(clock)clock.style.display=active?'none':'';
-  if(status)status.style.display=active?'none':'';
+  // El reloj permanece visible a la izquierda tanto para visitantes como para usuarios con sesión.
   authHeader.querySelectorAll(':scope > button').forEach(button=>{
-    if(button.id==='nexusHeaderLogout')return;
+    if(button.id==='nexusHeaderLogout'||button.id==='nexusNavToggle')return;
     button.style.display=active?'none':'';
   });
   let account=document.getElementById('nexusHeaderAccount');
@@ -638,6 +635,7 @@ function show(id){
     console.warn('NEXUS navigation: access denied for current role:',id);
     return false;
   }
+  if(typeof nexusCloseNavigation==='function')nexusCloseNavigation();
   document.querySelectorAll('main .view').forEach(v=>v.classList.toggle('active',v===target));
   if(id==='explorarJugadores')nexusLoadPlayerDirectory();
   if(id==='rankingJugadores')nexusLoadGlobalRanking();
@@ -664,9 +662,36 @@ function show(id){
   if(navButton&&window.matchMedia('(max-width: 760px)').matches)navButton.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
   return true;
 }
+function nexusOpenNavigation(){
+  const overlay=document.getElementById('nexusNavOverlay');
+  const toggle=document.getElementById('nexusNavToggle');
+  if(!overlay)return;
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden','false');
+  toggle?.setAttribute('aria-expanded','true');
+  document.body.style.overflow='hidden';
+  document.getElementById('nexusNavClose')?.focus();
+}
+function nexusCloseNavigation(){
+  const overlay=document.getElementById('nexusNavOverlay');
+  const toggle=document.getElementById('nexusNavToggle');
+  if(!overlay)return;
+  overlay.classList.remove('open');
+  overlay.setAttribute('aria-hidden','true');
+  toggle?.setAttribute('aria-expanded','false');
+  document.body.style.overflow='';
+}
+document.getElementById('nexusNavToggle')?.addEventListener('click',nexusOpenNavigation);
+document.getElementById('nexusNavClose')?.addEventListener('click',nexusCloseNavigation);
+document.getElementById('nexusNavOverlay')?.addEventListener('click',event=>{
+  if(event.target.id==='nexusNavOverlay')nexusCloseNavigation();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')nexusCloseNavigation();
+});
 document.querySelectorAll('#nav button[data-view]').forEach(b=>{
   b.type='button';
-  b.addEventListener('click',()=>show(b.dataset.view));
+  b.addEventListener('click',()=>{if(show(b.dataset.view))nexusCloseNavigation();});
 });
 nexusDecorateInterface();
 nexusRefreshNavGroups();
