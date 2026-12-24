@@ -44,9 +44,16 @@ PR: #8 (permanece abierto y en borrador)
 6. Se eliminaron restos de estado/copy de membresías de pago en la interfaz.
 7. Se restringieron las respuestas de Scouting a cambios de estado permitidos y se protegió el contenido de las notificaciones frente a ediciones del destinatario.
 
-## Pendiente de definición comercial
+## Economía de Cartas Nexus validada en QA
 
-- Cartas Nexus conserva una economía interna de créditos: los sobres descuentan `price_credits` y el mercado de cartas usa créditos. No se encontró integración de cobro real ni flujo para que usuarios compren créditos; el saldo lo ajusta administración. Falta confirmar si estos costos virtuales se conservan como recompensas internas o si también deben eliminarse y dejar los sobres sin costo.
+- Recompensa de Liga Nexus: **200 Fichas Nexus por integrante** del equipo campeón, incluidos jugadores, DT y co-DT.
+- La entrega usa el registro privado único por temporada y perfil; repetir la actualización del campeón no duplica recompensas.
+- Los torneos Relámpago no generan Fichas Nexus.
+- Precios de paquetes: **1 sobre = 500 fichas; 5 sobres = 800 fichas; 10 sobres = 1,300 fichas**.
+- El trigger de nuevas ediciones crea las tres ofertas; el RPC de apertura valida que cantidad y precio correspondan a una oferta oficial.
+- Pruebas transaccionales en QA con 13 integrantes (11 jugadores, DT y co-DT): 13 recompensas, co-DT incluido y sin duplicados. Se comprobó también la exclusión de Relámpagos. Todos los datos sintéticos se revirtieron.
+- Prueba transaccional de una edición sintética: se generaron exactamente las tres ofertas con precios 500/800/1,300; los datos se revirtieron.
+- No hay compra de fichas con dinero real ni pasarela de pago.
 
 ## Pendiente de validación integral
 
@@ -58,7 +65,7 @@ PR: #8 (permanece abierto y en borrador)
 
 ## CI y publicación
 
-- GitHub Actions `NEXUS validation`: **SUCCESS** para push y pull request en el head `fed17a2311d3e5e3ed7761e59e0e6363377ee096`.
+- GitHub Actions `NEXUS validation`: **SUCCESS** para push y pull request en el head `64950d5c9464e11634507f5e6bd64ab20bb21e10`.
 - El workflow actual es estático: valida sintaxis JavaScript, whitespace y carga de módulos; no sustituye las pruebas de integración anteriores.
 - El Deploy Preview está disponible, pero no se pudo realizar la revisión visual automatizada en esta sesión por indisponibilidad del navegador de pruebas.
 - PR #8 continúa abierto, en borrador y sin fusionar. Producción permanece sin cambios.
