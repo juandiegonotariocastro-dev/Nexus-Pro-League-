@@ -115,7 +115,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       expect(ids.length).toBeGreaterThan(5);
       for (const id of ids) {
         await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
-        const target = page.locator(`#appShell main #${id}`);
+        const target = page.locator(`#${id}`);
         await expect(target).toHaveClass(/active/);
         await expect.poll(async () => target.evaluate(el => {
           const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
