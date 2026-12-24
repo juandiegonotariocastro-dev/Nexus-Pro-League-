@@ -319,4 +319,28 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
     });
   }
+  test('mobile navigation keeps the selected view below the header', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => {
+      window.eval("session = { role: 'visitor' }; window.scrollTo(0, 500); show('competiciones')");
+    });
+    const layout = await page.evaluate(() => {
+      const header = document.querySelector('#appShell > header');
+      const main = document.querySelector('#appShell main');
+      const active = main.querySelector('.view.active');
+      return {
+        headerPosition: getComputedStyle(header).position,
+        headerBottom: header.getBoundingClientRect().bottom,
+        mainTop: main.getBoundingClientRect().top,
+        activeTop: active.getBoundingClientRect().top,
+        scrollY: window.scrollY,
+      };
+    });
+    expect(layout.headerPosition).toBe('relative');
+    expect(layout.mainTop).toBeGreaterThanOrEqual(layout.headerBottom - 1);
+    expect(layout.activeTop).toBeGreaterThanOrEqual(layout.headerBottom - 1);
+    expect(layout.scrollY).toBe(0);
+  });
+
 });
