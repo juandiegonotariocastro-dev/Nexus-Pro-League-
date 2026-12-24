@@ -1,6 +1,7 @@
 /* NEXUS PRO LEAGUE — panel de las tres ligas oficiales. */
 (function(){
 'use strict';
+const supabase=window.nexusSupabase;
 const KEYS={
   liga_mexicana_nexus:{name:'Liga Mexicana Nexus',tag:'MÉXICO',color:'mex'},
   nexus_premier_league:{name:'Nexus Premier League',tag:'PREMIER',color:'premier'},
