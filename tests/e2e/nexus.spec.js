@@ -133,8 +133,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('administrator can see both public modules and administration navigation', async ({ page }) => {
     await page.evaluate(() => {
-      session = { role: 'admin' };
-      applyPermissions();
+      window.eval("session = { role: 'admin' }; applyPermissions();");
     });
     await expect(page.locator('#nexusModulesNav')).toBeVisible();
     await expect(page.locator('#nexusAdminNav')).toBeVisible();
@@ -177,7 +176,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   test('hides admin-only controls from visitors, players and DTs', async ({ page }) => {
     for (const role of ['visitor', 'player', 'dt']) {
       await page.evaluate(async currentRole => {
-        session = { role: currentRole };
+        window.eval("session = { role: '" + currentRole + "' }");
         await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
       }, role);
       await expect(page.locator('#marketAdminSettings')).toBeHidden();
@@ -185,7 +184,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await expect(page.locator('#relampAdminCreate')).toBeHidden();
     }
     await page.evaluate(async () => {
-      session = { role: 'admin' };
+      window.eval("session = { role: 'admin' }");
       await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
     });
     await expect(page.locator('#marketAdminSettings')).toBeVisible();
