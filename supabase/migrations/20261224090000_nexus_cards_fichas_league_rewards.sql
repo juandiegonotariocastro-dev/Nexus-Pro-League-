@@ -11,16 +11,6 @@ set price_credits = case cards_per_pack
 end,
 is_active = case when cards_per_pack in (1,5,10) then is_active else false end;
 
-alter table public.nexus_card_packs
-  drop constraint if exists nexus_card_packs_fichas_price_check;
-alter table public.nexus_card_packs
-  add constraint nexus_card_packs_fichas_price_check
-  check (
-    (cards_per_pack = 1 and price_credits = 500)
-    or (cards_per_pack = 5 and price_credits = 800)
-    or (cards_per_pack = 10 and price_credits = 1300)
-  );
-
 -- Every edition receives the three fixed pack offers.
 create or replace function private.nexus_seed_fichas_packs_for_edition()
 returns trigger
