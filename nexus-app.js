@@ -1,7 +1,13 @@
 
 const $=id=>document.getElementById(id);
-let db=JSON.parse(localStorage.getItem('draftpro_v1')||'null')||{teams:[],players:[],picks:[],moves:[],results:[],turn:0,round:1,started:false,settings:{duration:60,rounds:1,mode:'snake',timeout:'skip'},activity:[]};
-let remaining=Number(db.settings.duration)||60, ticker=null;
+const NEXUS_STORAGE_KEY='nexuspro_league_v1';
+const LEGACY_STORAGE_KEY='draftpro_v1';
+const cachedNexusState=localStorage.getItem(NEXUS_STORAGE_KEY)||localStorage.getItem(LEGACY_STORAGE_KEY)||'null';
+let db=JSON.parse(cachedNexusState)||{teams:[],players:[],moves:[],results:[],settings:{},activity:[]};
+db.settings=db.settings||{};
+delete db.picks;delete db.turn;delete db.round;delete db.started;
+delete db.settings.duration;delete db.settings.rounds;delete db.settings.mode;delete db.settings.timeout;delete db.settings['draft'+'StartAt'];
+if(localStorage.getItem(LEGACY_STORAGE_KEY)){localStorage.setItem(NEXUS_STORAGE_KEY,JSON.stringify(db));localStorage.removeItem(LEGACY_STORAGE_KEY);}
 let session=null;
 const SUPABASE_URL='https://phokjrbkdtmkpwqxrjte.supabase.co';
 const SUPABASE_KEY='sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd';
@@ -9,9 +15,9 @@ window.nexusSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 if(db&&Object.prototype.hasOwnProperty.call(db,'accounts'))db.accounts=[];
 let nexusRealtimeChannel=null,nexusRefreshTimer=null;
 function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer);nexusRefreshTimer=setTimeout(async()=>{try{if(session?.role==='admin')await nexusLoadAdminData();else{await nexusLoadPublicData();if(session?.role==='dt')await nexusLoadMyTeamData();if(session?.role==='player'&&playerSessionId){const p=db.players.find(x=>x.id===playerSessionId);if(p){await nexusSyncPlayerMembership(playerSessionId,p);renderAll();}}}}catch(e){console.warn('NEXUS realtime refresh:',e.message||e);}},300);}
-function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','draft_picks','draft_team_order','draft_registrations','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','nexus_league_seasons','nexus_newsroom_announcements','nexus_theme_events','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','coach_applications'];let ch=window.nexusSupabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
+function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','nexus_league_seasons','nexus_newsroom_announcements','nexus_theme_events','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','coach_applications'];let ch=window.nexusSupabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
 nexusStartRealtime();
-db.teams.forEach(t=>{delete t.extraSlots;delete t.extraSlotSeason});db.accounts=db.accounts||[];db.playerAccounts=db.playerAccounts||[];db.dtRequests=db.dtRequests||[];db.withdrawals=db.withdrawals||[];db.leagueAwards=db.leagueAwards||[];db.teamOfWeeks=db.teamOfWeeks||[];db.matchStats=db.matchStats||[];db.settings.withdrawHours=db.settings.withdrawHours??24;db.settings.draftStartAt=db.settings.draftStartAt||'';db.settings.seasonStart=db.settings.seasonStart||'';db.settings.seasonEnd=db.settings.seasonEnd||'';db.settings.currentSeason=db.settings.currentSeason||'Temporada 1';
+db.teams.forEach(t=>{delete t.extraSlots;delete t.extraSlotSeason});db.accounts=db.accounts||[];db.playerAccounts=db.playerAccounts||[];db.dtRequests=db.dtRequests||[];db.withdrawals=db.withdrawals||[];db.leagueAwards=db.leagueAwards||[];db.teamOfWeeks=db.teamOfWeeks||[];db.matchStats=db.matchStats||[];db.settings.withdrawHours=db.settings.withdrawHours??24;db.settings.seasonStart=db.settings.seasonStart||'';db.settings.seasonEnd=db.settings.seasonEnd||'';db.settings.currentSeason=db.settings.currentSeason||'Temporada 1';
 let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
@@ -19,58 +25,51 @@ function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[
 function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
 async function nexusLoadPublicData(){
   try{
-    const [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes]=await Promise.all([
+    const [teamsRes,seasonsRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes]=await Promise.all([
       window.nexusSupabase.from('teams').select('*').order('created_at',{ascending:true}),
       window.nexusSupabase.from('seasons').select('id,name,status,created_at').order('created_at',{ascending:false}),
-      window.nexusSupabase.from('draft_team_order').select('season_id,team_id,draw_position').order('draw_position',{ascending:true}),
-      window.nexusSupabase.from('draft_picks').select('*').order('pick_number',{ascending:true}),
       window.nexusSupabase.from('league_fixtures').select('*').order('round_number',{ascending:true}),
       window.nexusSupabase.from('matches').select('*'),
       window.nexusSupabase.from('league_standings').select('*'),
       window.nexusSupabase.from('public_player_directory').select('*').order('gamertag',{ascending:true}),
       window.nexusSupabase.from('nexus_league_seasons').select('season_id')
     ]);
-    for(const r of [teamsRes,seasonsRes,orderRes,picksRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes])if(r.error)throw r.error;
+    for(const r of [teamsRes,seasonsRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes])if(r.error)throw r.error;
     db.teams=(teamsRes.data||[]).filter(t=>(t.approval_status||'approved')==='approved').map(nexusMapTeam);
     db.players=(playersRes.data||[]).map(row=>{const p=nexusMapPlayer(row);if(row.team_id&&db.teams.some(t=>t.id===row.team_id)){p.team=row.team_id;if(row.membership_role==='player')p.status='picked';if(row.membership_role==='head_coach'||row.membership_role==='co_coach'){p.isHeadCoach=true;p.coachTeamId=row.team_id;}}return p;});
     const leagueSeasonIds=new Set((leagueSeasonsRes.data||[]).map(x=>x.season_id));
-    const draftSeasons=(seasonsRes.data||[]).filter(x=>!leagueSeasonIds.has(x.id));
-    const active=draftSeasons.find(x=>x.status==='active')||draftSeasons[0]||null;
+    const managedSeasons=(seasonsRes.data||[]).filter(x=>!leagueSeasonIds.has(x.id));
+    const active=managedSeasons.find(x=>x.status==='active')||managedSeasons[0]||null;
     nexusSeasonId=active?.id||null;
     if(active){
       nexusSeasonId=active.id;db.settings.currentSeason=active.name;
-      const official=(orderRes.data||[]).filter(x=>x.season_id===active.id);if(official.length)official.forEach(x=>{const t=db.teams.find(y=>y.id===x.team_id);if(t)t.order=x.draw_position;});
-      db.picks=(picksRes.data||[]).filter(x=>x.season_id===active.id).map(x=>({id:x.id,team:x.team_id,player:x.player_id,number:x.pick_number}));
       const ms=(matchesRes.data||[]).filter(x=>x.season_id===active.id),byMatch=new Map(ms.map(x=>[x.id,x]));
       db.fixtures=(fixturesRes.data||[]).filter(x=>x.season_id===active.id).map(f=>({...f,match:byMatch.get(f.match_id)||null}));
       db.results=db.fixtures.filter(f=>f.match?.status==='finished').map(f=>({home:db.teams.find(t=>t.id===f.home_team_id)?.name||'Equipo',away:db.teams.find(t=>t.id===f.away_team_id)?.name||'Equipo',hg:f.match.home_goals,ag:f.match.away_goals,date:'Jornada '+f.round_number}));
       for(const row of (standingsRes.data||[]).filter(x=>x.season_id===active.id)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
-    }else{db.picks=[];db.fixtures=[];db.results=[];db.turn=0;}
+    }else{db.fixtures=[];db.results=[];}
     await nexusLoadSeasonSettings(nexusSeasonId);
     await nexusLoadLeagueExtras();
     nexusStatus('DATOS PÚBLICOS DE SUPABASE');
-    localStorage.setItem('draftpro_v1',JSON.stringify(db));
+    localStorage.setItem(NEXUS_STORAGE_KEY,JSON.stringify(db));
     renderAll();
   }catch(err){console.error('NEXUS public sync:',err);nexusStatus('ERROR DE CONEXIÓN');}
 }
 async function nexusLoadAdminData(){
   nexusStatus('SINCRONIZANDO DATOS…');
   try{
-    const [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes]=await Promise.all([
+    const [teamsRes,profilesRes,membersRes,seasonsRes,coachAppsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes]=await Promise.all([
       window.nexusSupabase.from('teams').select('*').order('created_at',{ascending:true}),
       window.nexusSupabase.from('profiles').select('*'),
       window.nexusSupabase.from('team_members').select('*'),
       window.nexusSupabase.from('seasons').select('*').order('created_at',{ascending:false}),
-      window.nexusSupabase.from('draft_picks').select('*').order('pick_number',{ascending:true}),
-      window.nexusSupabase.from('draft_team_order').select('*').order('draw_position',{ascending:true}),
       window.nexusSupabase.from('coach_applications').select('*').order('created_at',{ascending:false}),
-      window.nexusSupabase.from('draft_registrations').select('*'),
       window.nexusSupabase.from('league_fixtures').select('*').order('round_number',{ascending:true}),
       window.nexusSupabase.from('matches').select('*'),
       window.nexusSupabase.from('league_standings').select('*'),
       window.nexusSupabase.from('nexus_league_seasons').select('season_id')
     ]);
-    for(const r of [teamsRes,profilesRes,membersRes,seasonsRes,picksRes,orderRes,coachAppsRes,draftRegsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes])if(r.error)throw r.error;
+    for(const r of [teamsRes,profilesRes,membersRes,seasonsRes,coachAppsRes,fixturesRes,matchesRes,standingsRes,leagueSeasonsRes])if(r.error)throw r.error;
     const profiles=(profilesRes.data||[]).filter(p=>p.role!=='admin');
     const byId=new Map(profiles.map(p=>[p.id,p]));
     const members=membersRes.data||[];
@@ -84,38 +83,33 @@ async function nexusLoadAdminData(){
       return team;
     });
     const leagueSeasonIds=new Set((leagueSeasonsRes.data||[]).map(x=>x.season_id));
-    const draftSeasons=(seasonsRes.data||[]).filter(x=>!leagueSeasonIds.has(x.id));
-    const season=draftSeasons.find(x=>x.status==='active')||draftSeasons[0]||null;
+    const managedSeasons=(seasonsRes.data||[]).filter(x=>!leagueSeasonIds.has(x.id));
+    const season=managedSeasons.find(x=>x.status==='active')||managedSeasons[0]||null;
     nexusSeasonId=season?.id||null;
-    if(season){nexusSeasonId=season.id;db.settings.currentSeason=season.name;const official=(orderRes.data||[]).filter(x=>x.season_id===season.id);if(official.length)official.forEach(x=>{const t=db.teams.find(y=>y.id===x.team_id);if(t)t.order=x.draw_position;});}
+    if(season){nexusSeasonId=season.id;db.settings.currentSeason=season.name;}
     const seasonFixtures=nexusSeasonId?(fixturesRes.data||[]).filter(x=>x.season_id===nexusSeasonId):[];
     const seasonMatches=nexusSeasonId?(matchesRes.data||[]).filter(x=>x.season_id===nexusSeasonId):[];
     const matchById=new Map(seasonMatches.map(x=>[x.id,x]));
     db.fixtures=seasonFixtures.map(f=>({...f,match:matchById.get(f.match_id)||null}));
     db.results=db.fixtures.filter(f=>f.match?.status==='finished').map(f=>({home:db.teams.find(t=>t.id===f.home_team_id)?.name||'Equipo',away:db.teams.find(t=>t.id===f.away_team_id)?.name||'Equipo',hg:f.match.home_goals,ag:f.match.away_goals,date:'Jornada '+f.round_number,fixtureId:f.id,matchId:f.match_id}));
     for(const row of (standingsRes.data||[]).filter(x=>nexusSeasonId&&x.season_id===nexusSeasonId)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
-    const registeredIds=new Set(nexusSeasonId?(draftRegsRes.data||[]).filter(x=>x.season_id===nexusSeasonId&&x.status==='registered').map(x=>x.profile_id):[]);
     const rosterIds=new Set(members.filter(m=>m.membership_role==='player').map(m=>m.profile_id));
     const coachIds=new Set(members.filter(m=>/head_coach|co_coach|coach|dt/i.test(m.membership_role||'')).map(m=>m.profile_id));
-    db.players=profiles.filter(p=>p.role==='player'&&(registeredIds.has(p.id)||rosterIds.has(p.id)||coachIds.has(p.id))).map(nexusMapPlayer);
+    db.players=profiles.filter(p=>p.role==='player').map(nexusMapPlayer);
     for(const m of members){const player=db.players.find(p=>p.id===m.profile_id);if(!player)continue;
       if(db.teams.some(t=>t.id===m.team_id)){player.team=m.team_id;if(m.membership_role==='player')player.status='picked';}
       if(/head_coach|co_coach|coach|dt/i.test(m.membership_role||'')){player.isHeadCoach=true;player.coachTeamId=m.team_id;}
     }
-    db.picks=nexusSeasonId?(picksRes.data||[]).filter(p=>p.season_id===nexusSeasonId).map(p=>({id:p.id,team:p.team_id,player:p.player_id,number:p.pick_number})):[];
-    db.turn=db.picks.length;
-    db.picks.forEach(p=>{const player=db.players.find(x=>x.id===p.player);if(player){player.team=p.team;player.status='picked';}});
     await nexusLoadSeasonSettings(nexusSeasonId);
     await nexusLoadLeagueExtras();
     db.accounts=[];db.playerAccounts=[];db.dtRequests=(coachAppsRes.data||[]).map(a=>({id:a.id,user:byId.get(a.profile_id)?.gamertag||'Jugador',team:a.team_id,status:a.status,profileId:a.profile_id,requestedRole:a.requested_membership_role}));
     nexusStatus('SUPABASE CONECTADO · DATOS SINCRONIZADOS');
-    localStorage.setItem('draftpro_v1',JSON.stringify(db));renderAll();
+    localStorage.setItem(NEXUS_STORAGE_KEY,JSON.stringify(db));renderAll();
   }catch(err){console.error('NEXUS admin sync:',err);nexusStatus('ERROR AL SINCRONIZAR');alert('El acceso fue validado, pero no se pudieron cargar todos los datos de Supabase: '+(err.message||err));}
 }
-async function nexusGetActiveSeasonId(){if(nexusSeasonId)return nexusSeasonId;const [s,l]=await Promise.all([window.nexusSupabase.from('seasons').select('id,created_at').eq('status','active').order('created_at',{ascending:false}).limit(30),window.nexusSupabase.from('nexus_league_seasons').select('season_id')]);if(s.error)throw s.error;if(l.error)throw l.error;const leagueIds=new Set((l.data||[]).map(x=>x.season_id));const draft=(s.data||[]).find(x=>!leagueIds.has(x.id));if(draft){nexusSeasonId=draft.id;return draft.id;}if(session?.role==='admin')return await nexusEnsureSeason(db.settings.currentSeason);return null;}
+async function nexusGetActiveSeasonId(){if(nexusSeasonId)return nexusSeasonId;const [s,l]=await Promise.all([window.nexusSupabase.from('seasons').select('id,created_at').eq('status','active').order('created_at',{ascending:false}).limit(30),window.nexusSupabase.from('nexus_league_seasons').select('season_id')]);if(s.error)throw s.error;if(l.error)throw l.error;const leagueIds=new Set((l.data||[]).map(x=>x.season_id));const managed=(s.data||[]).find(x=>!leagueIds.has(x.id));if(managed){nexusSeasonId=managed.id;return managed.id;}if(session?.role==='admin')return await nexusEnsureSeason(db.settings.currentSeason);return null;}
 function nexusToLocalDateTime(value){if(!value)return'';const d=new Date(value);if(Number.isNaN(d.getTime()))return'';const pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
-async function nexusLoadSeasonSettings(seasonId){if(!seasonId)return;const {data,error}=await window.nexusSupabase.from('league_settings').select('*').eq('season_id',seasonId).maybeSingle();if(error)throw error;if(!data)return;Object.assign(db.settings,{withdrawHours:data.withdraw_window_hours,draftStartAt:nexusToLocalDateTime(data.draft_start_at),seasonStart:nexusToLocalDateTime(data.season_start),seasonEnd:nexusToLocalDateTime(data.season_end),duration:data.draft_duration_seconds,rounds:data.draft_rounds,mode:data.draft_mode,timeout:data.draft_timeout_mode});db.started=!!data.draft_started;db.turn=Number(data.draft_current_turn)||0;const base=Math.max(0,Number(data.draft_remaining_seconds)||0);const elapsed=db.started&&data.draft_turn_started_at?Math.floor((Date.now()-new Date(data.draft_turn_started_at).getTime())/1000):0;remaining=Math.max(0,base-elapsed);if(db.started&&remaining>0)startClock();else if(!db.started)clearInterval(ticker);}
-async function nexusPersistDraftState(){if(session?.role!=='admin')return;const seasonId=await nexusEnsureSeason(db.settings.currentSeason);if(!seasonId)return;const payload={season_id:seasonId,draft_started:!!db.started,draft_current_turn:Math.max(0,Number(db.turn)||0),draft_remaining_seconds:Math.max(0,Number(remaining)||0),draft_turn_started_at:new Date().toISOString()};const {error}=await window.nexusSupabase.from('league_settings').upsert(payload,{onConflict:'season_id'});if(error)throw error;}
+async function nexusLoadSeasonSettings(seasonId){if(!seasonId)return;const {data,error}=await window.nexusSupabase.from('league_settings').select('withdraw_window_hours,season_start,season_end').eq('season_id',seasonId).maybeSingle();if(error)throw error;if(!data)return;Object.assign(db.settings,{withdrawHours:data.withdraw_window_hours,seasonStart:nexusToLocalDateTime(data.season_start),seasonEnd:nexusToLocalDateTime(data.season_end)});}
 async function nexusEnsureSeason(name){
   if(session?.role!=='admin')return null;
   const clean=(name||'Temporada 1').trim();
@@ -129,7 +123,7 @@ async function nexusEnsureSeason(name){
   nexusSeasonId=created.data.id;return created.data.id;
 }
 
-function save(){localStorage.setItem('draftpro_v1',JSON.stringify(db));renderAll()}
+function save(){localStorage.setItem(NEXUS_STORAGE_KEY,JSON.stringify(db));renderAll()}
 function log(s){db.activity.unshift(new Date().toLocaleTimeString()+' · '+s);db.activity=db.activity.slice(0,8)}
 
 function switchAccess(){
@@ -432,7 +426,7 @@ async function rejectDT(id){
 function playerIsSuspended(p){return Number(p?.redCardBan||0)>0;}
 function suspensionLabel(p){return playerIsSuspended(p)?`<span class=\"pill danger\">SANCIONADO · ${Number(p.redCardBan)} partido(s)</span>`:'';}
 async function clearPlayerSuspension(playerId){const p=db.players.find(x=>x.id===playerId);if(!p)return;if(session?.role==='dt'&&p.team!==session.team)return alert('Solo puedes gestionar sanciones de tu equipo.');try{const {error}=await window.nexusSupabase.rpc('nexus_clear_player_suspension',{p_player_id:playerId});if(error)throw error;p.redCardBan=0;p.redCardReason='';p.redCardDate='';log('Sanción cumplida: '+p.name);save();renderMyTeam();renderAll();}catch(e){alert('No se pudo actualizar la sanción: '+(e.message||e));}}
-function renderMyTeam(){let t=db.teams.find(x=>x.id===session?.team);if(!t){$('myTeamPanel').innerHTML='<div class="empty">Equipo no encontrado.</div>';return;}const roster=db.players.filter(p=>p.team===t.id);$('myTeamPanel').innerHTML=`<div class="card"><div class="teamhead">${t.logo?`<img class="teamlogo" src="${t.logo}" alt="Escudo ${esc(t.name)}">`:''}<div><h2>${esc(t.name)}</h2><b>${esc(t.coach)}</b> <span class="role-dt">DT PRINCIPAL</span><div class="team-meta">${(t.coDts||[]).map(c=>`<span class="role-codt">${esc(c)} · CO-DT</span>`).join('')||'<small class="muted">Sin co-DT registrados</small>'}</div></div></div><h2 style="margin-top:18px">Plantilla · ${teamRosterCount(t.id)} / 18</h2><div class="notice">Límite máximo: 18 jugadores por equipo.</div>${roster.map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · #${p.num}</small>${suspensionLabel(p)}${playerIsSuspended(p)?`<small class="muted">No puede jugar hasta cumplir la sanción. ${esc(p.redCardReason||'Expulsión por tarjeta roja')}</small>`:''}</div>${playerIsSuspended(p)?`<button class="btn small gold" onclick="clearPlayerSuspension('${p.id}')">Marcar sanción cumplida</button>`:''}</div>`).join('')||'<div class="empty">Tu plantilla todavía está vacía.</div>'}</div><div class="card"><h2>Partidos y reportes oficiales</h2><p class="muted">Cada DT guarda su formación, titulares, suplentes y estadísticas. El resultado solo se publica cuando ambos DT confirman los reportes.</p><div id="dtMatchReportsPanel">Cargando partidos...</div></div><div class="card"><h2>Estado del draft</h2><p>${current()?.id===t.id?'¡Es tu turno!':'Turno actual: '+esc(current()?.name||'Sin definir')}</p></div>`;renderDTMatchReports();}
+function renderMyTeam(){let t=db.teams.find(x=>x.id===session?.team);if(!t){$('myTeamPanel').innerHTML='<div class="empty">Equipo no encontrado.</div>';return;}const roster=db.players.filter(p=>p.team===t.id);$('myTeamPanel').innerHTML=`<div class="card"><div class="teamhead">${t.logo?`<img class="teamlogo" src="${t.logo}" alt="Escudo ${esc(t.name)}">`:''}<div><h2>${esc(t.name)}</h2><b>${esc(t.coach)}</b> <span class="role-dt">DT PRINCIPAL</span><div class="team-meta">${(t.coDts||[]).map(c=>`<span class="role-codt">${esc(c)} · CO-DT</span>`).join('')||'<small class="muted">Sin co-DT registrados</small>'}</div></div></div><h2 style="margin-top:18px">Plantilla · ${teamRosterCount(t.id)} / 18</h2><div class="notice">Límite máximo: 18 jugadores por equipo.</div>${roster.map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · #${p.num}</small>${suspensionLabel(p)}${playerIsSuspended(p)?`<small class="muted">No puede jugar hasta cumplir la sanción. ${esc(p.redCardReason||'Expulsión por tarjeta roja')}</small>`:''}</div>${playerIsSuspended(p)?`<button class="btn small gold" onclick="clearPlayerSuspension('${p.id}')">Marcar sanción cumplida</button>`:''}</div>`).join('')||'<div class="empty">Tu plantilla todavía está vacía.</div>'}</div><div class="card"><h2>Partidos y reportes oficiales</h2><p class="muted">Cada DT guarda su formación, titulares, suplentes y estadísticas. El resultado solo se publica cuando ambos DT confirman los reportes.</p><div id="dtMatchReportsPanel">Cargando partidos...</div></div>`;renderDTMatchReports();}
 async function renderDTMatchReports(){
  const el=$('dtMatchReportsPanel');
  if(!el||session?.role!=='dt'||!session.team)return;
@@ -623,7 +617,6 @@ function nexusOpenCompetitionHub(){
   // Visitors and players get the public competition directory; only admins enter the internal league console.
   return show(session?.role==='admin'?'liga':'competiciones');
 }
-function nexusOpenDraft(){return show('competiciones');}
 function nexusOpenPlayerDirectory(){return show('explorarJugadores');}
 function nexusOpenAdminPlayers(){
   if(session?.role==='admin')return show('jugadores');
@@ -632,8 +625,7 @@ function nexusOpenAdminPlayers(){
 }
 
 function show(id){
-  if(id==='draft')id='competiciones';
-  const target=document.getElementById(id);
+   const target=document.getElementById(id);
   const role=session?.role;
   let allowed=true;
   const adminOnlyViews=['jugadores','relampagos','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
@@ -694,16 +686,6 @@ setInterval(()=>{if($('marketStatus'))$('marketStatus').textContent=marketStatus
 function publicRegister(){alert('Para que tu inscripción quede guardada y sea visible en todos los dispositivos, crea tu cuenta segura desde Perfil jugador. La inscripción local ya no se acepta.');show('perfilJugador')}
 
 let playerSessionId = null;
-async function nexusEnsurePlayerDraftRegistration(profileId){
-  if(!profileId)return;
-  const [seasons,league]=await Promise.all([window.nexusSupabase.from('seasons').select('id,created_at').eq('status','active').order('created_at',{ascending:false}).limit(30),window.nexusSupabase.from('nexus_league_seasons').select('season_id')]);
-  if(seasons.error)throw seasons.error;if(league.error)throw league.error;
-  const leagueIds=new Set((league.data||[]).map(x=>x.season_id));const season=(seasons.data||[]).find(x=>!leagueIds.has(x.id));
-  if(!season)return;
-  const existing=await window.nexusSupabase.from('draft_registrations').select('id').eq('season_id',season.id).eq('profile_id',profileId).maybeSingle();
-  if(existing.error)throw existing.error;
-  if(!existing.data){const inserted=await window.nexusSupabase.from('draft_registrations').insert({season_id:season.id,profile_id:profileId,status:'registered'});if(inserted.error)throw inserted.error;}
-}
 async function nexusSyncPlayerMembership(profileId,player){if(!profileId||!player)return;try{const teamRes=await window.nexusSupabase.from('team_members').select('team_id,membership_role').eq('profile_id',profileId);if(teamRes.error)throw teamRes.error;const memberships=teamRes.data||[],playerMembership=memberships.find(x=>x.membership_role==='player'),coachMembership=memberships.find(x=>x.membership_role==='head_coach'||x.membership_role==='co_coach');player.team=playerMembership?.team_id||coachMembership?.team_id||null;player.isHeadCoach=!!coachMembership;player.coachTeamId=coachMembership?.team_id||null;if(playerMembership)player.status='picked';}catch(e){console.warn('No se pudo sincronizar la relación del jugador con su equipo:',e.message||e);}}
 function showPlayerAuth(mode){
   const register=mode!=='login';
@@ -961,7 +943,6 @@ async function savePlayerProfile(){
     alert('No se pudieron guardar los cambios: '+(e.message||e));
   }
 }
-async function withdrawFromProfile(){const p=db.players.find(x=>x.id===playerSessionId);if(!p)return;if(p.status==='picked')return alert('Para salir de tu equipo usa Solicitar salida del equipo.');if(!isMidMarketOpen())return alert('Solo puedes darte de baja durante el mercado oficial de mitad de temporada.');if(!confirm('¿Confirmas que deseas retirar tu inscripción?'))return;try{const seasonId=await nexusGetActiveSeasonId();if(seasonId){const {error}=await window.nexusSupabase.from('draft_registrations').update({status:'withdrawn'}).eq('season_id',seasonId).eq('profile_id',p.id).eq('status','registered');if(error)throw error;}db.players=db.players.filter(x=>x.id!==p.id);db.playerAccounts=db.playerAccounts.filter(x=>x.id!==p.id);db.withdrawals.unshift({name:p.name,psn:p.psn||'',date:new Date().toLocaleString(),by:'Jugador desde su perfil'});log('Baja desde perfil: '+p.name);playerSessionId=null;save();alert('Tu inscripción fue retirada en Supabase.');}catch(e){alert('No se pudo retirar la inscripción: '+(e.message||e));}}
 async function requestTeamExit(){const p=db.players.find(x=>x.id===playerSessionId);if(!p||p.status!=='picked')return;if(!isMidMarketOpen())return alert('Solo puedes salir de tu equipo durante el mercado oficial de mitad de temporada.');if(!confirm('¿Confirmas que deseas salir de tu equipo?'))return;try{const {error}=await window.nexusSupabase.from('team_members').delete().eq('profile_id',p.id).eq('membership_role','player');if(error)throw error;p.team=null;p.status='free';db.moves.unshift({player:p.name,team:'Agentes libres',type:'Salida voluntaria',date:new Date().toLocaleString()});log('Salida voluntaria registrada en Supabase: '+p.name);save();alert('Tu salida del equipo fue guardada en Supabase.');}catch(e){alert('No se pudo registrar la salida: '+(e.message||e));}}
 
 async function createTeamFromPlayer(){
@@ -1009,41 +990,30 @@ async function addTeam(){
   ['tName','tCoach','tCo1','tCo2','tCo3','tLogo'].forEach(id=>$(id).value='');log('Equipo guardado en Supabase: '+name);save();
 }
 function ordered(){return [...db.teams].filter(t=>(t.approvalStatus||'approved')==='approved').sort((a,b)=>a.order-b.order)}
-function current(){let ts=ordered();if(!ts.length)return null;let idx=db.turn%ts.length;if(db.settings.mode==='snake'&&Math.floor(db.turn/ts.length)%2===1)idx=ts.length-1-idx;return ts[idx]}
-async function startDraft(){if(session?.role!=='admin')return alert('Solo administración puede iniciar el Draft.');if(db.teams.length<2)return alert('Registra al menos dos equipos.');db.started=true;remaining=Number(db.settings.duration)||60;try{await nexusPersistDraftState();log('Draft iniciado');save();startClock();}catch(e){db.started=false;alert('No se pudo sincronizar el inicio del Draft: '+(e.message||e));}}
-async function pauseDraft(){if(session?.role!=='admin')return alert('Solo administración puede pausar el Draft.');if(!db.started)return;db.started=false;clearInterval(ticker);log('Draft pausado por administración');save();try{await nexusPersistDraftState();renderDraft();}catch(e){alert('No se pudo sincronizar la pausa: '+(e.message||e));}}
-function startClock(){clearInterval(ticker);if(!db.started)return;ticker=setInterval(async()=>{if(!db.started){clearInterval(ticker);return;}remaining=Math.max(0,remaining-1);renderTimer();if(remaining<=0){clearInterval(ticker);if(session?.role!=='admin')return;if(db.settings.timeout==='skip'){log('Tiempo agotado: turno omitido');db.turn++;remaining=Number(db.settings.duration);save();try{await nexusPersistDraftState();}catch(e){console.error('No se pudo sincronizar el turno:',e);}if(db.started)startClock()}else{db.started=false;remaining=0;log('Draft pausado por tiempo agotado');save();try{await nexusPersistDraftState();}catch(e){console.error('No se pudo sincronizar la pausa:',e);}}}},1000)}
-async function resetClock(){if(session?.role!=='admin')return alert('Solo administración puede reiniciar el reloj.');remaining=Number(db.settings.duration)||60;renderTimer();try{await nexusPersistDraftState();if(db.started)startClock();}catch(e){alert('No se pudo sincronizar el reloj: '+(e.message||e));}}
-function renderTimer(){$('timer').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');$('timer').classList.toggle('urgent',remaining<=10)}
-async function nextTurn(){if(session?.role!=='admin')return alert('Solo administración puede avanzar el turno.');db.turn++;remaining=Number(db.settings.duration);log('Turno avanzado manualmente');save();try{await nexusPersistDraftState();if(db.started)startClock();}catch(e){alert('No se pudo sincronizar el turno: '+(e.message||e));}}
 function teamRosterCount(teamId){return db.players.filter(x=>x.team===teamId&&(x.status==='picked'||x.status==='free')).length}
 function teamCapacity(){return 18}
-async function pick(id){let team=current(),p=db.players.find(x=>x.id===id);if(!team||!p||p.status!=='available')return;if(session?.role!=='admin')return alert('Solo administración puede confirmar una selección.');if(!db.started)return alert('Primero inicia el draft.');if(teamRosterCount(team.id)>=teamCapacity(team))return alert('Este equipo ya alcanzó su límite de '+teamCapacity(team)+' jugadores.');try{const seasonId=await nexusEnsureSeason(db.settings.currentSeason);if(!seasonId)return;const nextNumber=db.picks.length+1;const {data,error}=await window.nexusSupabase.rpc('nexus_record_draft_pick',{p_season_id:seasonId,p_team_id:team.id,p_player_id:id,p_pick_number:nextNumber});if(error)throw error;const saved=Array.isArray(data)?data[0]:data;p.status='picked';p.team=team.id;db.picks.push({id:saved?.id,player:id,team:team.id,number:nextNumber,round:db.round,at:new Date().toISOString()});log(team.name+' seleccionó a '+p.name);db.turn++;remaining=Number(db.settings.duration);await nexusPersistDraftState();save();startClock();}catch(err){console.error('NEXUS draft pick:',err);alert('No se pudo confirmar la selección en Supabase: '+(err.message||err));}}
-async function undoPick(){let last=db.picks[db.picks.length-1];if(!last)return;if(session?.role!=='admin')return alert('Solo administración puede deshacer una selección.');if(last.id){const {data,error}=await window.nexusSupabase.rpc('nexus_undo_draft_pick',{p_pick_id:last.id});if(error)return alert('No se pudo deshacer la selección en Supabase: '+error.message);if(data===false)return alert('La selección ya no existe en Supabase. Actualiza el Draft.');}db.picks.pop();let p=db.players.find(x=>x.id===last.player);if(p){p.status='available';p.team=null}db.turn=Math.max(0,db.turn-1);log('Se deshizo la última elección');await nexusPersistDraftState();save();if(db.started)startClock()}
-function renderDraft(){let t=current();$('currentTeam').innerHTML=t?`${esc(t.name)} · ${esc(t.coach)} <span class=\"role-dt\">DT</span>`:'Registra equipos para comenzar';$('draftState').textContent=db.started?'EN CURSO':'PAUSADO / NO INICIADO';$('startBtn').textContent=db.started?'Draft iniciado':'Iniciar draft';$('startBtn').disabled=db.started;const pauseBtn=$('pauseBtn');if(pauseBtn){pauseBtn.style.display=session?.role==='admin'?'':'none';pauseBtn.disabled=!db.started;}renderTimer();$('turnOrder').innerHTML=ordered().map((x,i)=>`<div class="player"><div><b>${i+1}. ${esc(x.name)}</b><small>${esc(x.coach)} <span class=\"role-dt\">DT</span> ${(x.coDts||[]).map(c=>`<span class=\"role-codt\">${esc(c)} · CO-DT</span>`).join('')}</small></div>${t&&t.id===x.id?'<span class="pill gold">TURNO ACTUAL</span>':''}</div>`).join('')||'Sin equipos';let q=($('draftSearch')?.value||'').toLowerCase();let ps=db.players.filter(p=>p.status==='available'&&p.name.toLowerCase().includes(q));$('available').innerHTML=ps.map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · #${p.num} · Valoración ${p.rating}</small></div><button class="btn primary small" onclick="pick('${p.id}')">Seleccionar</button></div>`).join('')||'<div class="empty">No hay jugadores disponibles.</div>';$('picks').innerHTML=[...db.picks].reverse().map(k=>{let p=db.players.find(x=>x.id===k.player),team=db.teams.find(x=>x.id===k.team);return `<div class="player"><div><b>${esc(p?.name||'Jugador')}</b><small>${esc(team?.name||'Equipo')} · Ronda ${k.round}</small></div><span class="pill">Elegido</span></div>`}).join('')||'<div class="empty">Aún no hay elecciones.</div>'}
 function renderPlayers(){let q=($('playerSearch')?.value||'').toLowerCase();$('playerTable').innerHTML='<table><thead><tr><th>Jugador</th><th>Posición</th><th>Dorsal</th><th>Estado</th><th>Equipo</th><th></th></tr></thead><tbody>'+db.players.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${p.pos}</td><td>${p.num}</td><td><span class="pill ${p.status==='available'?'':'gold'}">${p.status==='available'?'Disponible':p.status==='picked'?'Seleccionado':'Agente libre'}</span></td><td>${esc(db.teams.find(t=>t.id===p.team)?.name||'—')}</td><td><button class="btn danger small" onclick="deletePlayer('${p.id}')">Eliminar</button></td></tr>`).join('')+'</tbody></table>'}
-function deletePlayer(id){return alert('No se eliminarán perfiles desde el navegador para conservar su historial de Draft, partidos y estadísticas. La baja segura se añadirá como estado de perfil.')}
+function deletePlayer(id){return alert('Los perfiles y su historial competitivo se conservan. Para modificar una plantilla utiliza las solicitudes oficiales de salida y fichaje.')}
 function renderTeams(){$('teamList').innerHTML=db.teams.length?db.teams.map(t=>`<div class="player"><div class="teamhead">${t.logo?`<img class="teamlogo" src="${t.logo}" alt="Escudo ${esc(t.name)}">`:`<div class="teamlogo" style="display:grid;place-items:center">⚽</div>`}<div><b>${esc(t.name)}</b><div class="team-meta"><span>${esc(t.coach||'DT por confirmar')}</span><span class="role-dt">DT</span>${(t.coDts||[]).map(c=>`<span class="role-codt">${esc(c)} · CO-DT</span>`).join('')}</div><small>Estado: ${esc(t.approvalStatus||'approved')} · Orden ${t.order} · ${teamRosterCount(t.id)} / ${teamCapacity(t)} jugadores</small><div class="capacity"><div style="width:${Math.min(100,teamRosterCount(t.id)/teamCapacity(t)*100)}%"></div></div></div></div><div class="actions">${session?.role==='admin'&&t.approvalStatus==='pending'?`<button class="btn gold small" onclick="approveCreatedTeam('${t.id}')">Aprobar equipo</button><button class="btn danger small" onclick="rejectCreatedTeam('${t.id}')">Rechazar</button>`:''}${session?.role==='admin'?`<button class="btn danger small" onclick="removeTeam('${t.id}')">Eliminar</button>`:''}</div></div>`).join(''):'<div class="empty">Todavía no hay equipos.</div>'}
 async function approveCreatedTeam(id){if(session?.role!=='admin')return alert('Solo NEXUS puede aprobar equipos.');const {error}=await window.nexusSupabase.from('teams').update({approval_status:'approved'}).eq('id',id).eq('approval_status','pending');if(error)return alert('No se pudo aprobar: '+error.message);await nexusLoadAdminData();alert('Equipo aprobado. Ya podrá participar en las competiciones.');}
 async function rejectCreatedTeam(id){if(session?.role!=='admin')return alert('Solo NEXUS puede revisar equipos.');if(!confirm('¿Rechazar este equipo?'))return;const {error}=await window.nexusSupabase.from('teams').update({approval_status:'rejected'}).eq('id',id).eq('approval_status','pending');if(error)return alert('No se pudo rechazar: '+error.message);await nexusLoadAdminData();alert('Equipo rechazado.');}
 async function removeTeam(id){
   if(session?.role!=='admin')return alert('Solo el administrador puede eliminar equipos.');
-  if(!confirm('¿Eliminar equipo? Primero se comprobará que no tenga partidos, inscripciones ni selecciones históricas.'))return;
+  if(!confirm('¿Eliminar equipo? Primero se comprobará que no tenga partidos ni inscripciones oficiales.'))return;
   const checks=await Promise.all([
     window.nexusSupabase.from('competition_entries').select('id',{count:'exact',head:true}).eq('team_id',id),
     window.nexusSupabase.from('competition_group_teams').select('id',{count:'exact',head:true}).eq('team_id',id),
     window.nexusSupabase.from('league_fixtures').select('id',{count:'exact',head:true}).or(`home_team_id.eq.${id},away_team_id.eq.${id}`),
     window.nexusSupabase.from('league_playoffs').select('id',{count:'exact',head:true}).or(`team_a_id.eq.${id},team_b_id.eq.${id}`),
-    window.nexusSupabase.from('draft_picks').select('id',{count:'exact',head:true}).eq('team_id',id),
     window.nexusSupabase.from('matches').select('id',{count:'exact',head:true}).or(`home_team_id.eq.${id},away_team_id.eq.${id}`)
   ]);
   const failed=checks.find(x=>x.error);if(failed)return alert('No se pudo comprobar el historial del equipo: '+failed.error.message);
-  if(checks.some(x=>(x.count||0)>0))return alert('Este equipo ya tiene historial en torneos, Draft o partidos. No se eliminará para proteger los registros.');
+  if(checks.some(x=>(x.count||0)>0))return alert('Este equipo ya tiene historial en torneos o partidos. No se eliminará para proteger los registros.');
   const memberDelete=await window.nexusSupabase.from('team_members').delete().eq('team_id',id);
   if(memberDelete.error)return alert('No se pudieron desvincular los miembros: '+memberDelete.error.message);
   const {error}=await window.nexusSupabase.from('teams').delete().eq('id',id);
   if(error)return alert('No se pudo eliminar el equipo de Supabase: '+error.message);
-  db.players.forEach(p=>{if(p.team===id){p.team=null;p.status='free'}});db.teams=db.teams.filter(t=>t.id!==id);db.picks=db.picks.filter(p=>p.team!==id);db.turn=0;save();
+  db.players.forEach(p=>{if(p.team===id){p.team=null;p.status='free'}});db.teams=db.teams.filter(t=>t.id!==id);save();
 }
 function marketWindow(){const a=db.settings.seasonStart?new Date(db.settings.seasonStart).getTime():NaN,b=db.settings.seasonEnd?new Date(db.settings.seasonEnd).getTime():NaN;if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return null;const open=a+(b-a)/2;return{open,close:open+5*24*60*60*1000};}
 function isMidMarketOpen(){const w=marketWindow();return !!w&&Date.now()>=w.open&&Date.now()<w.close;}
@@ -1237,14 +1207,13 @@ async function recordPlayoffResult(){return alert('Los partidos de playoffs se r
 function renderLeague(){const adminTools=$('leagueAdminTools');if(adminTools)adminTools.style.display=session?.role==='admin'?'':'none';let ts=[...db.teams].filter(t=>(t.approvalStatus||'approved')==='approved').sort((a,b)=>a.pts===b.pts?(b.gf-b.ga)-(a.gf-a.ga):b.pts-a.pts);$('leagueTable').innerHTML='<table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th></tr></thead><tbody>'+ts.map((t,i)=>`<tr><td>${t.position||i+1}</td><td><b>${esc(t.name)}</b></td><td>${t.played}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf}</td><td>${t.ga}</td><td><b>${t.pts}</b></td></tr>`).join('')+'</tbody></table>';const homeSelect=$('homeTeam');if(homeSelect)homeSelect.innerHTML=ordered().map(t=>`<option value='${t.id}'>${esc(t.name)}</option>`).join('');const awaySelect=$('awayTeam');if(awaySelect)awaySelect.innerHTML=ordered().map(t=>`<option value='${t.id}'>${esc(t.name)}</option>`).join('');renderLeagueHonors();$('results').innerHTML=(db.results||[]).map(r=>`<div class="player"><b>${esc(r.home)} ${r.hg} - ${r.ag} ${esc(r.away)}</b><small>${esc(r.date||'')}</small></div>`).join('');const fixtureEl=$('leagueFixtures');if(fixtureEl){const rows=[...(db.fixtures||[])].sort((a,b)=>a.round_number-b.round_number||a.leg-b.leg);fixtureEl.innerHTML=rows.map(f=>{const h=db.teams.find(t=>t.id===f.home_team_id),a=db.teams.find(t=>t.id===f.away_team_id),m=f.match;return `<div class="player"><div><b>J${f.round_number} · ${esc(h?.name||'Equipo')} ${m?.status==='finished'?`${m.home_goals} - ${m.away_goals}`:'vs'} ${esc(a?.name||'Equipo')}</b><small>Vuelta ${f.leg} · ${m?.status==='finished'?'Finalizado':'Pendiente'}</small></div></div>`}).join('')||'<div class="empty">Todavía no hay calendario. Administración puede generarlo cuando estén registrados los equipos.</div>';}const gen=$('generateLeagueScheduleBtn');if(gen)gen.style.display=session?.role==='admin'?'':'none';renderPlayoffs();}
 async function generateLeagueSchedule(){return alert('Los calendarios oficiales se administran desde Competiciones, dentro de cada una de las tres ligas Nexus. El panel antiguo ya no genera calendarios globales.');}
 async function addResult(){return alert('Los resultados oficiales se registran en el panel Partidos de cada DT y requieren la confirmación del equipo contrario.');}
-function canWithdraw(){if(!db.settings.draftStartAt)return true;let cutoff=new Date(db.settings.draftStartAt).getTime()-(Number(db.settings.withdrawHours)||0)*3600000;return Date.now()<cutoff}
+function canWithdraw(){return isMidMarketOpen()}
 function selfWithdraw(){alert('Por seguridad, las bajas deben realizarse desde tu cuenta autenticada. Inicia sesión y utiliza “Retirar inscripción” en tu perfil de jugador.');}
-async function adminRemovePlayer(id){if(session?.role!=='admin')return alert('Solo administración puede eliminar jugadores.');const p=db.players.find(x=>x.id===id);if(!p)return;if(!confirm('¿Retirar la inscripción de '+p.name+' en la temporada actual? La cuenta del jugador no será eliminada.'))return;try{const pick=db.picks.find(x=>x.player===id);if(pick?.id){const undone=await window.nexusSupabase.rpc('nexus_undo_draft_pick',{p_pick_id:pick.id});if(undone.error)throw undone.error;}else if(p.team){const removed=await window.nexusSupabase.from('team_members').delete().eq('profile_id',id).eq('membership_role','player');if(removed.error)throw removed.error;}const seasonId=await nexusGetActiveSeasonId();if(seasonId){const upd=await window.nexusSupabase.from('draft_registrations').update({status:'withdrawn'}).eq('season_id',seasonId).eq('profile_id',id).eq('status','registered');if(upd.error)throw upd.error;}await nexusLoadAdminData();log('Administrador retiró la inscripción de '+p.name);alert('Inscripción retirada en Supabase. La cuenta del jugador se conserva.');}catch(e){alert('No se pudo retirar la inscripción: '+(e.message||e));}}
-function renderWithdrawals(){let deadline=db.settings.draftStartAt?new Date(new Date(db.settings.draftStartAt).getTime()-(Number(db.settings.withdrawHours)||0)*3600000).toLocaleString():'No definido';$('withdrawInfo').textContent='Fecha límite para darse de baja: '+deadline+'. '+(canWithdraw()?'Las bajas voluntarias están abiertas.':'El plazo de bajas voluntarias ha terminado.');$('withdrawRoster').innerHTML=db.players.map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · ${esc(p.psn||'Sin ID')} · ${p.status==='picked'?'Fichado':'Disponible'}</small></div>${session?.role==='admin'?`<button class="btn danger small" onclick="adminRemovePlayer('${p.id}')">Eliminar</button>`:''}</div>`).join('')||'<div class="empty">Sin jugadores inscritos.</div>';$('withdrawHistory').innerHTML=db.withdrawals.map(w=>`<div class="player"><div><b>${esc(w.name)}</b><small>${esc(w.by)}</small></div><small>${esc(w.date)}</small></div>`).join('')||'<div class="empty">Sin bajas registradas.</div>'}
-async function saveSettings(){db.settings.withdrawHours=Math.max(0,Number($('withdrawHours').value)||0);db.settings.draftStartAt=$('draftStartAt').value;db.settings.currentSeason=$('currentSeason').value.trim()||'Temporada 1';db.settings.seasonStart=$('seasonStart').value;db.settings.seasonEnd=$('seasonEnd').value;if(db.settings.seasonStart&&db.settings.seasonEnd&&new Date(db.settings.seasonEnd)<=new Date(db.settings.seasonStart))return alert('El fin de temporada debe ser posterior al inicio.');db.settings.duration=Math.max(10,Number($('duration').value)||60);db.settings.rounds=Math.max(1,Number($('rounds').value)||1);db.settings.mode=$('draftMode').value;db.settings.timeout=$('timeoutMode').value;remaining=db.settings.duration;log('Configuración actualizada');if(session?.role==='admin'){try{const seasonId=await nexusEnsureSeason(db.settings.currentSeason);const payload={season_id:seasonId,withdraw_window_hours:db.settings.withdrawHours,draft_start_at:db.settings.draftStartAt?new Date(db.settings.draftStartAt).toISOString():null,season_start:db.settings.seasonStart?new Date(db.settings.seasonStart).toISOString():null,season_end:db.settings.seasonEnd?new Date(db.settings.seasonEnd).toISOString():null,draft_duration_seconds:db.settings.duration,draft_rounds:db.settings.rounds,draft_mode:db.settings.mode,draft_timeout_mode:db.settings.timeout,draft_started:!!db.started,draft_current_turn:Math.max(0,Number(db.turn)||0),draft_remaining_seconds:Math.max(0,Number(remaining)||0),draft_turn_started_at:new Date().toISOString()};const {error}=await window.nexusSupabase.from('league_settings').upsert(payload,{onConflict:'season_id'});if(error)throw error;nexusStatus('SUPABASE CONECTADO · CONFIGURACIÓN GUARDADA');}catch(e){alert('No se pudo guardar la configuración en Supabase: '+(e.message||e));return;}}save();alert('Configuración guardada en Supabase. La ventana de mitad de temporada se calculará automáticamente y durará 5 días.')}
-function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='draft-pro-respaldo.json';a.click();URL.revokeObjectURL(a.href)}
+async function adminRemovePlayer(id){if(session?.role!=='admin')return alert('Solo administración puede modificar plantillas.');const p=db.players.find(x=>x.id===id);if(!p||!p.team)return alert('Este jugador no pertenece actualmente a un equipo.');if(!confirm('¿Retirar a '+p.name+' de su equipo? Su cuenta y su historial se conservarán.'))return;try{const removed=await window.nexusSupabase.from('team_members').delete().eq('profile_id',id).eq('membership_role','player');if(removed.error)throw removed.error;await nexusLoadAdminData();log('Administrador retiró a '+p.name+' de su plantilla');alert('Jugador retirado de la plantilla. Su cuenta se conserva.');}catch(e){alert('No se pudo modificar la plantilla: '+(e.message||e));}}
+function renderWithdrawals(){const marketOpen=isMidMarketOpen();$('withdrawInfo').textContent=marketOpen?'Mercado oficial de mitad de temporada abierto. Las salidas de plantilla se tramitan mediante el mercado.':'Mercado oficial de mitad de temporada cerrado. Las salidas de plantilla no están disponibles.';$('withdrawRoster').innerHTML=db.players.map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · ${esc(p.psn||'Sin ID')} · ${p.status==='picked'?'En plantilla':'Disponible'}</small></div>${session?.role==='admin'&&p.team?`<button class="btn danger small" onclick="adminRemovePlayer('${p.id}')">Retirar de plantilla</button>`:''}</div>`).join('')||'<div class="empty">Sin jugadores inscritos.</div>';$('withdrawHistory').innerHTML=db.withdrawals.map(w=>`<div class="player"><div><b>${esc(w.name)}</b><small>${esc(w.by)}</small></div><small>${esc(w.date)}</small></div>`).join('')||'<div class="empty">Sin bajas registradas.</div>'}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nexus-pro-respaldo.json';a.click();URL.revokeObjectURL(a.href)}
 function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{db=JSON.parse(r.result);remaining=db.settings.duration||60;save();alert('Copia local importada en este navegador. No se han modificado los registros de Supabase.')}catch{alert('Archivo no válido.')}};r.readAsText(f)}
-function clearAll(){if(session?.role!=='admin')return alert('Solo administración puede limpiar la caché local.');if(!confirm('Esto solo borrará la copia local de este navegador. Los datos de Supabase NO se borrarán. ¿Continuar?'))return;clearInterval(ticker);localStorage.removeItem('draftpro_v1');location.reload()}
+function clearAll(){if(session?.role!=='admin')return alert('Solo administración puede limpiar la caché local.');if(!confirm('Esto solo borrará la copia local de este navegador. Los datos de Supabase NO se borrarán. ¿Continuar?'))return;clearInterval(ticker);localStorage.removeItem(NEXUS_STORAGE_KEY);location.reload()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderPublicRecent(){const el=$('publicRecent');if(!el)return;$('publicRecent').innerHTML=[...db.players].filter(p=>p.source==='public').slice(-8).reverse().map(p=>`<div class="player"><div><b>${esc(p.name)}</b><small>${p.pos} · ${esc(p.psn||'')}</small></div><span class="pill">${p.status==='available'?'Disponible':p.status==='picked'?'Fichado':'Agente libre'}</span></div>`).join('')||'<div class="empty">Todavía no hay inscripciones.</div>'}
 function renderAll(){
@@ -1265,7 +1234,7 @@ function renderAll(){
 // No fuerza una sesión de jugador ni entra al Centro de operaciones.
 session = {role:'visitor', user:'Visitante'};
 playerSessionId = null;
-localStorage.setItem('draftpro_v1', JSON.stringify(db));
+localStorage.setItem(NEXUS_STORAGE_KEY, JSON.stringify(db));
 $('loginGate').style.display='none';
 $('appShell').classList.remove('hidden');
 document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='inicio'));
