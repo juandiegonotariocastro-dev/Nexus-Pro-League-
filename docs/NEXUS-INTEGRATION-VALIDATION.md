@@ -29,6 +29,8 @@ PR: #8 (permanece abierto y en borrador)
 | Inscripciones | DT no puede insertar directamente una inscripción en una Liga oficial; operación reservada a administración | Correcto |
 | Newsroom | Administración puede publicar; visitante ve publicaciones publicadas, no las privadas; jugador no puede publicar | Correcto |
 | Seguir jugador | Inserción/eliminación desde la propia cuenta; auto-seguimiento e inserción a nombre de otra cuenta rechazados | Correcto |
+| Scouting | DT puede solicitar perfiles activos; el jugador destinatario puede aceptar/rechazar solo una solicitud pendiente; no puede cambiar equipo, solicitante ni mensaje; perfiles pausados no admiten nuevas solicitudes | Correcto |
+| Notificaciones | El usuario puede marcar las propias como leídas, pero no alterar título, cuerpo, destino ni tipo | Correcto |
 | Perfil | La cuenta puede modificar su propia nacionalidad; no puede modificar el perfil de otra persona | Correcto |
 | Evidencias | Bucket privado de 15 MB con MIME permitido; carga limitada a DT participante; adjunto debe corresponder al usuario/partido y existir en Storage | Correcto en pruebas de política y metadatos |
 
@@ -40,6 +42,7 @@ PR: #8 (permanece abierto y en borrador)
 4. La política de Storage limita las cargas de evidencia a DT participantes y permite limpiar cargas huérfanas sin borrar archivos ya adjuntos.
 5. La rutina que adjunta evidencias comprueba que el archivo exista en el bucket privado, pertenezca al usuario y corresponda al partido y al reporte aún pendiente.
 6. Se eliminaron restos de estado/copy de membresías de pago en la interfaz.
+7. Se restringieron las respuestas de Scouting a cambios de estado permitidos y se protegió el contenido de las notificaciones frente a ediciones del destinatario.
 
 ## Pendiente de validación integral
 
