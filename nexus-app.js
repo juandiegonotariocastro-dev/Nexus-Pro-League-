@@ -714,20 +714,30 @@ function show(id){
         const headerBottom=header?.getBoundingClientRect().bottom||0;
         const desiredTop=headerBottom+12;
         const align=()=>{
-          // The navigation drawer locks body scrolling. Always release that lock
-          // before moving the selected section into the visible mobile viewport.
+          // Close the drawer's scroll lock, then move whichever ancestor actually
+          // owns scrolling. Some mobile layouts scroll the document; others scroll
+          // an inner shell, so do not assume a single fixed scroll container.
           document.body.style.overflow='';
-          let delta=activeView.getBoundingClientRect().top-desiredTop;
-          if(Math.abs(delta)>2){
-            const root=document.scrollingElement;
-            if(root)root.scrollTop=Math.max(0,root.scrollTop+delta);
-            window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
-            delta=activeView.getBoundingClientRect().top-desiredTop;
-            if(Math.abs(delta)>2&&main&&main.scrollHeight>main.clientHeight){
-              main.scrollTop=Math.max(0,main.scrollTop+delta);
+          document.documentElement.style.overflow='';
+          for(let attempt=0;attempt<4;attempt++){
+            const delta=activeView.getBoundingClientRect().top-desiredTop;
+            if(Math.abs(delta)<=2)break;
+            let moved=false;
+            for(let node=activeView.parentElement;node&&node!==document.body;node=node.parentElement){
+              const style=getComputedStyle(node);
+              const canScroll=node.scrollHeight>node.clientHeight+1&&/(auto|scroll|overlay)/.test(style.overflowY);
+              if(canScroll){
+                const before=node.scrollTop;
+                node.scrollTop=Math.max(0,before+delta);
+                if(node.scrollTop!==before){moved=true;break;}
+              }
             }
-            delta=activeView.getBoundingClientRect().top-desiredTop;
-            if(Math.abs(delta)>36)activeView.scrollIntoView({block:'start',behavior:'instant'});
+            if(!moved){
+              const root=document.scrollingElement||document.documentElement;
+              const before=root.scrollTop;
+              root.scrollTop=Math.max(0,before+delta);
+              if(root.scrollTop===before)window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
+            }
           }
         };
         activeView.style.scrollMarginTop=`${Math.ceil(desiredTop)}px`;
