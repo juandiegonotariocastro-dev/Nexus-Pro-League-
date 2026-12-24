@@ -595,7 +595,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div class="nav-group" data-group="compete"><span class="nav-group-label">COMPETIR</span>
 <button class="active" data-view="inicio">Inicio</button>
 <button data-view="competiciones">Competiciones</button>
-<button data-view="relampagos">Torneos Nexus</button>
+<button data-view="relampagos">Relámpagos</button>
 </div>
 <div class="nav-group" data-group="community"><span class="nav-group-label">COMPETICIÓN</span>
 <button data-view="jugadores">Jugadores</button>
@@ -936,7 +936,25 @@ body.npl-theme-christmas #appShell #nav button.active{background:linear-gradient
 #appShell .nexus-mex{--league-accent:#42d4ad;background:radial-gradient(ellipse at 50% 0,rgba(23,148,111,.17),transparent 58%),linear-gradient(155deg,#102b32,#081722)}
 #appShell .nexus-premier{--league-accent:#d8b46a;background:radial-gradient(ellipse at 50% 0,rgba(190,148,62,.18),transparent 58%),linear-gradient(155deg,#302515,#111827)}
 #appShell .nexus-world{--league-accent:#76baff;background:radial-gradient(ellipse at 50% 0,rgba(55,132,220,.2),transparent 58%),linear-gradient(155deg,#142a4b,#081321)}
-@media(max-width:820px){#appShell .nexus-league-grid{grid-template-columns:1fr;gap:13px}#appShell .nexus-league-card{min-height:0;padding:20px}}
+@media(max-width:820px){
+ #appShell .nexus-season-banner{display:none!important}
+ #appShell .nexus-league-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+ #appShell .nexus-league-card{min-width:0;min-height:0;padding:14px 10px 12px;border-radius:14px}
+ #appShell .nexus-league-emblem{width:68px;height:78px;margin:0 auto 9px}
+ #appShell .nexus-league-card .eyebrow{font-size:9px;letter-spacing:.7px}
+ #appShell .nexus-league-card h2{font-size:14px;line-height:1.2;margin:6px 0}
+ #appShell .nexus-league-card p{font-size:11px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+ #appShell .nexus-league-tag{margin:8px auto 0;padding:4px 8px;font-size:9px;letter-spacing:1px}
+}
+@media(max-width:480px){
+ #appShell .nexus-league-grid{gap:7px}
+ #appShell .nexus-league-card{padding:11px 7px 10px}
+ #appShell .nexus-league-emblem{width:52px;height:60px;margin-bottom:7px}
+ #appShell .nexus-league-card .eyebrow{font-size:8px;letter-spacing:.4px}
+ #appShell .nexus-league-card h2{font-size:12px}
+ #appShell .nexus-league-card p{font-size:10px;line-height:1.3;-webkit-line-clamp:3}
+ #appShell .nexus-league-tag{font-size:8px;padding:3px 6px}
+}
 </style><style id="npl-womens-world-cup-2027-theme">
 /* Tema especial del Mundial Femenil 2027; se activa desde el calendario oficial. */
 body.npl-theme-womens-world-cup{

@@ -76,9 +76,11 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('shows the Google sign-in button in the initial login modal', async ({ page }) => {
+  test('shows Google sign-in only for administrator access', async ({ page }) => {
     await page.locator('#nexusHeaderLogin').click();
     await expect(page.locator('#loginGate')).toBeVisible();
+    await expect(page.locator('#nexusGoogleAccess')).toBeHidden();
+    await page.locator('#accessType').selectOption('admin');
     await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
   });
@@ -187,7 +189,9 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#nexusModulesNav')).toBeVisible();
     await expect(page.locator('#nexusAdminNav')).toBeHidden();
     await expect(page.locator('#nav button[data-view="bajas"]:visible').first()).toBeVisible();
-    await expect(page.locator('#nav button[data-view="relampagos"]:visible')).toHaveCount(0);
+    await expect(page.locator('#nav button[data-view="relampagos"]:visible')).toHaveCount(1);
+    expect(await page.evaluate(() => show('relampagos'))).toBe(true);
+    await expect(page.locator('#relampagos')).toHaveClass(/active/);
     await expect(page.locator('#nav button[data-view="jugadores"]:visible')).toHaveCount(0);
   });
 
