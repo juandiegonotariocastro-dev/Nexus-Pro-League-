@@ -160,6 +160,12 @@ begin
   end if;
 
   if p_approve then
+    -- Serialize concurrent moves for the same player, even when destinations differ.
+    perform 1
+    from public.profiles
+    where id = v.player_id
+    for update;
+
     if v.from_team_id is not null and not exists (
       select 1
       from public.team_members tm
