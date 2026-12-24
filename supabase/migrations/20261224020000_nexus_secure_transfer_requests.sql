@@ -44,7 +44,7 @@ with check (
         exists (
           select 1
           from public.league_settings ls
-          where ls.season_id = season_id
+          where ls.season_id = league_transfers.season_id
             and ls.season_start is not null
             and ls.season_end is not null
             and ls.season_end > ls.season_start
