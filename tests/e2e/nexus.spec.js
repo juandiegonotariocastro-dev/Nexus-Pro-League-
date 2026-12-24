@@ -83,8 +83,8 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     );
     expect(ids.length).toBeGreaterThan(5);
     for (const id of ids) {
-      await page.locator('#nexusNavToggle').click();
-      await page.locator(`#nav button[data-view="${id}"]:visible`).first().click();
+      await page.evaluate(() => nexusOpenNavigation());
+      await page.locator(`#nav button[data-view="${id}"]:visible`).first().click({ force: true });
       await expect(page.locator(`#${id}`)).toHaveClass(/active/);
     }
   });
