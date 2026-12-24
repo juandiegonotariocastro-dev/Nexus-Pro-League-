@@ -57,7 +57,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
     await page.locator('#nexusNavToggle').click();
-    await page.locator('#nav button[data-view="competiciones"]').click();
+    await page.locator('#nav button[data-view="competiciones"]').first().click();
     await expect(page.locator('#competiciones')).toHaveClass(/active/);
     await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
     expect(pageErrors).toEqual([]);
@@ -94,15 +94,15 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('hides admin-only controls from non-admin roles', async ({ page }) => {
     await page.evaluate(() => {
-      window.eval("session = { role: 'visitor' }");
-      window.eval("renderMarket()");
-      window.eval("renderLeague()");
-      window.eval("renderRelampagos()");
+      session = { role: 'visitor' };
+      renderMarket();
+      renderLeague();
+      renderRelampagos();
     });
     await expect(page.locator('#marketAdminSettings')).toBeHidden();
     await expect(page.locator('#leagueAdminTools')).toBeHidden();
     await expect(page.locator('#relampAdminCreate')).toBeHidden();
-    await page.evaluate(() => window.eval("session = { role: 'admin' }; renderMarket(); renderLeague(); renderRelampagos();"));
+    await page.evaluate(() => { session = { role: 'admin' }; renderMarket(); renderLeague(); renderRelampagos(); });
     await expect(page.locator('#marketAdminSettings')).toBeVisible();
     await expect(page.locator('#leagueAdminTools')).toBeVisible();
     await expect(page.locator('#relampAdminCreate')).toBeVisible();
@@ -121,7 +121,12 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     test(`${path} has one H1, canonical and description`, async ({ page }) => {
       await page.goto(`/${path}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('h1')).toHaveCount(1);
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(path.replace('.html', '$')));
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(path.replace('.', '\\.') + ');
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
+    });
+  }
+});
+));
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
     });
   }
