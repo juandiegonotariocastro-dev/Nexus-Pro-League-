@@ -22,7 +22,7 @@ let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
 function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[],logo:row.badge_url||'',createdBy:row.created_by||null,approvalStatus:row.approval_status||'approved',order:index+1,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}
-function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
+function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',residenceCity:row.residence_city||'',residenceState:row.residence_state||'',residenceCountry:row.residence_country||'',timezone:row.timezone||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
 async function nexusLoadPublicData(){
   try{
     const [teamsRes,seasonsRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes]=await Promise.all([
@@ -698,11 +698,35 @@ nexusRefreshNavGroups();
 document.querySelectorAll('#nav button[data-view]').forEach(b=>{
   if(b.dataset.view==='inicio')b.setAttribute('aria-current','page');
 });
-function nexusUpdateMexicoClock(){
-  const el=$('nexusMexicoClock');if(!el)return;
-  try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
-  catch(e){el.textContent='--:--:--';console.warn('No se pudo actualizar el reloj de CDMX:',e);}
+function nexusResidenceSettings(){try{return JSON.parse(localStorage.getItem('nexus_visitor_residence_v1')||'null')||{};}catch(_){return{};}}
+function nexusCurrentResidence(){
+  const player=db.players.find(p=>p.id===playerSessionId);
+  if(player&&player.residenceCity)return{city:player.residenceCity,state:player.residenceState,country:player.residenceCountry,timezone:player.timezone||'UTC',signed:true};
+  const v=nexusResidenceSettings();
+  return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:false};
 }
+function nexusUpdateMexicoClock(){
+  const el=$('nexusMexicoClock'),loc=$('nexusClockLocation');if(!el)return;
+  const residence=nexusCurrentResidence();
+  const cityLabel=[residence.city,residence.state,residence.country].filter(Boolean).join(', ')||'CIUDAD POR CONFIGURAR';
+  if(loc)loc.textContent=cityLabel.toUpperCase();
+  try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:residence.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
+  catch(e){el.textContent='--:--:--';console.warn('No se pudo actualizar el reloj de residencia:',e);}
+}
+async function nexusEditResidence(){
+  const current=nexusCurrentResidence();
+  if(current.signed){show('perfilJugador');document.getElementById('nexusProfileEdit')?.removeAttribute('hidden');document.getElementById('myPlayerCity')?.focus();return;}
+  const place=window.prompt('Escribe tu ciudad, estado y país (ej. Villahermosa, Tabasco, México):',[current.city,current.state,current.country].filter(Boolean).join(', '));
+  if(place===null)return;
+  const parts=place.split(',').map(x=>x.trim()).filter(Boolean);
+  if(parts.length<3)return alert('Indica ciudad, estado y país para mostrar tu ubicación correctamente.');
+  const zone=window.prompt('Zona horaria IANA de tu ciudad (ej. America/Mexico_City):',current.timezone);
+  if(zone===null)return;
+  try{new Intl.DateTimeFormat('es-MX',{timeZone:zone});}catch(_){return alert('Zona horaria no válida.');}
+  try{localStorage.setItem('nexus_visitor_residence_v1',JSON.stringify({city:parts[0],state:parts[1],country:parts.slice(2).join(', '),timezone:zone}));}catch(_){}
+  nexusUpdateMexicoClock();
+}
+document.getElementById('nexusClockLocationEdit')?.addEventListener('click',nexusEditResidence);
 nexusUpdateMexicoClock();
 setInterval(nexusUpdateMexicoClock,1000);
 setInterval(()=>{if($('marketStatus'))$('marketStatus').textContent=marketStatusText();},30000);
@@ -727,11 +751,14 @@ async function registerPlayerAccount(){
   if(!name||!email||!pass||!pass2)return alert('Completa gamertag, correo y contraseña.');
   if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
   if(pass!==pass2)return alert('Las contraseñas no coinciden.');
-  const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null};
+  const residenceCity=$('playerRegCity').value.trim(),residenceState=$('playerRegState').value.trim(),residenceCountry=$('playerRegCountry').value.trim(),timezone=$('playerRegTimezone').value.trim();
+  if(!residenceCity||!residenceState||!residenceCountry||!timezone)return alert('Completa ciudad, estado, país y zona horaria de residencia.');
+  try{new Intl.DateTimeFormat('es-MX',{timeZone:timezone});}catch(_){return alert('La zona horaria no es válida. Usa una zona IANA, por ejemplo America/Mexico_City.');}
+  const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null,residence_city:residenceCity,residence_state:residenceState,residence_country:residenceCountry,timezone};
   const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata}});
   if(error)return alert('No se pudo crear la cuenta: '+error.message);
   if(data.session&&data.user){
-    const profile={id:data.user.id,gamertag:name,ea_id:eaId||null,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
+    const profile={id:data.user.id,gamertag:name,ea_id:eaId||null,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,residence_city:metadata.residence_city,residence_state:metadata.residence_state,residence_country:metadata.residence_country,timezone:metadata.timezone,role:'player',coach_approved:false};
     const saved=await window.nexusSupabase.from('profiles').upsert(profile,{onConflict:'id'}).select('*').single();
     if(saved.error)return alert('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
         const player=nexusMapPlayer(saved.data);await nexusSyncPlayerMembership(saved.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session={role:'player',user:player.name};
@@ -752,7 +779,7 @@ async function loginPlayerAccount(){
   if(!result.data){
     const meta=data.user.user_metadata||{};
     if(!meta.gamertag)return alert('Tu cuenta no tiene un gamertag registrado. Contacta con administración.');
-    result=await window.nexusSupabase.from('profiles').insert({id:data.user.id,gamertag:meta.gamertag,ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,role:'player',coach_approved:false}).select('*').single();
+    result=await window.nexusSupabase.from('profiles').insert({id:data.user.id,gamertag:meta.gamertag,ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,residence_city:meta.residence_city||null,residence_state:meta.residence_state||null,residence_country:meta.residence_country||null,timezone:meta.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',role:'player',coach_approved:false}).select('*').single();
     if(result.error)return alert('No se pudo completar tu perfil: '+result.error.message);
   }
     const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
@@ -866,7 +893,7 @@ function renderPlayerProfile(){
   <section class="nexus-player-hero">
     <div class="nexus-player-identity">
       <div class="nexus-player-photo-wrap"><img class="nexus-player-photo" src="${esc(p.avatarUrl||'')}" alt="Foto de ${esc(p.name)}" onerror="this.style.display='none'"><span class="nexus-player-photo-fallback" ${p.avatarUrl?'hidden':''}>⚽</span><label class="nexus-photo-edit" for="playerAvatarFile" title="Cambiar foto">✎</label><input id="playerAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="uploadPlayerAvatar()"></div>
-      <div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER CARD · ${esc(p.pos)} ${p.num!=='—'?'· #'+esc(p.num):''}</div><h2>${esc(p.name)}</h2><div class="nexus-player-meta"><span>${nexusCountryFlag(p.nationality)} ${esc(p.nationality||'Nacionalidad por definir')}</span><span>🎮 ${esc(p.platform||'Clubes Pro')}</span><span>🛡️ ${esc(teamName)}</span></div><div class="nexus-player-badges"><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible'}</span></div></div>
+      <div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER CARD · ${esc(p.pos)} ${p.num!=='—'?'· #'+esc(p.num):''}</div><h2>${esc(p.name)}</h2><div class="nexus-player-meta"><span>${nexusCountryFlag(p.nationality)} ${esc(p.nationality||'Nacionalidad por definir')}</span><span>📍 ${esc([p.residenceCity,p.residenceState,p.residenceCountry].filter(Boolean).join(', ')||'Residencia por definir')}</span><span>🎮 ${esc(p.platform||'Clubes Pro')}</span><span>🛡️ ${esc(teamName)}</span></div><div class="nexus-player-badges"><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible'}</span></div></div>
     </div>
     <button class="btn small nexus-edit-toggle" type="button" onclick="nexusToggleProfileEdit()">Editar perfil</button>
   </section>
@@ -892,6 +919,10 @@ function renderPlayerProfile(){
     <div class="formgrid">
       <div class="wide"><label>Gamertag</label><input id="myPlayerName" value="${esc(p.name)}" maxlength="60"></div>
       <div class="wide"><label>Nacionalidad (país)</label><input id="myPlayerNationality" value="${esc(p.nationality||'')}" maxlength="80" placeholder="Ej. México"></div>
+      <div><label>Ciudad de residencia</label><input id="myPlayerCity" value="${esc(p.residenceCity||'')}" maxlength="100" placeholder="Ej. Villahermosa"></div>
+      <div><label>Estado / provincia</label><input id="myPlayerState" value="${esc(p.residenceState||'')}" maxlength="100" placeholder="Ej. Tabasco"></div>
+      <div><label>País de residencia</label><input id="myPlayerCountry" value="${esc(p.residenceCountry||'')}" maxlength="100" placeholder="Ej. México"></div>
+      <div><label>Zona horaria IANA</label><input id="myPlayerTimezone" value="${esc(p.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC')}" maxlength="80" placeholder="America/Mexico_City"></div>
       <div><label>Plataforma</label><select id="myPlayerPlatform"><option ${(p.platform||'Xbox')==='Xbox'?'selected':''}>Xbox</option><option ${p.platform==='PlayStation'?'selected':''}>PlayStation</option><option ${p.platform==='PC'?'selected':''}>PC</option></select></div>
       <div><label>ID de jugador / EA ID</label><input id="myPlayerId" value="${esc(p.psn||'')}"></div>
       <div><label>Posición principal</label><select id="myPlayerPos">${['PO','DFC','LI','LD','MCD','MC','MCO','MI','MD','DC'].map(v=>'<option '+(p.pos===v?'selected':'')+'>'+v+'</option>').join('')}</select></div>
@@ -937,6 +968,9 @@ async function savePlayerProfile(){
   const p=db.players.find(x=>x.id===playerSessionId);if(!p)return;
   const name=$('myPlayerName').value.trim(),psn=$('myPlayerId').value.trim();
   const nationality=$('myPlayerNationality').value.trim(),platform=$('myPlayerPlatform').value;
+  const residenceCity=$('myPlayerCity').value.trim(),residenceState=$('myPlayerState').value.trim(),residenceCountry=$('myPlayerCountry').value.trim(),timezone=$('myPlayerTimezone').value.trim();
+  if(!residenceCity||!residenceState||!residenceCountry||!timezone)return alert('Completa ciudad, estado, país y zona horaria de residencia.');
+  try{new Intl.DateTimeFormat('es-MX',{timeZone:timezone});}catch(_){return alert('La zona horaria no es válida. Usa una zona IANA, por ejemplo America/Mexico_City.');}
   const primary=$('myPlayerPos').value,secondary=$('myPlayerSec').value;
   const rawNumber=$('myPlayerNum').value.trim();
   const jerseyNumber=rawNumber===''?null:Number(rawNumber);
@@ -949,6 +983,10 @@ async function savePlayerProfile(){
       gamertag:name,
       ea_id:psn||null,
       nationality:nationality||null,
+      residence_city:residenceCity,
+      residence_state:residenceState,
+      residence_country:residenceCountry,
+      timezone,
       platform:platform||'Xbox',
       primary_position:primary,
       secondary_position:secondary||null,
@@ -956,7 +994,7 @@ async function savePlayerProfile(){
     }).eq('id',p.id).select('id').maybeSingle();
     if(saved.error)throw saved.error;
     if(!saved.data)throw new Error('No se pudo guardar el perfil. Verifica que sigues conectado con tu cuenta.');
-    p.name=name;p.psn=psn;p.nationality=nationality;p.platform=platform;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
+    p.name=name;p.psn=psn;p.nationality=nationality;p.residenceCity=residenceCity;p.residenceState=residenceState;p.residenceCountry=residenceCountry;p.timezone=timezone;p.platform=platform;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
     if(session&&['player','dt'].includes(session.role))session.user=name;
     log('Perfil actualizado en Supabase: '+name);save();renderPlayerProfile();
     if(session?.role==='dt')renderMyTeam();
