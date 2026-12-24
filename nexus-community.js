@@ -2,6 +2,7 @@
 (function(){
   const viewIds=['scouting','noticias','transmisiones','prensa'];
   const $=id=>document.getElementById(id);
+  const supabase=window.nexusSupabase;
   const state={profiles:[],requests:[],media:[],announcements:[],competitions:[],directory:[],teams:[],userId:null,ownProfile:null,loaded:false,busy:false};
   const eh=value=>typeof esc==='function'?esc(String(value??'')):String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const dateLabel=value=>{if(!value)return'Fecha por confirmar';const d=new Date(value);return Number.isNaN(d.getTime())?'Fecha por confirmar':d.toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});};
