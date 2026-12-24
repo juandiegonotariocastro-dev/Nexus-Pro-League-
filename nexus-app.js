@@ -513,20 +513,37 @@ async function submitDTMatchReport(matchId){
  const gf=Number($('mr-for-'+matchId)?.value),ga=Number($('mr-against-'+matchId)?.value);
  if(!Number.isInteger(gf)||!Number.isInteger(ga)||gf<0||ga<0)return alert('Marcador inválido.');
  const stats=db.players.filter(p=>p.team===session.team).map(p=>{const kind=$('ml-slot-'+matchId+'-'+p.id)?.value||'none';if(kind==='none'||!$('ml-played-'+matchId+'-'+p.id)?.checked)return null;return{player_id:p.id,goals:Number($('ml-goals-'+matchId+'-'+p.id)?.value)||0,assists:Number($('ml-assists-'+matchId+'-'+p.id)?.value)||0,red_cards:Number($('ml-red-'+matchId+'-'+p.id)?.value)||0,mvp:!!$('ml-mvp-'+matchId+'-'+p.id)?.checked};}).filter(Boolean);
- try{const r=await window.nexusSupabase.rpc('nexus_submit_team_match_report',{p_match_id:matchId,p_goals_for:gf,p_goals_against:ga,p_player_stats:stats});if(r.error)throw r.error;
  const input=$('mr-files-'+matchId),files=Array.from(input?.files||[]);
- if(files.length>8)throw new Error('Puedes adjuntar hasta 8 evidencias.');
- const evidence=[];
+ if(files.length>8)return alert('Puedes adjuntar hasta 8 evidencias.');
  for(const file of files){
-  if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)||file.size>15*1024*1024)throw new Error('Archivo no permitido o mayor de 15 MB: '+file.name);
-  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-  const path=playerSessionId+'/'+matchId+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
-  const up=await window.nexusSupabase.storage.from('match-evidence').upload(path,file,{contentType:file.type,upsert:false});
-  if(up.error)throw up.error;
-  evidence.push({path,name:file.name,type:file.type,size:file.size});
+  if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)||file.size>15*1024*1024)return alert('Archivo no permitido o mayor de 15 MB: '+file.name);
  }
- if(evidence.length){const attached=await window.nexusSupabase.rpc('nexus_attach_match_evidence',{p_match_id:matchId,p_files:evidence});if(attached.error)throw attached.error;}
- alert('Reporte enviado'+(evidence.length?' con '+evidence.length+' evidencias':'')+'. Falta la revisión y confirmación del DT rival.');await renderDTMatchReports();}catch(e){alert('No se pudo enviar el reporte: '+(e.message||e));}
+ const uploadedPaths=[],evidence=[];
+ try{
+  for(const file of files){
+   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+   const path=playerSessionId+'/'+matchId+'/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;
+   const up=await window.nexusSupabase.storage.from('match-evidence').upload(path,file,{contentType:file.type,upsert:false});
+   if(up.error)throw up.error;
+   uploadedPaths.push(path);
+   evidence.push({path,name:file.name,type:file.type,size:file.size});
+  }
+  const r=await window.nexusSupabase.rpc('nexus_submit_team_match_report',{p_match_id:matchId,p_goals_for:gf,p_goals_against:ga,p_player_stats:stats});
+  if(r.error)throw r.error;
+  if(evidence.length){
+   const attached=await window.nexusSupabase.rpc('nexus_attach_match_evidence',{p_match_id:matchId,p_files:evidence});
+   if(attached.error){
+    await window.nexusSupabase.storage.from('match-evidence').remove(uploadedPaths);
+    alert('El reporte se guardó, pero no se pudieron adjuntar las evidencias: '+(attached.error.message||attached.error));
+    await renderDTMatchReports();return;
+   }
+  }
+  alert('Reporte enviado'+(evidence.length?' con '+evidence.length+' evidencias':'')+'. Falta la revisión y confirmación del DT rival.');
+  await renderDTMatchReports();
+ }catch(e){
+  if(uploadedPaths.length)await window.nexusSupabase.storage.from('match-evidence').remove(uploadedPaths);
+  alert('No se pudo enviar el reporte: '+(e.message||e));
+ }
 }
 async function confirmDTMatchReport(matchId){
  if(session?.role!=='dt'||!session.team)return alert('Solo el DT rival puede confirmar.');
