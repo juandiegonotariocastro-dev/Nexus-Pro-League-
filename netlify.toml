@@ -1,0 +1,5 @@
+[build]
+  publish = "."
+
+# NEXUS is a static single-page application served from the repository root.
+# Keep the root HTML and its sibling JavaScript modules in the deploy artifact.
