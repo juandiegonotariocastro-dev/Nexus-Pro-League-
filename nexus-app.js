@@ -699,16 +699,28 @@ document.querySelectorAll('#nav button[data-view]').forEach(b=>{
   if(b.dataset.view==='inicio')b.setAttribute('aria-current','page');
 });
 function nexusResidenceSettings(){try{return JSON.parse(localStorage.getItem('nexus_visitor_residence_v1')||'null')||{};}catch(_){return{};}}
+function nexusSuggestTimezone(city='',state='',country=''){
+  const c=(country||'').trim().toLowerCase(),st=(state||'').trim().toLowerCase(),ct=(city||'').trim().toLowerCase();
+  if(c==='méxico'||c==='mexico'||c==='mx'){
+    if(/quintana roo/.test(st))return 'America/Cancun';
+    if(/baja california$/.test(st)||/tijuana|mexicali|ensenada/.test(ct))return 'America/Tijuana';
+    if(/baja california sur|sonora/.test(st)||/la paz|los cabos|hermosillo/.test(ct))return 'America/Hermosillo';
+    if(/chihuahua/.test(st)||/chihuahua|juarez|ciudad juarez/.test(ct))return 'America/Chihuahua';
+    if(/sinaloa|nayarit/.test(st)||/culiacan|mazatlan|tepic/.test(ct))return 'America/Mazatlan';
+    return 'America/Mexico_City';
+  }
+  return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+}
 function nexusCurrentResidence(){
   const player=db.players.find(p=>p.id===playerSessionId);
   const v=nexusResidenceSettings();
-  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||v.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:true};
-  return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:false};
+  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||nexusSuggestTimezone(player.residenceCity,player.residenceState,player.residenceCountry),signed:true};
+  return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||nexusSuggestTimezone(v.city,v.state,v.country),signed:false};
 }
 function nexusUpdateMexicoClock(){
   const el=$('nexusMexicoClock'),loc=$('nexusClockLocation');if(!el)return;
   const residence=nexusCurrentResidence();
-  const cityLabel=[residence.city,residence.state,residence.country].filter(Boolean).join(', ')||'CIUDAD POR CONFIGURAR';
+  const cityLabel=[residence.city,residence.state,residence.country].filter(Boolean).join(', ')||'CONFIGURA TU CIUDAD';
   if(loc)loc.textContent=cityLabel.toUpperCase();
   try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:residence.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
   catch(e){el.textContent='--:--:--';console.warn('No se pudo actualizar el reloj de residencia:',e);}
@@ -716,19 +728,26 @@ function nexusUpdateMexicoClock(){
 async function nexusEditResidence(){
   const current=nexusCurrentResidence();
   if(current.signed){show('perfilJugador');document.getElementById('nexusProfileEdit')?.removeAttribute('hidden');document.getElementById('myPlayerCity')?.focus();return;}
-  const place=window.prompt('Escribe tu ciudad, estado y país (ej. Villahermosa, Tabasco, México):',[current.city,current.state,current.country].filter(Boolean).join(', '));
+  const place=window.prompt('Indica tu ciudad, estado y país (ej. Villahermosa, Tabasco, México):',[current.city,current.state,current.country].filter(Boolean).join(', '));
   if(place===null)return;
   const parts=place.split(',').map(x=>x.trim()).filter(Boolean);
-  if(parts.length<3)return alert('Indica ciudad, estado y país para mostrar tu ubicación correctamente.');
-  const zone=window.prompt('Zona horaria IANA de tu ciudad (ej. America/Mexico_City):',current.timezone);
+  if(parts.length<3)return alert('Indica ciudad, estado y país para configurar tu reloj.');
+  const suggested=nexusSuggestTimezone(parts[0],parts[1],parts.slice(2).join(', '));
+  const zone=window.prompt('Confirma la zona horaria IANA de tu ciudad. Para Villahermosa, Tabasco usa America/Mexico_City:',current.timezone||suggested);
   if(zone===null)return;
-  try{new Intl.DateTimeFormat('es-MX',{timeZone:zone});}catch(_){return alert('Zona horaria no válida.');}
+  try{new Intl.DateTimeFormat('es-MX',{timeZone:zone});}catch(_){return alert('Zona horaria no válida. Ejemplo: America/Mexico_City.');}
   try{localStorage.setItem('nexus_visitor_residence_v1',JSON.stringify({city:parts[0],state:parts[1],country:parts.slice(2).join(', '),timezone:zone}));}catch(_){}
   nexusUpdateMexicoClock();
 }
 document.getElementById('nexusClockLocationEdit')?.addEventListener('click',nexusEditResidence);
 const registrationTimezone=document.getElementById('playerRegTimezone');
-if(registrationTimezone&&!registrationTimezone.value)registrationTimezone.value=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+const registrationResidenceFields=['playerRegCity','playerRegState','playerRegCountry'].map(id=>document.getElementById(id)).filter(Boolean);
+function nexusUpdateRegistrationTimezone(){
+  const suggested=nexusSuggestTimezone(document.getElementById('playerRegCity')?.value,document.getElementById('playerRegState')?.value,document.getElementById('playerRegCountry')?.value);
+  if(registrationTimezone&&(!registrationTimezone.value||registrationTimezone.dataset.auto==='true')){registrationTimezone.value=suggested;registrationTimezone.dataset.auto='true';}
+}
+registrationResidenceFields.forEach(field=>field.addEventListener('change',nexusUpdateRegistrationTimezone));
+if(registrationTimezone){registrationTimezone.addEventListener('input',()=>{registrationTimezone.dataset.auto='false';});nexusUpdateRegistrationTimezone();}
 nexusUpdateMexicoClock();
 setInterval(nexusUpdateMexicoClock,1000);
 setInterval(()=>{if($('marketStatus'))$('marketStatus').textContent=marketStatusText();},30000);
@@ -999,6 +1018,7 @@ async function savePlayerProfile(){
     if(!saved.data)throw new Error('No se pudo guardar el perfil. Verifica que sigues conectado con tu cuenta.');
     p.name=name;p.psn=psn;p.nationality=nationality;p.residenceCity=residenceCity;p.residenceState=residenceState;p.residenceCountry=residenceCountry;p.timezone=timezone;p.platform=platform;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
     if(session&&['player','dt'].includes(session.role))session.user=name;
+    nexusUpdateMexicoClock();
     log('Perfil actualizado en Supabase: '+name);save();renderPlayerProfile();
     if(session?.role==='dt')renderMyTeam();
     alert('Tu perfil fue guardado correctamente en tu cuenta NEXUS.');
