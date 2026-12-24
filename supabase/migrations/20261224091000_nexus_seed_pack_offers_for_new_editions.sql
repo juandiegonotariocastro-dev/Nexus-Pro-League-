@@ -1,3 +1,0 @@
--- The database already has private.nexus_seed_fichas_packs_for_edition()
--- attached to nexus_card_editions. It seeds the official 1/5/10 offers.
--- Do not add a second edition trigger; the existing one is the source of truth.
