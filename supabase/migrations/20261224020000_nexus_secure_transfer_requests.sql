@@ -40,6 +40,7 @@ begin
 end;
 $function$;
 
+revoke all on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) to authenticated;
 
 -- This migration is committed to the feature branch only; it is not applied to production here.
