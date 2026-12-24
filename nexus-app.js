@@ -706,8 +706,18 @@ function show(id){
   try{renderAll();}catch(error){console.error('NEXUS: error rendering view',id,error);}
   const main=document.querySelector('#appShell main');
   const scrollBehavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-  if(main)main.scrollTo({top:0,behavior:scrollBehavior});
-  window.scrollTo({top:0,behavior:scrollBehavior});
+  if(window.matchMedia('(max-width: 850px)').matches){
+    const header=document.querySelector('#appShell>header');
+    const activeView=document.querySelector('#appShell main .view.active');
+    if(activeView){
+      const headerHeight=header?.getBoundingClientRect().height||0;
+      const top=activeView.getBoundingClientRect().top+window.scrollY-headerHeight-12;
+      window.scrollTo({top:Math.max(0,top),behavior:'auto'});
+    }
+  }else{
+    if(main)main.scrollTo({top:0,behavior:scrollBehavior});
+    window.scrollTo({top:0,behavior:scrollBehavior});
+  }
   return true;
 }
 function nexusOpenNavigation(){
