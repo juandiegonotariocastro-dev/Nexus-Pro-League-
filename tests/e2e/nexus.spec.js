@@ -174,21 +174,24 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     });
   });
 
-  test('hides admin-only controls from non-admin roles', async ({ page }) => {
-    await page.evaluate(() => {
-      session = { role: 'visitor' };
-      renderMarket();
-      renderLeague();
-      renderRelampagos();
+  test('hides admin-only controls from visitors, players and DTs', async ({ page }) => {
+    for (const role of ['visitor', 'player', 'dt']) {
+      await page.evaluate(async currentRole => {
+        session = { role: currentRole };
+        await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
+      }, role);
+      await expect(page.locator('#marketAdminSettings')).toBeHidden();
+      await expect(page.locator('#leagueAdminTools')).toBeHidden();
+      await expect(page.locator('#relampAdminCreate')).toBeHidden();
+    }
+    await page.evaluate(async () => {
+      session = { role: 'admin' };
+      await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
     });
-    await expect(page.locator('#marketAdminSettings')).toBeHidden();
-    await expect(page.locator('#leagueAdminTools')).toBeHidden();
-    await expect(page.locator('#relampAdminCreate')).toBeHidden();
-    const adminCanOpenLeague = await page.evaluate(() => {
-      window.eval("session = { role: 'admin' }");
-      return window.eval("show('liga')");
-    });
-    expect(adminCanOpenLeague).toBe(true);
+    await expect(page.locator('#marketAdminSettings')).toBeVisible();
+    await expect(page.locator('#leagueAdminTools')).toBeVisible();
+    await expect(page.locator('#relampAdminCreate')).toBeVisible();
+    expect(await page.evaluate(() => show('liga'))).toBe(true);
   });
 
   for (const width of [360, 390, 420, 768, 1024, 1440]) {
