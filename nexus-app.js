@@ -231,8 +231,8 @@ function nexusInstallGoogleAccessButtons(){
   }
   const googleButton=document.getElementById('nexusContinueGoogle');
   const verifyButton=document.getElementById('nexusVerifyAdminEmail');
-  if(googleButton&&!googleButton.dataset.nexusBound){googleButton.addEventListener('click',nexusSignInWithGoogle);googleButton.dataset.nexusBound='1';}
-  if(verifyButton&&!verifyButton.dataset.nexusBound){verifyButton.addEventListener('click',nexusRequestAdminEmailVerification);verifyButton.dataset.nexusBound='1';}
+  if(googleButton&&!googleButton.hasAttribute('onclick')&&!googleButton.dataset.nexusBound){googleButton.addEventListener('click',nexusSignInWithGoogle);googleButton.dataset.nexusBound='1';}
+  if(verifyButton&&!verifyButton.hasAttribute('onclick')&&!verifyButton.dataset.nexusBound){verifyButton.addEventListener('click',nexusRequestAdminEmailVerification);verifyButton.dataset.nexusBound='1';}
   const accessType=document.getElementById('accessType');
   if(accessType&&!accessType.dataset.nexusGoogleBound){accessType.addEventListener('change',switchAccess);accessType.dataset.nexusGoogleBound='1';}
   switchAccess();
