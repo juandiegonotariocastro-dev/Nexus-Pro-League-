@@ -701,7 +701,7 @@ document.querySelectorAll('#nav button[data-view]').forEach(b=>{
 function nexusResidenceSettings(){try{return JSON.parse(localStorage.getItem('nexus_visitor_residence_v1')||'null')||{};}catch(_){return{};}}
 function nexusCurrentResidence(){
   const player=db.players.find(p=>p.id===playerSessionId);
-  if(player&&player.residenceCity)return{city:player.residenceCity,state:player.residenceState,country:player.residenceCountry,timezone:player.timezone||'UTC',signed:true};
+  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:true};
   const v=nexusResidenceSettings();
   return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:false};
 }
@@ -727,6 +727,8 @@ async function nexusEditResidence(){
   nexusUpdateMexicoClock();
 }
 document.getElementById('nexusClockLocationEdit')?.addEventListener('click',nexusEditResidence);
+const registrationTimezone=document.getElementById('playerRegTimezone');
+if(registrationTimezone&&!registrationTimezone.value)registrationTimezone.value=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 nexusUpdateMexicoClock();
 setInterval(nexusUpdateMexicoClock,1000);
 setInterval(()=>{if($('marketStatus'))$('marketStatus').textContent=marketStatusText();},30000);
