@@ -118,6 +118,19 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(adminLeague).toBe(true);
   });
 
+  test('DT navigation exposes team management without administration controls', async ({ page }) => {
+    await page.evaluate(() => {
+      session = { role: 'dt' };
+      applyPermissions();
+    });
+    await expect(page.locator('#navMyTeam')).toBeVisible();
+    await expect(page.locator('#nexusModulesNav')).toBeVisible();
+    await expect(page.locator('#nexusAdminNav')).toBeHidden();
+    await expect(page.locator('#nav button[data-view="bajas"]:visible').first()).toBeVisible();
+    await expect(page.locator('#nav button[data-view="relampagos"]:visible')).toHaveCount(0);
+    await expect(page.locator('#nav button[data-view="jugadores"]:visible')).toHaveCount(0);
+  });
+
   test('administrator can see both public modules and administration navigation', async ({ page }) => {
     await page.evaluate(() => {
       session = { role: 'admin' };
