@@ -43,6 +43,38 @@ $function$;
 revoke all on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) to authenticated;
 
+create or replace function private.nexus_player_has_active_premium(
+  p_player_id uuid,
+  p_from_team_id uuid,
+  p_to_team_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+  select
+    (
+      private.is_nexus_admin()
+      or (p_from_team_id is not null and private.is_team_coach(p_from_team_id))
+      or (p_to_team_id is not null and private.is_team_coach(p_to_team_id))
+    )
+    and exists (
+      select 1
+      from public.player_memberships pm
+      where pm.profile_id = p_player_id
+        and pm.status = 'active'
+        and (pm.starts_at is null or pm.starts_at <= now())
+        and (pm.ends_at is null or pm.ends_at > now())
+    );
+$function$;
+
+revoke all on function private.nexus_player_has_active_premium(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function private.nexus_player_has_active_premium(uuid, uuid, uuid) to authenticated;
+
+
+
 -- This migration is committed to the feature branch only; it is not applied to production here.
 
 drop policy if exists league_transfers_coach_request on public.league_transfers;
@@ -79,14 +111,7 @@ with check (
             and now() < ls.season_start + ((ls.season_end - ls.season_start) / 2) + interval '5 days'
         )
         or (
-          exists (
-            select 1
-            from public.player_memberships pm
-            where pm.profile_id = player_id
-              and pm.status = 'active'
-              and (pm.starts_at is null or pm.starts_at <= now())
-              and (pm.ends_at is null or pm.ends_at > now())
-          )
+          private.nexus_player_has_active_premium(player_id, from_team_id, to_team_id)
           and (
             to_team_id is null
             or (from_team_id is null and to_team_id is not null)
