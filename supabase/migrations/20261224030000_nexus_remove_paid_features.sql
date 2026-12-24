@@ -169,4 +169,3 @@ end $$;
 drop function if exists public.nexus_request_premium();
 drop function if exists public.nexus_request_extra_slots(integer);
 drop function if exists private.nexus_player_has_active_premium(uuid,uuid,uuid);
-
