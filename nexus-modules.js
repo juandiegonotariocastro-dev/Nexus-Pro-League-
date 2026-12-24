@@ -287,3 +287,104 @@ window.nexusSyncAdminNavigation=function(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 // nexus-leagues.js se carga una sola vez desde index.html.
 })();
+
+// NEXUS AI — interfaz integrada en la navegación principal.
+(function(){
+'use strict';
+const AI_MODULES=[
+ {id:'assistant',name:'AI Assistant',mark:'✦',desc:'Asistente para jugadores, DTs y administración.'},
+ {id:'analytics',name:'AI Analytics',mark:'▥',desc:'Interpreta estadísticas y rendimiento cuando se conecten datos oficiales.'},
+ {id:'scout',name:'AI Scout',mark:'⌖',desc:'Ayuda a evaluar perfiles y necesidades de plantilla.'},
+ {id:'support',name:'AI Support',mark:'◈',desc:'Ayuda sobre perfiles, equipos, ligas y torneos.'}
+];
+const escAI=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function installNexusAI(){
+ const nav=document.getElementById('nav'),main=document.querySelector('#appShell main');
+ if(!nav||!main||document.getElementById('nexusAINav'))return;
+ const group=document.createElement('div');group.id='nexusAINav';group.className='nav-group';group.dataset.group='ai';
+ group.innerHTML='<span class="nav-group-label">INTELIGENCIA ARTIFICIAL</span><button type="button" data-view="nexusAI"><span class="nexus-ai-nav-mark">✦</span>NEXUS AI</button>';
+ nav.appendChild(group);
+ const section=document.createElement('section');section.id='nexusAI';section.className='view';
+ section.innerHTML=`
+ <div class="nexus-ai-hero">
+  <div class="nexus-ai-brandmark" aria-label="Logotipo NEXUS AI"><span>✦</span><small>AI</small></div>
+  <div><div class="eyebrow">INTELIGENCIA DE NEXUS PRO LEAGUE</div><h1>NEXUS AI</h1><p class="sub">Asistencia inteligente para jugadores, directores técnicos y administración.</p></div>
+  <span class="nexus-ai-readonly">MODO SOLO LECTURA</span>
+ </div>
+ <div class="nexus-ai-modules" role="group" aria-label="Módulos de NEXUS AI">
+  ${AI_MODULES.map(m=>'<button type="button" class="nexus-ai-module" data-ai-module="'+m.id+'" aria-pressed="'+(m.id==='assistant'?'true':'false')+'"><span class="nexus-ai-module-mark">'+m.mark+'</span><span><b>'+m.name+'</b><small>'+m.desc+'</small></span></button>').join('')}
+ </div>
+ <div class="nexus-ai-workspace">
+  <div class="nexus-ai-chat-head"><div><b id="nexusAIActiveTitle">NEXUS AI Assistant</b><small id="nexusAIActiveHint">Pregunta sobre el funcionamiento de NEXUS.</small></div><span class="nexus-ai-status"><i></i> Asistente</span></div>
+  <div id="nexusAITranscript" class="nexus-ai-transcript" aria-live="polite"><div class="nexus-ai-welcome"><span class="nexus-ai-welcome-mark">✦</span><div><b>Bienvenido a NEXUS AI</b><p>Estoy aquí para ayudarte con la plataforma. Selecciona un módulo y escribe tu pregunta.</p></div></div></div>
+  <form id="nexusAIForm" class="nexus-ai-form"><textarea id="nexusAIMessage" rows="2" maxlength="4000" placeholder="Escribe tu pregunta para NEXUS AI…" required></textarea><button id="nexusAISend" class="btn primary" type="submit">Enviar <span>➤</span></button></form>
+  <p class="nexus-ai-footnote">La IA no registra ni modifica resultados, clasificaciones, fichas, premios, sanciones o inscripciones. Analytics y Scout aún no consultan datos en vivo.</p>
+ </div>`;
+ main.appendChild(section);
+ if(typeof NEXUS_PUBLIC_VIEWS!=='undefined'&&!NEXUS_PUBLIC_VIEWS.includes('nexusAI'))NEXUS_PUBLIC_VIEWS.push('nexusAI');
+ const style=document.createElement('style');style.id='nexus-ai-ui-styles';style.textContent=`
+ #nexusAINav .nexus-ai-nav-mark{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:6px;background:linear-gradient(135deg,#e9c66f,#69d7e5);color:#071321;font-weight:1000}
+ #nexusAI .nexus-ai-hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:22px;margin-bottom:18px;border:1px solid rgba(104,178,220,.3);border-radius:18px;background:radial-gradient(circle at 12% 50%,rgba(46,169,210,.16),transparent 42%),linear-gradient(120deg,#101f35,#0a1424)}
+ #nexusAI .nexus-ai-brandmark{width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;position:relative;border:1px solid #6acbdb;border-radius:18px;background:linear-gradient(145deg,#173a55,#0b1c31);box-shadow:0 0 25px #3bbad833;color:#8ce7ed}
+ #nexusAI .nexus-ai-brandmark span{font-size:34px;line-height:1}#nexusAI .nexus-ai-brandmark small{position:absolute;right:5px;bottom:3px;font-size:9px;font-weight:1000;letter-spacing:1px;color:#f1cc76}
+ #nexusAI .nexus-ai-hero h1{margin:0;font-size:clamp(25px,4vw,36px);letter-spacing:.08em;color:#eaf6ff}
+ #nexusAI .nexus-ai-hero .sub{margin:4px 0 0;max-width:620px}
+ #nexusAI .nexus-ai-readonly{margin-left:auto;padding:7px 10px;border:1px solid #4c8d91;border-radius:20px;color:#8ce7d2;font-size:10px;font-weight:900;letter-spacing:1px}
+ #nexusAI .nexus-ai-modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+ #nexusAI .nexus-ai-module{display:flex;align-items:center;gap:11px;text-align:left;min-width:0;padding:13px;border:1px solid #2a4260;border-radius:13px;background:linear-gradient(145deg,#14243a,#0b1525);color:#eaf2ff;cursor:pointer}
+ #nexusAI .nexus-ai-module[aria-pressed=true]{border-color:#67c9d2;background:linear-gradient(145deg,#17394a,#10243a);box-shadow:inset 0 0 0 1px #67c9d233}
+ #nexusAI .nexus-ai-module-mark{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:#203d56;color:#8ee1e5;font-size:21px;font-weight:900}
+ #nexusAI .nexus-ai-module:nth-child(2) .nexus-ai-module-mark{color:#f2ca76}#nexusAI .nexus-ai-module:nth-child(3) .nexus-ai-module-mark{color:#a9a0ff}#nexusAI .nexus-ai-module:nth-child(4) .nexus-ai-module-mark{color:#75d9a9}
+ #nexusAI .nexus-ai-module b,#nexusAI .nexus-ai-module small{display:block}#nexusAI .nexus-ai-module b{font-size:12px}#nexusAI .nexus-ai-module small{margin-top:4px;color:#9eafc5;font-size:10px;line-height:1.4}
+ #nexusAI .nexus-ai-workspace{overflow:hidden;border:1px solid #2a4563;border-radius:16px;background:#0c1727}
+ #nexusAI .nexus-ai-chat-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 18px;border-bottom:1px solid #263b55;background:#111f32}
+ #nexusAI .nexus-ai-chat-head b,#nexusAI .nexus-ai-chat-head small{display:block}#nexusAI .nexus-ai-chat-head small{margin-top:4px;color:#91a4bd;font-size:11px}
+ #nexusAI .nexus-ai-status{display:flex;align-items:center;gap:7px;color:#91c9bc;font-size:11px}.nexus-ai-status i{width:7px;height:7px;border-radius:50%;background:#65d8a6;box-shadow:0 0 10px #65d8a6}
+ #nexusAI .nexus-ai-transcript{display:flex;flex-direction:column;gap:12px;min-height:245px;max-height:520px;overflow:auto;padding:18px}
+ #nexusAI .nexus-ai-welcome{display:flex;gap:12px;align-items:flex-start;max-width:720px;padding:15px;border:1px solid #263d59;border-radius:12px;background:#122137}
+ #nexusAI .nexus-ai-welcome-mark{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#23465b;color:#8de3e5;font-size:22px}
+ #nexusAI .nexus-ai-welcome p{margin:5px 0 0;color:#a9bad0;font-size:13px;line-height:1.55}
+ #nexusAI .nexus-ai-message{max-width:min(88%,760px);padding:12px 14px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+ #nexusAI .nexus-ai-message.user{align-self:flex-end;background:#173b55;border:1px solid #316783;color:#f1f8ff}
+ #nexusAI .nexus-ai-message.assistant{align-self:flex-start;background:#142237;border:1px solid #2a405d;color:#e7f0ff}
+ #nexusAI .nexus-ai-message.error{border-color:#a34e60;color:#ffc0c8}
+ #nexusAI .nexus-ai-form{display:flex;gap:10px;align-items:flex-end;padding:14px 16px;border-top:1px solid #263b55;background:#101e30}
+ #nexusAI .nexus-ai-form textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:150px;padding:12px;border:1px solid #344d69;border-radius:11px;background:#091525;color:#f2f6ff;font:inherit}
+ #nexusAI .nexus-ai-form button{min-height:46px;white-space:nowrap}#nexusAI .nexus-ai-form button:disabled{opacity:.55;cursor:wait}
+ #nexusAI .nexus-ai-footnote{margin:0;padding:0 16px 15px;color:#8498b2;font-size:10px;line-height:1.5;background:#101e30}
+ @media(max-width:850px){#nexusAI .nexus-ai-modules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:520px){#nexusAI .nexus-ai-hero{padding:16px;gap:11px}#nexusAI .nexus-ai-brandmark{width:52px;height:52px;flex-basis:52px}#nexusAI .nexus-ai-readonly{margin-left:0}#nexusAI .nexus-ai-modules{grid-template-columns:1fr 1fr;gap:7px}#nexusAI .nexus-ai-module{padding:10px;gap:8px}#nexusAI .nexus-ai-module-mark{width:31px;height:31px;flex-basis:31px;font-size:17px}#nexusAI .nexus-ai-module b{font-size:11px}#nexusAI .nexus-ai-module small{font-size:9px}#nexusAI .nexus-ai-form{align-items:stretch;flex-direction:column}#nexusAI .nexus-ai-form button{align-self:flex-end}}
+ `;document.head.appendChild(style);
+ let selected='assistant',busy=false;
+ const transcript=document.getElementById('nexusAITranscript'),form=document.getElementById('nexusAIForm'),input=document.getElementById('nexusAIMessage'),send=document.getElementById('nexusAISend');
+ const addMessage=(role,text,isError=false)=>{const el=document.createElement('div');el.className='nexus-ai-message '+role+(isError?' error':'');el.textContent=text;transcript.appendChild(el);transcript.scrollTop=transcript.scrollHeight;return el;};
+ const choose=m=>{selected=m;const info=AI_MODULES.find(x=>x.id===m);document.querySelectorAll('#nexusAI [data-ai-module]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.aiModule===m)));document.getElementById('nexusAIActiveTitle').textContent='NEXUS AI '+info.name;document.getElementById('nexusAIActiveHint').textContent=info.desc;};
+ group.querySelector('button').addEventListener('click',()=>{if(typeof show==='function')show('nexusAI');});
+ document.querySelectorAll('#nexusAI [data-ai-module]').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.aiModule)));
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const message=input.value.trim();if(!message)return;
+  const auth=await window.nexusSupabase.auth.getSession();
+  const accessToken=auth.data?.session?.access_token;
+  if(auth.error||!accessToken){addMessage('assistant','Inicia sesión en NEXUS PRO LEAGUE para utilizar NEXUS AI.',true);return;}
+  busy=true;send.disabled=true;send.textContent='Procesando…';addMessage('user',message);input.value='';
+  const pending=addMessage('assistant','NEXUS AI está preparando tu respuesta…');
+  try{
+   const result=await window.nexusSupabase.functions.invoke('nexus-ai',{body:{module:selected,message}});
+   if(result.error)throw result.error;
+   const answer=result.data?.answer;
+   if(!answer)throw new Error(result.data?.error||'NEXUS AI no devolvió una respuesta.');
+   pending.textContent=answer;
+  }catch(err){
+   pending.classList.add('error');
+   pending.textContent='No se pudo conectar con NEXUS AI. '+(err?.message||'La función todavía puede estar pendiente de despliegue en el entorno de pruebas.');
+  }finally{busy=false;send.disabled=false;send.innerHTML='Enviar <span>➤</span>';transcript.scrollTop=transcript.scrollHeight;}
+ });
+ if(typeof applyPermissions==='function')applyPermissions();
+ const navButton=group.querySelector('button');if(!['admin','dt','player'].includes(session?.role))navButton.style.display='none';
+ const oldPermissions=applyPermissions;
+ applyPermissions=function(){oldPermissions();navButton.style.display=['admin','dt','player'].includes(session?.role)?'':'none';};
+ const oldLogout=logout;logout=async function(){await oldLogout();navButton.style.display='none';};
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installNexusAI,{once:true});else installNexusAI();
+})();
