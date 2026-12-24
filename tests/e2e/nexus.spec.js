@@ -76,6 +76,18 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('navigates every visible visitor module to its own view', async ({ page }) => {
+    const ids = await page.locator('#nav button[data-view]:visible').evaluateAll(buttons =>
+      [...new Set(buttons.map(button => button.dataset.view))]
+    );
+    expect(ids.length).toBeGreaterThan(5);
+    for (const id of ids) {
+      await page.locator('#nexusNavToggle').click();
+      await page.locator(`#nav button[data-view="${id}"]:visible`).first().click();
+      await expect(page.locator(`#${id}`)).toHaveClass(/active/);
+    }
+  });
+
   test('keeps private views blocked for visitors, players and DTs', async ({ page }) => {
     const visitor = await page.evaluate(() => {
       window.eval("session = { role: 'visitor' }");
@@ -105,6 +117,34 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(adminLeague).toBe(true);
   });
 
+  test('uses the visitor residence for the live clock and Mexican timezone suggestions', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('nexus_visitor_residence_v1', JSON.stringify({
+      city: 'Villahermosa',
+      state: 'Tabasco',
+      country: 'México',
+      timezone: 'America/Mexico_City',
+    })));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#nexusClockLocation')).toContainText('VILLAHERMOSA');
+    await expect.poll(() => page.locator('#nexusMexicoClock').textContent()).toMatch(/^\\d{2}:\\d{2}:\\d{2}$/);
+    const zones = await page.evaluate(() => ({
+      tabasco: nexusSuggestTimezone('Villahermosa', 'Tabasco', 'México'),
+      quintanaRoo: nexusSuggestTimezone('Cancún', 'Quintana Roo', 'México'),
+      bajaCalifornia: nexusSuggestTimezone('Tijuana', 'Baja California', 'México'),
+      sonora: nexusSuggestTimezone('Hermosillo', 'Sonora', 'México'),
+      chihuahua: nexusSuggestTimezone('Chihuahua', 'Chihuahua', 'México'),
+      sinaloa: nexusSuggestTimezone('Culiacán', 'Sinaloa', 'México'),
+    }));
+    expect(zones).toEqual({
+      tabasco: 'America/Mexico_City',
+      quintanaRoo: 'America/Cancun',
+      bajaCalifornia: 'America/Tijuana',
+      sonora: 'America/Hermosillo',
+      chihuahua: 'America/Chihuahua',
+      sinaloa: 'America/Mazatlan',
+    });
+  });
+
   test('hides admin-only controls from non-admin roles', async ({ page }) => {
     await page.evaluate(() => {
       session = { role: 'visitor' };
@@ -122,7 +162,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(adminCanOpenLeague).toBe(true);
   });
 
-  for (const width of [390, 420]) {
+  for (const width of [360, 390, 420, 768, 1024, 1440]) {
     test(`has no horizontal overflow at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
