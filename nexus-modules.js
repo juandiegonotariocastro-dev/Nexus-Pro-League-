@@ -19,7 +19,7 @@ function setup(){
  group.innerHTML='<span class="nav-group-label">UNIVERSO NEXUS</span><button data-view="nexusNewsroom">Newsroom</button><button data-view="nexusCards">Cartas Nexus</button><button data-view="nexusScouting">Scouting</button><button data-view="nexusCalendar">Calendario</button><button data-view="nexusNotifications">Notificaciones</button>';
  nav.appendChild(group);group.querySelectorAll('button[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
  ids.forEach(id=>{if(!NEXUS_PUBLIC_VIEWS.includes(id))NEXUS_PUBLIC_VIEWS.push(id);});
- const adminGroup=document.createElement('div');adminGroup.id='nexusAdminNav';adminGroup.className='nav-group';adminGroup.dataset.group='admin';adminGroup.innerHTML='<span class="nav-group-label">ADMINISTRACIÓN</span><button data-view="competiciones">Ligas</button><button data-view="nexusAdminEntries">Inscripciones</button><button data-view="nexusAdminTeams">Equipos</button><button data-view="nexusAdminPlayers">Jugadores</button>';nav.appendChild(adminGroup);adminGroup.querySelectorAll('button[data-view]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.view);if(b.dataset.view==='nexusAdminEntries')loadAdminEntries();if(b.dataset.view==='nexusAdminTeams')loadAdminTeams();if(b.dataset.view==='nexusAdminPlayers')loadAdminPlayers();if(b.dataset.view==='competiciones'&&typeof window.nexusLeaguesRefresh==='function')window.nexusLeaguesRefresh();}));
+ const adminGroup=document.createElement('div');adminGroup.id='nexusAdminNav';adminGroup.className='nav-group';adminGroup.dataset.group='admin';adminGroup.innerHTML='<span class="nav-group-label">ADMINISTRACIÓN</span><button data-view="nexusAdminAudit">Centro de auditoría</button><button data-view="competiciones">Ligas</button><button data-view="nexusAdminEntries">Inscripciones</button><button data-view="nexusAdminTeams">Equipos</button><button data-view="nexusAdminPlayers">Jugadores</button>';nav.appendChild(adminGroup);adminGroup.querySelectorAll('button[data-view]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.view);if(b.dataset.view==='nexusAdminAudit')loadAdminAudit();if(b.dataset.view==='nexusAdminEntries')loadAdminEntries();if(b.dataset.view==='nexusAdminTeams')loadAdminTeams();if(b.dataset.view==='nexusAdminPlayers')loadAdminPlayers();if(b.dataset.view==='competiciones'&&typeof window.nexusLeaguesRefresh==='function')window.nexusLeaguesRefresh();}));
  addView('nexusNewsroom','Nexus Newsroom','Noticias oficiales, comunicados, transmisiones y contenido editorial de NEXUS.',
  '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleNews()">Actualizar</button><span id="nexusNewsStatus" class="muted">Cargando publicaciones…</span></div><div class="two"><div><h2>Nexus News</h2><div id="nexusNewsList"></div></div><div><h2>Nexus Live & Press Room</h2><div id="nexusMediaList"></div></div></div><div class="card" id="nexusNewsAdmin" style="display:none"><h2>Publicar contenido oficial</h2><p class="muted">Contenido alojado en NEXUS; no conecta cuentas de redes sociales.</p><div class="formgrid"><div><label>Título</label><input id="nexusMediaTitle" maxlength="160"></div><div><label>Tipo</label><select id="nexusMediaType"><option value="article">Noticia / artículo</option><option value="press_release">Comunicado / Press Room</option><option value="highlight">Resumen / destacado</option><option value="live_stream">Transmisión</option></select></div><div><label>URL HTTPS</label><input id="nexusMediaUrl" type="url" placeholder="https://…"></div><div><label>Descripción</label><input id="nexusMediaDescription" maxlength="3000"></div><div><label>Origen</label><select id="nexusMediaProvider"><option value="website">Sitio NEXUS</option><option value="other">Otro enlace web</option></select></div><div class="actions"><button class="btn primary" onclick="nexusModulePublish()">Publicar</button></div></div></div><div class="card" id="nexusAnnouncementAdmin" style="display:none"><h2>Publicar comunicado NEXUS</h2><p class="muted">Avisos generales oficiales, independientes de una liga específica.</p><div class="formgrid"><div><label>Título</label><input id="nexusAnnouncementTitle" maxlength="160"></div><div><label>Tipo</label><select id="nexusAnnouncementType"><option value="general">General</option><option value="official">Oficial</option><option value="press_release">Comunicado de prensa</option><option value="maintenance">Mantenimiento</option></select></div><div><label>Contenido</label><textarea id="nexusAnnouncementBody" rows="4" maxlength="10000"></textarea></div><div><label><input type="checkbox" id="nexusAnnouncementPinned"> Fijar comunicado</label></div><div class="actions"><button class="btn primary" onclick="nexusModulePublishAnnouncement()">Publicar comunicado</button></div></div></div>');
  addView('nexusCards','Cartas Nexus','Colección de futbolistas, ediciones temáticas, sobres y galería personal.',
@@ -30,6 +30,7 @@ function setup(){
  '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleCalendar()">Actualizar</button><span id="nexusCalendarStatus" class="muted">Cargando agenda…</span></div><div class="two"><div><h2>Competiciones</h2><div id="nexusCompetitionCalendar"></div></div><div><h2>Eventos Nexus</h2><div id="nexusThemeCalendar"></div></div></div><div class="card" id="nexusCalendarAdmin" style="display:none"><h2>Crear evento temático</h2><p class="muted">Programa eventos oficiales; solo los publicados y vigentes aparecen al público.</p><div class="formgrid"><div><label>Clave del evento</label><input id="nexusEventKey" maxlength="80" placeholder="nexus-season-2027"></div><div><label>Título</label><input id="nexusEventTitle" maxlength="120"></div><div><label>Clave visual</label><input id="nexusEventTheme" maxlength="80" value="npl-theme-custom" placeholder="npl-theme-custom"></div><div><label>Inicio</label><input id="nexusEventStart" type="datetime-local" required></div><div><label>Fin</label><input id="nexusEventEnd" type="datetime-local" required></div><div><label>Zona horaria</label><input id="nexusEventTimezone" value="America/Mexico_City"></div><div><label>Prioridad (1–1000)</label><input id="nexusEventPriority" type="number" min="1" max="1000" value="100"></div><div><label>Estado</label><select id="nexusEventStatus"><option value="draft">Borrador</option><option value="scheduled" selected>Programado</option><option value="published">Publicado</option><option value="cancelled">Cancelado</option></select></div><div><label>URL HTTPS (opcional)</label><input id="nexusEventSource" type="url" placeholder="https://…"></div><div><label>Descripción</label><textarea id="nexusEventDescription" rows="3" maxlength="2000"></textarea></div><div class="actions"><button class="btn primary" onclick="nexusModuleCreateThemeEvent()">Guardar evento</button></div></div></div>');
  addView('nexusNotifications','Notificaciones Nexus','Avisos personales sobre fichajes, cartas, solicitudes y actividad de tus equipos.',
  '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleNotifications()">Actualizar</button><span id="nexusNotificationsStatus" class="muted">Consulta tus notificaciones.</span></div><div id="nexusNotificationsList"></div>');
+ addView('nexusAdminAudit','Centro de auditoría','Supervisión de acceso y disponibilidad operativa. Las comprobaciones son de solo lectura y no cambian registros.', '<div class="nexus-module-toolbar"><button class="btn primary" onclick="nexusModuleRunAdminAudit()">Ejecutar auditoría</button><span id="nexusAdminAuditStatus" class="muted">Auditoría pendiente de ejecutar.</span></div><div id="nexusAdminAuditSummary" class="grid"></div><div class="card"><h2>Comprobaciones</h2><div id="nexusAdminAuditChecks">'+empty('Ejecuta la auditoría para revisar la conexión y los módulos críticos.')+'</div></div><p class="muted">Esta revisión no sustituye pruebas con cuentas reales, revisión de políticas RLS ni auditoría de eventos del servidor.</p>');
  addView('nexusAdminTeams','Equipos registrados','Revisa los clubes y aprueba los que cumplan los requisitos.','<div id="nexusAdminTeamsList"></div>');
  addView('nexusAdminEntries','Inscripciones a ligas','Consulta las solicitudes de equipos para cada competición y confirma su participación.','<div id="nexusAdminEntriesList"></div>');
  addView('nexusAdminPlayers','Jugadores registrados','Directorio de cuentas de jugadores de NEXUS PRO LEAGUE.','<div id="nexusAdminPlayersList"></div>');
@@ -37,10 +38,58 @@ function setup(){
  const oldRender=renderAll;renderAll=function(){oldRender();nexusModuleRefresh().catch(e=>console.warn('NEXUS modules:',e));};
  const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  const oldLogout=logout;logout=async function(){await oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
- window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleUpdateThemeEvent=updateThemeEventStatus;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
+ window.nexusModuleRunAdminAudit=loadAdminAudit;window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleUpdateThemeEvent=updateThemeEventStatus;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
  applyPermissions();nexusRefreshNavGroups();
  nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
  if(document.querySelector('#appShell main .view.active')?.id!=='nexusCalendar')loadCalendar().catch(e=>console.warn('NEXUS seasonal calendar:',e));
+}
+async function loadAdminAudit(){
+ if(!admin())return;
+ const status=document.getElementById('nexusAdminAuditStatus'),summary=document.getElementById('nexusAdminAuditSummary'),checksEl=document.getElementById('nexusAdminAuditChecks');
+ if(!status||!summary||!checksEl)return;
+ status.textContent='Ejecutando comprobaciones de solo lectura…';
+ summary.innerHTML=card('Auditoría','<h2>En curso</h2>','NEXUS');
+ checksEl.innerHTML=empty('Consultando autenticación y módulos críticos…');
+ const checks=[];
+ const add=(name,ok,detail)=>checks.push({name,ok,detail});
+ try{
+  const auth=await supabase.auth.getUser();
+  if(auth.error)throw auth.error;
+  const currentUser=auth.data.user;
+  add('Sesión autenticada',!!currentUser,currentUser?'La sesión de Supabase está activa.':'No existe una sesión autenticada.');
+  if(!currentUser)throw new Error('No hay sesión autenticada.');
+  const ownProfile=await supabase.from('profiles').select('id,role').eq('id',currentUser.id).maybeSingle();
+  if(ownProfile.error)throw ownProfile.error;
+  const isAdmin=ownProfile.data?.role==='admin';
+  add('Rol administrativo',isAdmin,isAdmin?'El perfil autenticado tiene rol admin.':'El perfil autenticado no tiene rol admin.');
+  if(!isAdmin)throw new Error('La cuenta autenticada no tiene rol de administrador.');
+  const tables=[
+   ['Perfiles','profiles'],['Equipos','teams'],['Integrantes de equipos','team_members'],
+   ['Competiciones','competitions'],['Inscripciones','competition_entries'],
+   ['Temporadas','seasons'],['Calendario de liga','league_fixtures'],
+   ['Partidos y resultados','matches'],['Clasificación','league_standings'],
+   ['Estadísticas individuales','player_match_stats'],['Solicitudes de DT','coach_applications'],
+   ['Notificaciones','notifications']
+  ];
+  const results=await Promise.all(tables.map(async([label,table])=>{
+   try{const r=await supabase.from(table).select('*',{count:'exact',head:true});if(r.error)throw r.error;return{label,table,ok:true,detail:'Tabla accesible · '+(r.count??'conteo no disponible')+' registros.'};}
+   catch(e){return{label,table,ok:false,detail:e.message||String(e)};}
+  }));
+  results.forEach(r=>add(r.label,r.ok,r.detail));
+  const okCount=checks.filter(x=>x.ok).length,failCount=checks.length-okCount;
+  summary.innerHTML=[
+   card('Comprobaciones correctas','<h2>'+okCount+'</h2>','LECTURA'),
+   card('Alertas','<h2>'+failCount+'</h2>',failCount?'REVISAR':'SIN ALERTAS'),
+   card('Tablas revisadas','<h2>'+tables.length+'</h2>','SUPABASE')
+  ].join('');
+  checksEl.innerHTML=checks.map(c=>'<div class="player"><div><b>'+esc(c.name)+'</b><small>'+esc(c.detail)+'</small></div><span class="pill">'+(c.ok?'Correcto':'Revisar')+'</span></div>').join('');
+  status.textContent=failCount?'Auditoría finalizada · '+failCount+' comprobación(es) requieren revisión.':'Auditoría finalizada · todas las comprobaciones respondieron correctamente.';
+ }catch(e){
+  add('Ejecución de auditoría',false,e.message||String(e));
+  summary.innerHTML=card('Auditoría incompleta','<h2>Revisar acceso</h2>','ATENCIÓN');
+  checksEl.innerHTML=checks.map(c=>'<div class="player"><div><b>'+esc(c.name)+'</b><small>'+esc(c.detail)+'</small></div><span class="pill">'+(c.ok?'Correcto':'Revisar')+'</span></div>').join('');
+  status.textContent='Auditoría incompleta · '+(e.message||'No se pudo completar.');
+ }
 }
 async function loadNews(){
  const newsAdmin=document.getElementById('nexusNewsAdmin');if(newsAdmin)newsAdmin.style.display=admin()?'':'none';

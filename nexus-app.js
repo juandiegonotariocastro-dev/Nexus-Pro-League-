@@ -382,7 +382,7 @@ function applyPermissions(){
   teamButton.style.display=role==='dt'?'':'none';
   document.querySelectorAll('nav button[data-view]').forEach(b=>{
     const id=b.dataset.view;
-    const adminOnlyViews=['jugadores','relampagos','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
+    const adminOnlyViews=['jugadores','relampagos','nexusAdminAudit','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
     const allowed=role==='admin'||(!adminOnlyViews.includes(id)&&(NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id))));
     b.style.display=allowed?'':'none';
   });
@@ -623,7 +623,7 @@ function show(id){
    const target=document.getElementById(id);
   const role=session?.role;
   let allowed=true;
-  const adminOnlyViews=['jugadores','relampagos','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
+  const adminOnlyViews=['jugadores','relampagos','nexusAdminAudit','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
   if(role!=='admin'&&adminOnlyViews.includes(id))allowed=false;
   if((role==='visitor'||role==='player')&&!NEXUS_PUBLIC_VIEWS.includes(id))allowed=false;
   if(role==='dt'&&!NEXUS_PUBLIC_VIEWS.includes(id)&&!['miEquipo','bajas'].includes(id))allowed=false;
