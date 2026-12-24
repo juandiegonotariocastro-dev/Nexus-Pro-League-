@@ -724,7 +724,8 @@ function show(id){
           }
         };
         activeView.style.scrollMarginTop='12px';
-        requestAnimationFrame(()=>requestAnimationFrame(align));
+        align();
+        requestAnimationFrame(align);
         setTimeout(align,120);
       };
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
