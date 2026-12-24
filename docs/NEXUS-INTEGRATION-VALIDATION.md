@@ -58,7 +58,7 @@ PR: #8 (permanece abierto y en borrador)
 
 ## CI y publicación
 
-- GitHub Actions `NEXUS validation`: SUCCESS para push y pull request en el commit validado.
+- GitHub Actions `NEXUS validation`: **SUCCESS** para push y pull request en el head `fed17a2311d3e5e3ed7761e59e0e6363377ee096`.
 - El workflow actual es estático: valida sintaxis JavaScript, whitespace y carga de módulos; no sustituye las pruebas de integración anteriores.
 - El Deploy Preview está disponible, pero no se pudo realizar la revisión visual automatizada en esta sesión por indisponibilidad del navegador de pruebas.
 - PR #8 continúa abierto, en borrador y sin fusionar. Producción permanece sin cambios.
