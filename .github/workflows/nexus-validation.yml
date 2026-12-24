@@ -37,3 +37,21 @@ jobs:
           grep -q "'womens-world-cup'" nexus-app.js
           grep -q "window.NEXUS_EVENT_CALENDAR" nexus-modules.js
           grep -q "body.npl-theme-womens-world-cup" index.html
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run isolated read-only browser tests
+        env:
+          CI: true
+        run: npx playwright test
