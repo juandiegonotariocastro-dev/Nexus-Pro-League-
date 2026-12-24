@@ -126,7 +126,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     })));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#nexusClockLocation')).toContainText('VILLAHERMOSA');
-    await expect.poll(() => page.locator('#nexusMexicoClock').textContent()).toMatch(/^\\d{2}:\\d{2}:\\d{2}$/);
+    await expect.poll(() => page.locator('#nexusMexicoClock').textContent()).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     const zones = await page.evaluate(() => ({
       tabasco: nexusSuggestTimezone('Villahermosa', 'Tabasco', 'México'),
       quintanaRoo: nexusSuggestTimezone('Cancún', 'Quintana Roo', 'México'),
