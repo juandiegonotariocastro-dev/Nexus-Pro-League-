@@ -44,6 +44,10 @@ PR: #8 (permanece abierto y en borrador)
 6. Se eliminaron restos de estado/copy de membresías de pago en la interfaz.
 7. Se restringieron las respuestas de Scouting a cambios de estado permitidos y se protegió el contenido de las notificaciones frente a ediciones del destinatario.
 
+## Pendiente de definición comercial
+
+- Cartas Nexus conserva una economía interna de créditos: los sobres descuentan `price_credits` y el mercado de cartas usa créditos. No se encontró integración de cobro real ni flujo para que usuarios compren créditos; el saldo lo ajusta administración. Falta confirmar si estos costos virtuales se conservan como recompensas internas o si también deben eliminarse y dejar los sobres sin costo.
+
 ## Pendiente de validación integral
 
 - Prueba visual y funcional E2E en navegador con cuentas separadas de visitante, jugador, DT y administrador.
