@@ -636,7 +636,7 @@ function show(id){
     return false;
   }
   if(typeof nexusCloseNavigation==='function')nexusCloseNavigation();
-  document.querySelectorAll('main .view').forEach(v=>v.classList.toggle('active',v===target));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===target));
   if(id==='explorarJugadores')nexusLoadPlayerDirectory();
   if(id==='rankingJugadores')nexusLoadGlobalRanking();
   if(id==='perfilPublicoJugador')nexusRenderPublicPlayerProfile();
