@@ -1187,25 +1187,18 @@ async function renderRelampagos(){
   list.innerHTML=data.map(c=>{
    const es=(entries.data||[]).filter(e=>e.competition_id===c.id&&['registered','confirmed'].includes(e.status));
    const registered=new Set(es.map(e=>e.team_id));
-   const gs=(groups.data||[]).filter(g=>g.competition_id===c.id);
    const ms=(matches.data||[]).filter(m=>m.competition_id===c.id);
    const played=ms.filter(m=>m.status==='finished').length;
    const label=c.competition_type==='night_session'?'NIGHT SESSION':'MIDNIGHT SESSION';
    const eventTime=c.competition_type==='night_session'?'21:00 horas de México':'23:00 horas de México';
-   const groupHtml=gs.map(g=>{
-    const idsIn=(groupTeams.data||[]).filter(x=>x.group_id===g.id).map(x=>x.team_id);
-    const rows=new Map(idsIn.map(id=>[id,{id,name:teamNames.get(id)||'Equipo',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0}]));
-    for(const m of ms.filter(x=>x.status==='finished'&&idsIn.includes(x.home_team_id)&&idsIn.includes(x.away_team_id))){
-     const h=rows.get(m.home_team_id),a=rows.get(m.away_team_id);if(!h||!a)continue;
-     h.pj++;a.pj++;h.gf+=m.home_goals||0;h.gc+=m.away_goals||0;a.gf+=m.away_goals||0;a.gc+=m.home_goals||0;
-     if(m.home_goals>m.away_goals){h.g++;h.pts+=3;a.p++;}else if(m.home_goals<m.away_goals){a.g++;a.pts+=3;h.p++;}else{h.e++;a.e++;h.pts++;a.pts++;}
-    }
-    const table=[...rows.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf).slice(0,6);
-    while(table.length<6)table.push({id:'empty-'+table.length,name:'Por definir',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0,empty:true});
-    return '<div class="card"><h3>Primeros lugares · '+esc(g.group_name)+'</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th></tr></thead><tbody>'+
-     table.map((t,i)=>'<tr><td><b>'+(i+1)+'</b></td><td>'+esc(t.name)+'</td><td>'+t.pj+'</td><td>'+t.g+'</td><td>'+t.e+'</td><td>'+t.p+'</td><td>'+t.gf+'</td><td>'+t.gc+'</td><td><b>'+t.pts+'</b></td></tr>').join('')+
-     '</tbody></table></div></div>';
-   }).join('')||'<div class="card"><h3>Primeros 6 lugares</h3><p class="muted">La clasificación se actualizará conforme administración registre los resultados.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>Pts</th></tr></thead><tbody>'+Array.from({length:6},(_,i)=>'<tr><td>'+(i+1)+'</td><td>Por definir</td><td>0</td><td>0</td></tr>').join('')+'</tbody></table></div></div>';
+   const rows=new Map(es.map(entry=>[entry.team_id,{id:entry.team_id,name:teamNames.get(entry.team_id)||'Equipo',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0}]));
+   for(const m of ms.filter(x=>x.status==='finished')){
+    const h=rows.get(m.home_team_id),a=rows.get(m.away_team_id);if(!h||!a)continue;
+    h.pj++;a.pj++;h.gf+=m.home_goals||0;h.gc+=m.away_goals||0;a.gf+=m.away_goals||0;a.gc+=m.home_goals||0;
+    if(m.home_goals>m.away_goals){h.g++;h.pts+=3;a.p++;}else if(m.home_goals<m.away_goals){a.g++;a.pts+=3;h.p++;}else{h.e++;a.e++;h.pts++;a.pts++;}
+   }
+   const standings=[...rows.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf||a.name.localeCompare(b.name,'es'));
+   const groupHtml='<div class="card"><h3>Tabla general · todos los equipos ('+standings.length+')</h3><p class="muted">'+(c.status==='registration'?'Tabla informativa de inscritos. No asigna puntos ni posiciones competitivas.':'Clasificación general de todos los equipos de la competición.')+'</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th><th>Estado</th></tr></thead><tbody>'+(standings.length?standings.map((t,i)=>'<tr><td><b>'+(i+1)+'</b></td><td>'+esc(t.name)+'</td><td>'+t.pj+'</td><td>'+t.g+'</td><td>'+t.e+'</td><td>'+t.p+'</td><td>'+t.gf+'</td><td>'+t.gc+'</td><td><b>'+t.pts+'</b></td><td><span class="pill">'+(c.status==='registration'?'Inscrito':'Participando')+'</span></td></tr>').join(''):'<tr><td>—</td><td colspan="9">Aún no hay equipos inscritos</td></tr>')+'</tbody></table></div></div>';
    let registrationHtml='';
    if(admin&&c.status==='registration'){
     const options=approvedTeams.filter(t=>!registered.has(t.id)).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
