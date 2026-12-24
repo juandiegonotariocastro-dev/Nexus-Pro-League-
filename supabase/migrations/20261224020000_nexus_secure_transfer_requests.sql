@@ -1,4 +1,24 @@
 -- NEXUS PRO LEAGUE: secure transfer requests and serialize roster-capacity checks.
+-- A narrow SECURITY DEFINER predicate avoids team_members RLS hiding the source roster
+-- when a coach requests an incoming player from another club.
+create or replace function private.nexus_player_team_matches(p_player_id uuid, p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to 'pg_catalog', 'public'
+as $function$
+  select exists (
+    select 1
+    from public.team_members tm
+    where tm.profile_id = p_player_id
+      and tm.membership_role = 'player'
+      and (p_team_id is null or tm.team_id = p_team_id)
+  );
+$function$;
+
+grant execute on function private.nexus_player_team_matches(uuid, uuid) to authenticated;
+
 -- This migration is committed to the feature branch only; it is not applied to production here.
 
 drop policy if exists league_transfers_coach_request on public.league_transfers;
@@ -20,25 +40,8 @@ with check (
         or (to_team_id is not null and private.is_team_coach(to_team_id))
       )
       and (
-        (
-          from_team_id is not null
-          and exists (
-            select 1
-            from public.team_members tm
-            where tm.profile_id = player_id
-              and tm.team_id = from_team_id
-              and tm.membership_role = 'player'
-          )
-        )
-        or (
-          from_team_id is null
-          and not exists (
-            select 1
-            from public.team_members tm
-            where tm.profile_id = player_id
-              and tm.membership_role = 'player'
-          )
-        )
+        (from_team_id is not null and private.nexus_player_team_matches(player_id, from_team_id))
+        or (from_team_id is null and not private.nexus_player_team_matches(player_id, null))
       )
       and (
         exists (
