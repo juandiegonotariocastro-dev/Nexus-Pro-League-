@@ -17,7 +17,8 @@ begin
   set champion_team_id = new.champion_team_id,
       status = 'finished'
   where competition_id = new.id
-    and season_id = new.season_id
+    and (new.season_id is null or season_id = new.season_id)
+    and status in ('registration','active')
     and champion_team_id is distinct from new.champion_team_id;
 
   return new;
