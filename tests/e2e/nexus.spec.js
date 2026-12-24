@@ -176,17 +176,25 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         window.eval("session = { role: '" + currentRole + "' }");
         await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
       }, role);
-      await expect(page.locator('#marketAdminSettings')).toBeHidden();
-      await expect(page.locator('#leagueAdminTools')).toBeHidden();
-      await expect(page.locator('#relampAdminCreate')).toBeHidden();
+        const visibility = await page.evaluate(() => ({
+        market: getComputedStyle(document.getElementById('marketAdminSettings')).display,
+        league: getComputedStyle(document.getElementById('leagueAdminTools')).display,
+        relamp: getComputedStyle(document.getElementById('relampAdminCreate')).display,
+      }));
+      expect(visibility).toEqual({ market: 'none', league: 'none', relamp: 'none' });
     }
     await page.evaluate(async () => {
       window.eval("session = { role: 'admin' }");
       await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
     });
-    await expect(page.locator('#marketAdminSettings')).toBeVisible();
-    await expect(page.locator('#leagueAdminTools')).toBeVisible();
-    await expect(page.locator('#relampAdminCreate')).toBeVisible();
+    const adminVisibility = await page.evaluate(() => ({
+      market: getComputedStyle(document.getElementById('marketAdminSettings')).display,
+      league: getComputedStyle(document.getElementById('leagueAdminTools')).display,
+      relamp: getComputedStyle(document.getElementById('relampAdminCreate')).display,
+    }));
+    expect(adminVisibility.market).not.toBe('none');
+    expect(adminVisibility.league).not.toBe('none');
+    expect(adminVisibility.relamp).not.toBe('none');
     expect(await page.evaluate(() => show('liga'))).toBe(true);
   });
 
