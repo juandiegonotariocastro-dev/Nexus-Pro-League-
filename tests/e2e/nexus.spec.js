@@ -76,13 +76,31 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('shows Google sign-in only for administrator access', async ({ page }) => {
+  test('offers Google sign-in to players, DTs and administrators', async ({ page }) => {
     await page.locator('#nexusHeaderLogin').click();
     await expect(page.locator('#loginGate')).toBeVisible();
-    await expect(page.locator('#nexusGoogleAccess')).toBeHidden();
-    await page.locator('#accessType').selectOption('admin');
-    await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
-    await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
+    for (const role of ['player', 'dt', 'admin']) {
+      await page.locator('#accessType').selectOption(role);
+      await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
+      await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
+      if (role === 'admin') await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
+      else await expect(page.locator('#nexusVerifyAdminEmail')).toBeHidden();
+    }
+  });
+
+  test('opens player registration from the header create-account button', async ({ page }) => {
+    await page.locator('#nexusHeaderCreateAccount').click();
+    await expect(page.locator('#perfilJugador')).toHaveClass(/active/);
+    await expect(page.locator('#playerRegisterScreen')).toBeVisible();
+    await expect(page.locator('#nexusPlayerRegisterSubmit')).toBeVisible();
+  });
+
+  test('returns the document to the top when changing navigation views', async ({ page }) => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.evaluate(() => show('relampagos'));
+    await expect(page.locator('#relampagos')).toHaveClass(/active/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test('navigates every visible visitor module to its own view', async ({ page }) => {
@@ -288,6 +306,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await expect(page.locator('#nexusNavToggle')).toBeVisible();
       await expect(page.locator('#nexusHeaderLogin')).toBeVisible();
+      await expect(page.locator('#nexusHeaderCreateAccount')).toBeVisible();
     });
   }
 

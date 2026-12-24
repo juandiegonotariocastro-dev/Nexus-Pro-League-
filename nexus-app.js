@@ -136,7 +136,7 @@ function switchAccess(){
   const passwordLoginButton=$('nexusPasswordLoginButton');
   if(passwordLoginButton)passwordLoginButton.style.display=type==='admin'?'none':'';
   const googlePanel=$('nexusGoogleAccess');
-  if(googlePanel)googlePanel.style.display=type==='admin'?'grid':'none';
+  if(googlePanel)googlePanel.style.display='grid';
   const verifyAdminEmailButton=$('nexusVerifyAdminEmail');
   if(verifyAdminEmailButton)verifyAdminEmailButton.style.display=type==='admin'?'':'none';
   fillDTRequestTeams();
@@ -228,7 +228,7 @@ function nexusInstallGoogleAccessButtons(){
   if(!panel){
     panel=document.createElement('div');panel.id='nexusGoogleAccess';
     panel.style.cssText='display:none;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
-    panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Acceso exclusivo de la cuenta administradora autorizada. Vincula Google a tu cuenta existente; no crea otro perfil.</small>';
+    panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Cualquier persona puede entrar o crear su cuenta con Google. La primera vez deberá completar su perfil de jugador.</small>';
     box.appendChild(panel);
   }
   const googleButton=document.getElementById('nexusContinueGoogle');
@@ -264,30 +264,55 @@ async function nexusRestoreAdminAfterOAuth(){
       if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
       return;
     }
-    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('role').eq('id',authSession.user.id).maybeSingle();
+    const user=authSession.user;
+    const googleLinked=user.app_metadata?.provider==='google'||(user.identities||[]).some(identity=>identity.provider==='google');
+    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
     if(error)throw error;
-    if(profile?.role!=='admin'){
-      if(callbackPresent){
-        await window.nexusSupabase.auth.signOut();
-        session={role:'visitor',user:'Visitante'};
-        playerSessionId=null;
-        history.replaceState({},document.title,window.location.pathname);
-        $('loginGate').style.display='grid';
-        $('appShell').classList.remove('hidden');
-        switchAccess();
-        alert('Esta cuenta de Google no está vinculada a la cuenta administradora autorizada. Se cerró la sesión por seguridad.');
-      }
+    if(!profile){
+      if(!googleLinked)return;
+      session={role:'visitor',user:'Visitante'};
+      playerSessionId=null;
+      window.nexusGoogleProfileSetup=true;
+      $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
+      applyPermissions();
+      show('perfilJugador');
+      showPlayerAuth('register');
+      const emailField=$('playerRegEmail');
+      if(emailField){emailField.value=user.email||'';emailField.readOnly=true;}
+      const meta=user.user_metadata||{};
+      const suggested=String(meta.full_name||meta.name||meta.preferred_username||'').trim();
+      if(suggested&&!$('playerRegName').value)$('playerRegName').value=suggested.slice(0,40);
+      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
       return;
     }
-    session={role:'admin',user:authSession.user.email};
-    nexusAuthRestoredUserId=authSession.user.id;
-    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
-    applyPermissions();await nexusLoadAdminData();show('competiciones');
-    const googleLinked=(authSession.user.identities||[]).some(identity=>identity.provider==='google');
-    if(callbackPresent){
-      history.replaceState({},document.title,window.location.pathname);
-      if(googleLinked)alert('Acceso confirmado. Google está vinculado a la misma cuenta administradora.');
+    if(nexusAuthRestoredUserId===user.id&&session?.role!=='visitor'){
+      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+      return;
     }
+    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
+    nexusAuthRestoredUserId=user.id;
+    if(profile.role==='admin'){
+      session={role:'admin',user:user.email};
+      playerSessionId=null;
+      applyPermissions();
+      await nexusLoadAdminData();
+      show('competiciones');
+      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+      return;
+    }
+    const player=nexusMapPlayer(profile);
+    await nexusSyncPlayerMembership(profile.id,player);
+    db.players=db.players.filter(p=>p.id!==player.id);
+    db.players.push(player);
+    playerSessionId=player.id;
+    session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+    applyPermissions();
+    await nexusLoadPublicData();
+    if(player.isHeadCoach)await nexusLoadMyTeamData();
+    enterApp(player.isHeadCoach?'miEquipo':'inicio');
+    renderPlayerProfile();
+    if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+    if(callbackPresent&&googleLinked)console.info('NEXUS: acceso de Google restaurado para el perfil existente.');
   }catch(err){console.warn('NEXUS OAuth session restore:',err);}
   finally{nexusAuthRestoreInFlight=false;}
 }
@@ -680,9 +705,9 @@ function show(id){
   });
   try{renderAll();}catch(error){console.error('NEXUS: error rendering view',id,error);}
   const main=document.querySelector('#appShell main');
-  if(main)main.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-  const navButton=document.querySelector('#nav button[data-view="'+CSS.escape(id)+'"]');
-  if(navButton&&window.matchMedia('(max-width: 760px)').matches)navButton.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+  const scrollBehavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+  if(main)main.scrollTo({top:0,behavior:scrollBehavior});
+  window.scrollTo({top:0,behavior:scrollBehavior});
   return true;
 }
 function nexusOpenNavigation(){
@@ -793,31 +818,106 @@ function showPlayerAuth(mode){
   loginScreen.hidden=register;
   $('playerAuthTitle').textContent=register?'Crea tu cuenta':'Bienvenido de nuevo';
   $('playerAuthSubtitle').textContent=register?'Regístrate como jugador para inscribirte y competir.':'Inicia sesión para entrar a tu perfil y continuar compitiendo.';
+  const googleSetup=register&&!!window.nexusGoogleProfileSetup;
+  const emailField=$('playerRegEmail');
+  if(emailField)emailField.readOnly=googleSetup;
+  const passwordField=$('playerRegPasswordField'),confirmField=$('playerRegPasswordConfirmField');
+  if(passwordField)passwordField.style.display=googleSetup?'none':'';
+  if(confirmField)confirmField.style.display=googleSetup?'none':'';
+  const pass=$('playerRegPass'),pass2=$('playerRegPass2');
+  if(pass){pass.required=!googleSetup;pass.disabled=googleSetup;}
+  if(pass2){pass2.required=!googleSetup;pass2.disabled=googleSetup;}
+  const submit=$('nexusPlayerRegisterSubmit');
+  if(submit)submit.textContent=googleSetup?'Completar registro':'Crear cuenta';
+  const registerGoogle=$('nexusPlayerRegisterGoogle');
+  if(registerGoogle)registerGoogle.style.display=googleSetup?'none':'';
   const focusId=register?'playerRegName':'playerLoginName';
   setTimeout(()=>$(focusId)?.focus(),0);
 }
 async function registerPlayerAccount(){
-  const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
-  const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
-  if(!name||!email||!pass||!pass2)return alert('Completa gamertag, correo y contraseña.');
-  if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
-  if(pass!==pass2)return alert('Las contraseñas no coinciden.');
-  const residenceCity=$('playerRegCity').value.trim(),residenceState=$('playerRegState').value.trim(),residenceCountry=$('playerRegCountry').value.trim(),timezone=$('playerRegTimezone').value.trim();
-  if(!residenceCity||!residenceState||!residenceCountry||!timezone)return alert('Completa ciudad, estado, país y zona horaria de residencia.');
-  try{new Intl.DateTimeFormat('es-MX',{timeZone:timezone});}catch(_){return alert('La zona horaria no es válida. Usa una zona IANA, por ejemplo America/Mexico_City.');}
-  const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null,residence_city:residenceCity,residence_state:residenceState,residence_country:residenceCountry,timezone};
-  const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata}});
-  if(error)return alert('No se pudo crear la cuenta: '+error.message);
-  if(data.session&&data.user){
-    const profile={id:data.user.id,gamertag:name,ea_id:eaId||null,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
-    const saved=await window.nexusSupabase.from('profiles').upsert(profile,{onConflict:'id'}).select('*').single();
-    if(saved.error)return alert('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
-        const player=nexusMapPlayer(saved.data);await nexusSyncPlayerMembership(saved.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session={role:'player',user:player.name};
-    ['playerRegName','playerRegEmail','playerRegId','playerRegPass','playerRegPass2','playerRegNum'].forEach(id=>$(id).value='');save();enterApp('inicio');renderPlayerProfile();
-    alert('Cuenta y perfil creados en Supabase.');
-  }else{
-    show('inicio');
-    alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
+  const button=$('nexusPlayerRegisterSubmit');
+  const originalLabel=button?.textContent||'Crear cuenta';
+  if(button){button.disabled=true;button.textContent='Procesando…';}
+  try{
+    const name=$('playerRegName').value.trim(),email=$('playerRegEmail').value.trim(),eaId=$('playerRegId').value.trim();
+    const pass=$('playerRegPass').value,pass2=$('playerRegPass2').value;
+    const residenceCity=$('playerRegCity').value.trim(),residenceState=$('playerRegState').value.trim(),residenceCountry=$('playerRegCountry').value.trim(),timezone=$('playerRegTimezone').value.trim();
+    if(!name||!email)return alert('Completa tu gamertag y correo electrónico.');
+    const {data:sessionData,error:sessionError}=await window.nexusSupabase.auth.getSession();
+    if(sessionError)throw sessionError;
+    const currentUser=sessionData.session?.user||null;
+    const googleSetup=!!(currentUser&&window.nexusGoogleProfileSetup);
+    if(currentUser&&!googleSetup)throw new Error('Ya existe una sesión activa. Cierra sesión antes de crear otra cuenta.');
+    if(!googleSetup){
+      if(!pass||!pass2)return alert('Completa tu contraseña y confirmación.');
+      if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
+      if(pass!==pass2)return alert('Las contraseñas no coinciden.');
+    }
+    if(!residenceCity||!residenceState||!residenceCountry||!timezone)return alert('Completa ciudad, estado, país y zona horaria de residencia.');
+    try{new Intl.DateTimeFormat('es-MX',{timeZone:timezone});}catch(_){return alert('La zona horaria no es válida. Usa una zona IANA, por ejemplo America/Mexico_City.');}
+    const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null,residence_city:residenceCity,residence_state:residenceState,residence_country:residenceCountry,timezone};
+    let profileData=null;
+    if(googleSetup){
+      if(currentUser.email&&email.toLowerCase()!==currentUser.email.toLowerCase())throw new Error('Usa el correo de Google con el que iniciaste sesión.');
+      const existing=await window.nexusSupabase.from('profiles').select('*').eq('id',currentUser.id).maybeSingle();
+      if(existing.error)throw existing.error;
+      if(existing.data){
+        profileData=existing.data;
+        if(profileData.role!=='admin'){
+          const updated=await window.nexusSupabase.from('profiles').update({gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number}).eq('id',currentUser.id).select('*').single();
+          if(updated.error)throw updated.error;
+          profileData=updated.data;
+        }
+      }else{
+        const saved=await window.nexusSupabase.from('profiles').insert({id:currentUser.id,gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false}).select('*').single();
+        if(saved.error)throw saved.error;
+        profileData=saved.data;
+      }
+      if(profileData.role!=='admin'){
+        const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
+        if(residence.error)throw residence.error;
+      }
+    }else{
+      const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata,emailRedirectTo:window.location.origin+window.location.pathname}});
+      if(error)throw error;
+      if(data.session&&data.user){
+        const saved=await window.nexusSupabase.from('profiles').upsert({id:data.user.id,gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false},{onConflict:'id'}).select('*').single();
+        if(saved.error)throw saved.error;
+        profileData=saved.data;
+        const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
+        if(residence.error)throw residence.error;
+      }else{
+        alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
+        showPlayerAuth('login');
+        return;
+      }
+    }
+    if(!profileData)throw new Error('No se pudo completar tu perfil.');
+    window.nexusGoogleProfileSetup=false;
+    nexusAuthRestoredUserId=profileData.id;
+    if(profileData.role==='admin'){
+      session={role:'admin',user:currentUser?.email||email};
+      playerSessionId=null;
+      applyPermissions();await nexusLoadAdminData();enterApp('competiciones');
+      return;
+    }
+    if(!['player','coach'].includes(profileData.role))throw new Error('El perfil no tiene un rol de jugador válido.');
+    const player=nexusMapPlayer(profileData);
+    await nexusSyncPlayerMembership(profileData.id,player);
+    db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
+    playerSessionId=player.id;
+    session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+    $('playerRegEmail').readOnly=false;
+    ['playerRegName','playerRegEmail','playerRegId','playerRegPass','playerRegPass2','playerRegNum'].forEach(id=>$(id).value='');
+    save();
+    if(player.isHeadCoach)await nexusLoadMyTeamData();
+    enterApp('inicio');renderPlayerProfile();
+    alert(googleSetup?'Tu perfil de NEXUS quedó creado. Ya puedes entrar con Google.':'Cuenta y perfil creados correctamente.');
+  }catch(err){
+    console.error('NEXUS player registration:',err);
+    alert('No se pudo completar el registro: '+(err?.message||'Error inesperado. Inténtalo de nuevo.'));
+  }finally{
+    if(button){button.disabled=false;button.textContent=window.nexusGoogleProfileSetup?'Completar registro':originalLabel;}
   }
 }
 async function loginPlayerAccount(){
