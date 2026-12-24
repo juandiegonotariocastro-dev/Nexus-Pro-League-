@@ -8,3 +8,6 @@
   Cache-Control: no-cache, no-store, must-revalidate
 /nexus-modules.js
   Cache-Control: no-cache, no-store, must-revalidate
+
+/nexus-qa.html
+  X-Robots-Tag: noindex, nofollow
