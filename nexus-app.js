@@ -382,7 +382,7 @@ function applyPermissions(){
   document.querySelectorAll('nav button[data-view]').forEach(b=>{
     const id=b.dataset.view;
     const adminOnlyViews=['jugadores','relampagos','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
-    const allowed=role==='admin'||(!adminOnlyViews.includes(id)&&(!role||role==='visitor'||NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id))));
+    const allowed=role==='admin'||(!adminOnlyViews.includes(id)&&(NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id))));
     b.style.display=allowed?'':'none';
   });
   const approval=$('dtApprovalCard');if(approval)approval.style.display='none';
