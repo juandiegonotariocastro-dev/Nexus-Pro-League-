@@ -11,7 +11,7 @@ async function handle(req,env){
  const u=new URL(req.url),p=u.pathname;
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"GET,POST,OPTIONS"}});
 
- if(p==="/robots.txt"&&req.method==="GET")return new Response("User-agent: *\\nAllow: /\\nDisallow: /api/\\nDisallow: /nexus-qa.html\\nSitemap: https://nexus-pro-league-ewu.pages.dev/sitemap.xml\\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600"}});
+ if(p==="/robots.txt"&&req.method==="GET")return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /nexus-qa.html\nSitemap: https://nexus-pro-league-ewu.pages.dev/sitemap.xml\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600"}});
  if((p==="/sitemap.xml"||p==="/api/sitemap.xml")&&req.method==="GET")return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://nexus-pro-league-ewu.pages.dev/</loc></url></urlset>',{headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=3600"}});
  if(p==="/api/health"){const r=await env.DB.prepare("SELECT COUNT(*) AS tables_count FROM sqlite_master WHERE type='table'").first();return json({ok:true,service:"NEXUS PRO LEAGUE API",database:"connected",tables:r?.tables_count??0})}
  if(p==="/api/auth/register"&&req.method==="POST"){
