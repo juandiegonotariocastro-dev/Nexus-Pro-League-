@@ -701,8 +701,8 @@ document.querySelectorAll('#nav button[data-view]').forEach(b=>{
 function nexusResidenceSettings(){try{return JSON.parse(localStorage.getItem('nexus_visitor_residence_v1')||'null')||{};}catch(_){return{};}}
 function nexusCurrentResidence(){
   const player=db.players.find(p=>p.id===playerSessionId);
-  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:true};
   const v=nexusResidenceSettings();
+  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||v.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:true};
   return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:false};
 }
 function nexusUpdateMexicoClock(){
