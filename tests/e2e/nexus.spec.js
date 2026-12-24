@@ -1,0 +1,276 @@
+const { test, expect } = require('@playwright/test');
+
+const publicPages = [
+  'liga-nexus.html',
+  'torneos-nexus.html',
+  'jugadores-nexus.html',
+  'mercado-fichajes-nexus.html',
+];
+
+test.describe('NEXUS public end-to-end smoke tests', () => {
+  test.beforeEach(async ({ page }) => {
+    // Keep this suite strictly read-only: all Supabase traffic is intercepted.
+    await page.route('https://phokjrbkdtmkpwqxrjte.supabase.co/**', async route => {
+      const request = route.request();
+      const url = request.url();
+      if (request.method() === 'OPTIONS') {
+        return route.fulfill({
+          status: 204,
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+            'access-control-allow-headers': '*',
+          },
+        });
+      }
+      if (url.includes('/auth/v1/user')) {
+        return route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify({ message: 'No active test session', code: 'no_session' }),
+        });
+      }
+      if (url.includes('/realtime/v1/')) return route.abort();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': '*',
+          'content-range': '*/0',
+        },
+        body: '[]',
+      });
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => page.evaluate(() => typeof window.supabase)).toBe('object');
+    await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+  });
+
+  test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.locator('#nexusNavToggle').click();
+    await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+    await page.locator('#nexusNavClose').click();
+    await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
+    await page.locator('#nexusNavToggle').click();
+    await page.evaluate(() => {
+      window.__nexusShowTrace = [];
+      const originalShow = window.show;
+      window.show = (id) => {
+        const result = originalShow(id);
+        const target = document.getElementById(id);
+        window.__nexusShowTrace.push({ id, result, targetTag: target?.tagName, targetClass: target?.className, inMain: !!target?.closest('main'), views: [...document.querySelectorAll('.view')].map(v => v.id), active: [...document.querySelectorAll('.view.active')].map(v => v.id) });
+        return result;
+      };
+    });
+    await page.locator('#nav button[data-view="competiciones"]').first().click();
+    const trace = await page.evaluate(() => window.__nexusShowTrace);
+    expect(trace[0]?.result).toBe(true);
+    expect(trace[0]?.active).toContain('competiciones');
+    await expect(page.locator('#competiciones')).toHaveClass(/active/);
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('navigates every visible visitor module to its own view', async ({ page }) => {
+    await page.locator('#nexusNavToggle').click();
+    const ids = await page.locator('#nav button[data-view]:visible').evaluateAll(buttons =>
+      [...new Set(buttons.map(button => button.dataset.view))]
+    );
+    expect(ids.length).toBeGreaterThan(5);
+    for (const id of ids) {
+      await page.evaluate(() => nexusOpenNavigation());
+      await page.locator(`#nav button[data-view="${id}"]:visible`).first().click({ force: true });
+      await expect(page.locator(`#${id}`)).toHaveClass(/active/);
+    }
+  });
+
+  test('league participants see top-three standings, scorers, assists and MVPs', async ({ page }) => {
+    const competitionId = '10000000-0000-4000-8000-000000000001';
+    const seasonId = '20000000-0000-4000-8000-000000000001';
+    const matchId = '30000000-0000-4000-8000-000000000001';
+    const teamIds = [1, 2, 3, 4].map(n => `40000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+    const playerIds = [1, 2, 3, 4].map(n => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+    const teams = teamIds.map((id, i) => ({ id, name: `Equipo ${i + 1}`, badge_url: null, approval_status: 'approved' }));
+    const players = playerIds.map((id, i) => ({
+      id, gamertag: `Jugador ${i + 1}`, primary_position: 'DC',
+      team_id: teamIds[i], team_name: `Equipo ${i + 1}`, jersey_number: i + 1, avatar_url: null,
+    }));
+    const fixtures = {
+      competitions: [
+        { id: competitionId, name: 'Liga Mexicana Nexus', nexus_league_key: 'liga_mexicana_nexus', status: 'active', season_id: seasonId, competition_policy: {}, champion_team_id: null },
+        { id: '10000000-0000-4000-8000-000000000002', name: 'Nexus Premier League', nexus_league_key: 'nexus_premier_league', status: 'active', season_id: null, competition_policy: {}, champion_team_id: null },
+        { id: '10000000-0000-4000-8000-000000000003', name: 'Nexus Mundial', nexus_league_key: 'nexus_mundial', status: 'active', season_id: null, competition_policy: {}, champion_team_id: null },
+      ],
+      nexus_league_seasons: [{ id: seasonId, competition_id: competitionId, season_id: seasonId, season_label: 'Temporada E2E', status: 'active', starts_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01T00:00:00Z', champion_team_id: null }],
+      seasons: [{ id: seasonId, name: 'Temporada E2E', status: 'active' }],
+      competition_entries: [],
+      league_fixtures: [],
+      league_standings: teamIds.map((team_id, i) => ({ season_id: seasonId, team_id, played: 1, won: i === 0 ? 1 : 0, drawn: 0, lost: i === 0 ? 0 : 1, goals_for: 4 - i, goals_against: i, goal_difference: 4 - 2 * i, points: 3 - i, position: i + 1 })),
+      competition_rounds: [],
+      matches: [{ id: matchId, season_id: seasonId, competition_round_id: null, match_number: 1, home_team_id: teamIds[0], away_team_id: teamIds[1], home_goals: 2, away_goals: 1, home_penalties: null, away_penalties: null, winner_team_id: teamIds[0], status: 'finished', match_date: '2026-12-24T20:00:00Z', competition_id: competitionId }],
+      teams,
+      player_match_stats: playerIds.map((player_id, i) => ({ match_id: matchId, player_id, goals: 12 - i * 2, assists: 10 - i * 2, mvp: i < 3, clean_sheets_gk: 0, clean_sheets_def: 0 })),
+      public_player_directory: players,
+      match_team_lineups: [],
+      match_team_reports: [],
+    };
+    await page.route('https://phokjrbkdtmkpwqxrjte.supabase.co/rest/v1/**', async route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'access-control-allow-headers': '*' } });
+      const table = new URL(route.request().url()).pathname.split('/').pop();
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'content-range': '*/0' }, body: JSON.stringify(fixtures[table] || []) });
+    });
+    await page.evaluate(() => window.eval("session = { role: 'player' }; show('competiciones')"));
+    await page.evaluate(async () => window.nexusLeaguesRefresh(true));
+    const panel = page.locator('#nexusLeagueSeasonPanel');
+    await expect(panel).toContainText('Clasificación');
+    await expect(panel).toContainText('Goleadores');
+    await expect(panel).toContainText('Asistidores');
+    await expect(panel).toContainText('MVPs');
+    await expect(panel).toContainText('Equipo 1');
+    await expect(panel).toContainText('Equipo 3');
+    await expect(panel).not.toContainText('Equipo 4');
+    await expect(panel).toContainText('Jugador 1');
+    await expect(panel).toContainText('Jugador 3');
+    await expect(panel).not.toContainText('Jugador 4');
+
+    await page.evaluate(() => window.eval("session = { role: 'dt' }; show('competiciones')"));
+    await page.evaluate(async () => window.nexusLeaguesRefresh(true));
+    await expect(panel).toContainText('Equipo 4');
+    await expect(panel).toContainText('Jugador 4');
+  });
+
+  test('keeps private views blocked for visitors, players and DTs', async ({ page }) => {
+    const visitor = await page.evaluate(() => {
+      window.eval("session = { role: 'visitor' }");
+      return window.eval("show('liga')");
+    });
+    expect(visitor).toBe(false);
+
+    const player = await page.evaluate(() => {
+      window.eval("session = { role: 'player' }");
+      return window.eval("show('liga')");
+    });
+    expect(player).toBe(false);
+
+    const coachLeague = await page.evaluate(() => {
+      window.eval("session = { role: 'dt' }");
+      return window.eval("show('liga')");
+    });
+    expect(coachLeague).toBe(false);
+
+    const coachTeam = await page.evaluate(() => window.eval("show('miEquipo')"));
+    expect(coachTeam).toBe(true);
+
+    const adminLeague = await page.evaluate(() => {
+      window.eval("session = { role: 'admin' }");
+      return window.eval("show('liga')");
+    });
+    expect(adminLeague).toBe(true);
+  });
+
+  test('DT navigation exposes team management without administration controls', async ({ page }) => {
+    await page.evaluate(() => window.eval("session = { role: 'dt' }; applyPermissions();"));
+    await page.locator('#nexusNavToggle').click();
+    await expect(page.locator('#navMyTeam')).toBeVisible();
+    await expect(page.locator('#nexusModulesNav')).toBeVisible();
+    await expect(page.locator('#nexusAdminNav')).toBeHidden();
+    await expect(page.locator('#nav button[data-view="bajas"]:visible').first()).toBeVisible();
+    await expect(page.locator('#nav button[data-view="relampagos"]:visible')).toHaveCount(0);
+    await expect(page.locator('#nav button[data-view="jugadores"]:visible')).toHaveCount(0);
+  });
+
+  test('administrator can see both public modules and administration navigation', async ({ page }) => {
+    await page.evaluate(() => {
+      window.eval("session = { role: 'admin' }; applyPermissions();");
+    });
+    await page.locator('#nexusNavToggle').click();
+    await expect(page.locator('#nexusModulesNav')).toBeVisible();
+    await expect(page.locator('#nexusAdminNav')).toBeVisible();
+    for (const id of ['nexusNewsroom', 'nexusCards', 'nexusScouting', 'nexusCalendar', 'nexusNotifications']) {
+      expect(await page.evaluate(viewId => show(viewId), id)).toBe(true);
+      await expect(page.locator(`#${id}`)).toHaveClass(/active/);
+    }
+    expect(await page.evaluate(() => show('nexusAdminEntries'))).toBe(true);
+    await expect(page.locator('#nexusAdminEntries')).toHaveClass(/active/);
+  });
+
+  test('uses the visitor residence for the live clock and Mexican timezone suggestions', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('nexus_visitor_residence_v1', JSON.stringify({
+      city: 'Villahermosa',
+      state: 'Tabasco',
+      country: 'México',
+      timezone: 'America/Mexico_City',
+    })));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#nexusClockLocation')).toContainText('VILLAHERMOSA');
+    await expect.poll(() => page.locator('#nexusMexicoClock').textContent()).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+    const zones = await page.evaluate(() => ({
+      tabasco: nexusSuggestTimezone('Villahermosa', 'Tabasco', 'México'),
+      quintanaRoo: nexusSuggestTimezone('Cancún', 'Quintana Roo', 'México'),
+      bajaCalifornia: nexusSuggestTimezone('Tijuana', 'Baja California', 'México'),
+      sonora: nexusSuggestTimezone('Hermosillo', 'Sonora', 'México'),
+      chihuahua: nexusSuggestTimezone('Chihuahua', 'Chihuahua', 'México'),
+      sinaloa: nexusSuggestTimezone('Culiacán', 'Sinaloa', 'México'),
+    }));
+    expect(zones).toEqual({
+      tabasco: 'America/Mexico_City',
+      quintanaRoo: 'America/Cancun',
+      bajaCalifornia: 'America/Tijuana',
+      sonora: 'America/Hermosillo',
+      chihuahua: 'America/Chihuahua',
+      sinaloa: 'America/Mazatlan',
+    });
+  });
+
+  test('hides admin-only controls from visitors, players and DTs', async ({ page }) => {
+    for (const role of ['visitor', 'player', 'dt']) {
+      await page.evaluate(async currentRole => {
+        window.eval("session = { role: '" + currentRole + "' }");
+        await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
+      }, role);
+        const visibility = await page.evaluate(() => ({
+        market: getComputedStyle(document.getElementById('marketAdminSettings')).display,
+        league: getComputedStyle(document.getElementById('leagueAdminTools')).display,
+        relamp: getComputedStyle(document.getElementById('relampAdminCreate')).display,
+      }));
+      expect(visibility).toEqual({ market: 'none', league: 'none', relamp: 'none' });
+    }
+    await page.evaluate(async () => {
+      window.eval("session = { role: 'admin' }");
+      await Promise.all([renderMarket(), renderLeague(), renderRelampagos()]);
+    });
+    const adminVisibility = await page.evaluate(() => ({
+      market: getComputedStyle(document.getElementById('marketAdminSettings')).display,
+      league: getComputedStyle(document.getElementById('leagueAdminTools')).display,
+      relamp: getComputedStyle(document.getElementById('relampAdminCreate')).display,
+    }));
+    expect(adminVisibility.market).not.toBe('none');
+    expect(adminVisibility.league).not.toBe('none');
+    expect(adminVisibility.relamp).not.toBe('none');
+    expect(await page.evaluate(() => show('liga'))).toBe(true);
+  });
+
+  for (const width of [360, 390, 420, 768, 1024, 1440]) {
+    test(`has no horizontal overflow at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect(page.locator('#nexusNavToggle')).toBeVisible();
+      await expect(page.locator('#nexusHeaderLogin')).toBeVisible();
+    });
+  }
+
+  for (const path of publicPages) {
+    test(`${path} has one H1, canonical and description`, async ({ page }) => {
+      await page.goto(`/${path}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h1')).toHaveCount(1);
+      const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+      expect(canonical.endsWith(path)).toBe(true);
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
+    });
+  }
+});

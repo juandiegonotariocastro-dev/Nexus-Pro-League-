@@ -4,9 +4,7 @@ export default {
 
     // Keep the existing NEXUS API and SEO endpoints on the live D1-backed Worker.
     if (
-      url.pathname.startsWith("/api/") ||
-      url.pathname === "/robots.txt" ||
-      url.pathname === "/sitemap.xml"
+      url.pathname.startsWith("/api/")
     ) {
       const upstream = new URL(
         "https://nexus-pro-league.juandiegonotariocastro.workers.dev" +

@@ -1,0 +1,70 @@
+name: NEXUS validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/nexus-platform-completion]
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check JavaScript syntax
+        run: |
+          node --check nexus-app.js
+          node --check nexus-modules.js
+          node --check nexus-leagues.js
+          node --check vendor/supabase.js
+          node --check playwright.config.js
+          node --check tests/e2e/nexus.spec.js
+      - name: Check patch whitespace
+        run: git diff --check origin/main...HEAD
+      - name: Verify NEXUS modules are loaded
+        run: |
+          grep -q './nexus-leagues.js' index.html
+          grep -q './nexus-modules.js' index.html
+          grep -q './vendor/supabase.js' index.html
+          ! grep -q 'cdn.jsdelivr.net/npm/@supabase/supabase-js' index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('index.html').read_text()
+          script = '<script defer src="./vendor/supabase.js"></script>'
+          pos = html.index(script)
+          assert pos > html.rfind('</style>', 0, pos), 'Supabase script must be outside CSS style blocks'
+          assert html.index(script) < html.index('<script defer src="./nexus-app.js"></script>'), 'Supabase must load before app scripts'
+          PY
+      - name: Verify player profile persistence and single league script load
+        run: |
+          grep -q "async function savePlayerProfile" nexus-app.js
+          grep -q "window.nexusSupabase.from('profiles').update" nexus-app.js
+          test "$(grep -o 'src="./nexus-leagues.js"' index.html | wc -l)" -eq 1
+          ! grep -q "nexusLeagueScript.src" nexus-modules.js
+          grep -q "'womens-world-cup'" nexus-app.js
+          grep -q "window.NEXUS_EVENT_CALENDAR" nexus-modules.js
+          grep -q "body.npl-theme-womens-world-cup" index.html
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run isolated read-only browser tests
+        env:
+          CI: true
+        run: npx playwright test

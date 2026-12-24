@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
-Sitemap: https://nexus-pro-liga.juandiegonotariocastro.workers.dev/sitemap.xml
+Disallow: /api/
+Disallow: /nexus-qa.html
+Sitemap: https://nexus-pro-league-ewu.pages.dev/sitemap.xml
