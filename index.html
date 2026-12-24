@@ -1137,4 +1137,20 @@ document.addEventListener('DOMContentLoaded',function(){
   }
 });
 </script>
+
+<style id="nexus-mobile-content-offset-fix">
+/* Keep the mobile header in document flow so it cannot cover the selected view. */
+@media (max-width: 850px) {
+  #appShell > header {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    width: 100% !important;
+  }
+  #appShell main {
+    margin: 0 !important;
+  }
+}
+</style>
 </body></html>
