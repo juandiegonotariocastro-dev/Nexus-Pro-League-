@@ -279,7 +279,8 @@ window.nexusSyncAdminNavigation=function(){
  adminGroup.style.display=isAdmin?'':'none';
  nav.querySelectorAll('.nav-group').forEach(group=>{
   if(group===adminGroup)return;
-  group.style.display=isAdmin?'none':'';
+  const visible=[...group.querySelectorAll('button[data-view]')].some(b=>getComputedStyle(b).display!=='none');
+  group.style.display=visible?'':'none';
  });
  adminGroup.querySelectorAll('button[data-view]').forEach(b=>b.style.display=isAdmin?'':'none');
 };
