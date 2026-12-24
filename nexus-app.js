@@ -14,6 +14,7 @@ const SUPABASE_KEY='sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd';
 window.nexusSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 if(db&&Object.prototype.hasOwnProperty.call(db,'accounts'))db.accounts=[];
 let nexusRealtimeChannel=null,nexusRefreshTimer=null;
+let nexusPrivateResidence=null,nexusResidenceLoadFor=null;
 function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer);nexusRefreshTimer=setTimeout(async()=>{try{if(session?.role==='admin')await nexusLoadAdminData();else{await nexusLoadPublicData();if(session?.role==='dt')await nexusLoadMyTeamData();if(session?.role==='player'&&playerSessionId){const p=db.players.find(x=>x.id===playerSessionId);if(p){await nexusSyncPlayerMembership(playerSessionId,p);renderAll();}}}}catch(e){console.warn('NEXUS realtime refresh:',e.message||e);}},300);}
 function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','nexus_league_seasons','nexus_newsroom_announcements','nexus_theme_events','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','coach_applications'];let ch=window.nexusSupabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
 nexusStartRealtime();
@@ -22,7 +23,7 @@ let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
 function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[],logo:row.badge_url||'',createdBy:row.created_by||null,approvalStatus:row.approval_status||'approved',order:index+1,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}
-function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',residenceCity:row.residence_city||'',residenceState:row.residence_state||'',residenceCountry:row.residence_country||'',timezone:row.timezone||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
+function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
 async function nexusLoadPublicData(){
   try{
     const [teamsRes,seasonsRes,fixturesRes,matchesRes,standingsRes,playersRes,leagueSeasonsRes]=await Promise.all([
@@ -713,12 +714,19 @@ function nexusSuggestTimezone(city='',state='',country=''){
 function nexusCurrentResidence(){
   const player=db.players.find(p=>p.id===playerSessionId);
   const v=nexusResidenceSettings();
-  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||nexusSuggestTimezone(player.residenceCity,player.residenceState,player.residenceCountry),signed:true};
+  if(player){const r=nexusPrivateResidence||{};return{city:r.residence_city||'',state:r.residence_state||'',country:r.residence_country||'',timezone:r.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:true};}
   return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||nexusSuggestTimezone(v.city,v.state,v.country),signed:false};
+}
+async function nexusLoadPrivateResidence(playerId=playerSessionId){
+ if(!playerId||!window.nexusSupabase) return null;
+ const {data,error}=await window.nexusSupabase.rpc('get_player_residence',{p_player_id:playerId});
+ if(error)throw error;
+ nexusPrivateResidence=Array.isArray(data)?(data[0]||{}):(data||{});nexusResidenceLoadFor=playerId;nexusUpdateMexicoClock();return nexusPrivateResidence;
 }
 function nexusUpdateMexicoClock(){
   const el=$('nexusMexicoClock'),loc=$('nexusClockLocation');if(!el)return;
   const residence=nexusCurrentResidence();
+  if(residence.signed&&nexusResidenceLoadFor!==playerSessionId)nexusLoadPrivateResidence().catch(e=>console.warn('Reloj privado:',e.message||e));
   const cityLabel=[residence.city,residence.state,residence.country].filter(Boolean).join(', ')||'CONFIGURA TU CIUDAD';
   if(loc)loc.textContent=cityLabel.toUpperCase();
   try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:residence.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
@@ -778,7 +786,7 @@ async function registerPlayerAccount(){
   const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata}});
   if(error)return alert('No se pudo crear la cuenta: '+error.message);
   if(data.session&&data.user){
-    const profile={id:data.user.id,gamertag:name,ea_id:eaId||null,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,residence_city:metadata.residence_city,residence_state:metadata.residence_state,residence_country:metadata.residence_country,timezone:metadata.timezone,role:'player',coach_approved:false};
+    const profile={id:data.user.id,gamertag:name,ea_id:eaId||null,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false};
     const saved=await window.nexusSupabase.from('profiles').upsert(profile,{onConflict:'id'}).select('*').single();
     if(saved.error)return alert('La cuenta se creó, pero no se pudo guardar el perfil: '+saved.error.message);
         const player=nexusMapPlayer(saved.data);await nexusSyncPlayerMembership(saved.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session={role:'player',user:player.name};
@@ -799,7 +807,7 @@ async function loginPlayerAccount(){
   if(!result.data){
     const meta=data.user.user_metadata||{};
     if(!meta.gamertag)return alert('Tu cuenta no tiene un gamertag registrado. Contacta con administración.');
-    result=await window.nexusSupabase.from('profiles').insert({id:data.user.id,gamertag:meta.gamertag,ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,residence_city:meta.residence_city||null,residence_state:meta.residence_state||null,residence_country:meta.residence_country||null,timezone:meta.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',role:'player',coach_approved:false}).select('*').single();
+    result=await window.nexusSupabase.from('profiles').insert({id:data.user.id,gamertag:meta.gamertag,ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,role:'player',coach_approved:false}).select('*').single();
     if(result.error)return alert('No se pudo completar tu perfil: '+result.error.message);
   }
     const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
@@ -855,20 +863,19 @@ async function nexusRenderPublicPlayerProfile(){
  const box=$('nexusPublicPlayerProfile');if(!box||!nexusViewedPlayerId)return;
  box.innerHTML='<div class="empty">Cargando perfil del jugador…</div>';
  try{
-  const [pr,residenceRes,st,followers,following]=await Promise.all([
+  const [pr,st,followers,following]=await Promise.all([
    window.nexusSupabase.from('public_player_directory').select('id,gamertag,primary_position,secondary_position,jersey_number,team_name,avatar_url').eq('id',nexusViewedPlayerId).maybeSingle(),
-   window.nexusSupabase.from('public_player_residence').select('residence_city,residence_state,residence_country').eq('id',nexusViewedPlayerId).maybeSingle(),
    window.nexusSupabase.from('player_match_stats').select('goals,assists,mvp,clean_sheets_gk,clean_sheets_def').eq('player_id',nexusViewedPlayerId).limit(10000),
    window.nexusSupabase.from('player_follows').select('follower_id',{count:'exact',head:true}).eq('followed_id',nexusViewedPlayerId),
    window.nexusSupabase.from('player_follows').select('followed_id',{count:'exact',head:true}).eq('follower_id',nexusViewedPlayerId)
   ]);
-  if(pr.error)throw pr.error;if(residenceRes.error)throw residenceRes.error;if(st.error)throw st.error;if(followers.error)throw followers.error;if(following.error)throw following.error;if(!pr.data)throw new Error('Este perfil no está disponible.');
-  const p={...pr.data,...(residenceRes.data||{})},me=playerSessionId,own=!!me&&me===p.id;let isFollowing=false;
+  if(pr.error)throw pr.error;if(st.error)throw st.error;if(followers.error)throw followers.error;if(following.error)throw following.error;if(!pr.data)throw new Error('Este perfil no está disponible.');
+  const p=pr.data,me=playerSessionId,own=!!me&&me===p.id;let isFollowing=false;
   if(me&&!own){const rel=await window.nexusSupabase.from('player_follows').select('follower_id').eq('follower_id',me).eq('followed_id',p.id).maybeSingle();if(rel.error)throw rel.error;isFollowing=!!rel.data;}
   const totals=(st.data||[]).reduce((a,x)=>({matches:a.matches+1,goals:a.goals+(Number(x.goals)||0),assists:a.assists+(Number(x.assists)||0),mvp:a.mvp+(x.mvp?1:0),clean:a.clean+(Number(x.clean_sheets_gk)||0)+(Number(x.clean_sheets_def)||0)}),{matches:0,goals:0,assists:0,mvp:0,clean:0});
   const points=totals.goals*5+totals.assists*3+totals.mvp*8+totals.clean*4;
   const followButton=!me?'<p class="muted">Inicia sesión como jugador para seguir este perfil.</p>':own?'<span class="pill">Este es tu perfil</span>':'<button class="btn '+(isFollowing?'':'primary')+'" type="button" onclick="nexusToggleFollow(\''+p.id+'\','+(isFollowing?'false':'true')+')">'+(isFollowing?'Dejar de seguir':'Seguir jugador')+'</button>';
-  box.innerHTML='<section class="nexus-player-hero"><div class="nexus-player-identity"><div class="nexus-player-photo-wrap">'+(p.avatar_url?'<img class="nexus-player-photo" src="'+esc(p.avatar_url)+'" alt="Foto de '+esc(p.gamertag)+'">':'<span class="nexus-player-photo-fallback">⚽</span>')+'</div><div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER PROFILE · '+esc(p.primary_position||'—')+'</div><h2>'+esc(p.gamertag)+'</h2><div class="nexus-player-meta"><span>'+esc(p.secondary_position||'Sin segunda posición')+'</span><span>📍 '+esc([p.residence_city,p.residence_state,p.residence_country].filter(Boolean).join(', ')||'Residencia por definir')+'</span><span>🛡️ '+esc(p.team_name||'Agente libre')+'</span><span>'+(p.jersey_number?'#'+p.jersey_number:'Dorsal por definir')+'</span></div></div></div><div class="actions">'+followButton+'<button class="btn" type="button" onclick="show(\'explorarJugadores\')">Volver a jugadores</button></div></section><section class="nexus-social-stats"><div><strong>'+points+'</strong><span>Puntos</span></div><div><strong>'+totals.matches+'</strong><span>Partidos</span></div><div><strong>'+(followers.count||0)+'</strong><span>Seguidores</span></div><div><strong>'+(following.count||0)+'</strong><span>Siguiendo</span></div></section><section class="nexus-career-card"><h3>Estadísticas oficiales</h3><div class="nexus-career-grid"><div><strong>'+totals.goals+'</strong><span>Goles</span></div><div><strong>'+totals.assists+'</strong><span>Asistencias</span></div><div><strong>'+totals.mvp+'</strong><span>MVP</span></div><div><strong>'+totals.clean+'</strong><span>Porterías imbatidas</span></div></div></section>';
+  box.innerHTML='<section class="nexus-player-hero"><div class="nexus-player-identity"><div class="nexus-player-photo-wrap">'+(p.avatar_url?'<img class="nexus-player-photo" src="'+esc(p.avatar_url)+'" alt="Foto de '+esc(p.gamertag)+'">':'<span class="nexus-player-photo-fallback">⚽</span>')+'</div><div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER PROFILE · '+esc(p.primary_position||'—')+'</div><h2>'+esc(p.gamertag)+'</h2><div class="nexus-player-meta"><span>'+esc(p.secondary_position||'Sin segunda posición')+'</span><span>🛡️ '+esc(p.team_name||'Agente libre')+'</span><span>'+(p.jersey_number?'#'+p.jersey_number:'Dorsal por definir')+'</span></div></div></div><div class="actions">'+followButton+'<button class="btn" type="button" onclick="show(\'explorarJugadores\')">Volver a jugadores</button></div></section><section class="nexus-social-stats"><div><strong>'+points+'</strong><span>Puntos</span></div><div><strong>'+totals.matches+'</strong><span>Partidos</span></div><div><strong>'+(followers.count||0)+'</strong><span>Seguidores</span></div><div><strong>'+(following.count||0)+'</strong><span>Siguiendo</span></div></section><section class="nexus-career-card"><h3>Estadísticas oficiales</h3><div class="nexus-career-grid"><div><strong>'+totals.goals+'</strong><span>Goles</span></div><div><strong>'+totals.assists+'</strong><span>Asistencias</span></div><div><strong>'+totals.mvp+'</strong><span>MVP</span></div><div><strong>'+totals.clean+'</strong><span>Porterías imbatidas</span></div></div></section>';
  }catch(e){box.innerHTML='<div class="empty">No se pudo abrir el perfil: '+esc(e.message||e)+'</div>';}
 }
 async function nexusToggleFollow(targetId,follow){
@@ -899,6 +906,7 @@ function nexusCountryFlag(country){
 function renderPlayerProfile(){
   const panel=$('playerProfilePanel');if(!panel)return;
   const p=db.players.find(x=>x.id===playerSessionId);
+  if(playerSessionId&&nexusResidenceLoadFor!==playerSessionId){nexusLoadPrivateResidence().then(r=>{if(p){p.residenceCity=r.residence_city||'';p.residenceState=r.residence_state||'';p.residenceCountry=r.residence_country||'';p.timezone=r.timezone||'';renderPlayerProfile();}}).catch(e=>console.warn('No se pudo cargar residencia privada:',e.message||e));}
   if(!playerSessionId){panel.style.display='none';return;}
   if(!p){panel.style.display='block';panel.innerHTML='<h2>Perfil no disponible</h2><p class="muted">Tu perfil no está disponible en este momento.</p>';return;}
   panel.style.display='block';
@@ -914,7 +922,7 @@ function renderPlayerProfile(){
   <section class="nexus-player-hero">
     <div class="nexus-player-identity">
       <div class="nexus-player-photo-wrap"><img class="nexus-player-photo" src="${esc(p.avatarUrl||'')}" alt="Foto de ${esc(p.name)}" onerror="this.style.display='none'"><span class="nexus-player-photo-fallback" ${p.avatarUrl?'hidden':''}>⚽</span><label class="nexus-photo-edit" for="playerAvatarFile" title="Cambiar foto">✎</label><input id="playerAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="uploadPlayerAvatar()"></div>
-      <div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER CARD · ${esc(p.pos)} ${p.num!=='—'?'· #'+esc(p.num):''}</div><h2>${esc(p.name)}</h2><div class="nexus-player-meta"><span>${nexusCountryFlag(p.nationality)} ${esc(p.nationality||'Nacionalidad por definir')}</span><span>📍 ${esc([p.residenceCity,p.residenceState,p.residenceCountry].filter(Boolean).join(', ')||'Residencia por definir')}</span><span>🎮 ${esc(p.platform||'Clubes Pro')}</span><span>🛡️ ${esc(teamName)}</span></div><div class="nexus-player-badges"><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible'}</span></div></div>
+      <div class="nexus-player-nameblock"><div class="nexus-player-kicker">NEXUS PLAYER CARD · ${esc(p.pos)} ${p.num!=='—'?'· #'+esc(p.num):''}</div><h2>${esc(p.name)}</h2><div class="nexus-player-meta"><span>${nexusCountryFlag(p.nationality)} ${esc(p.nationality||'Nacionalidad por definir')}</span><span>🎮 ${esc(p.platform||'Clubes Pro')}</span><span>🛡️ ${esc(teamName)}</span></div><div class="nexus-player-badges"><span class="pill ${p.status==='picked'?'gold':''}">${p.status==='picked'?'Fichado':p.status==='free'?'Agente libre':'Disponible'}</span></div></div>
     </div>
     <button class="btn small nexus-edit-toggle" type="button" onclick="nexusToggleProfileEdit()">Editar perfil</button>
   </section>
@@ -1000,14 +1008,12 @@ async function savePlayerProfile(){
   if(rawNumber!==''&&(!Number.isInteger(jerseyNumber)||jerseyNumber<0||jerseyNumber>99))return alert('El dorsal debe ser un número entero entre 0 y 99.');
   if(db.players.some(x=>x.id!==p.id&&(x.name.toLowerCase()===name.toLowerCase()||(psn&&String(x.psn||'').toLowerCase()===psn.toLowerCase()))))return alert('Ese gamertag o ID ya está en uso.');
   try{
+    const residenceSaved=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
+    if(residenceSaved.error)throw residenceSaved.error;
     const saved=await window.nexusSupabase.from('profiles').update({
       gamertag:name,
       ea_id:psn||null,
       nationality:nationality||null,
-      residence_city:residenceCity,
-      residence_state:residenceState,
-      residence_country:residenceCountry,
-      timezone,
       platform:platform||'Xbox',
       primary_position:primary,
       secondary_position:secondary||null,
@@ -1015,6 +1021,7 @@ async function savePlayerProfile(){
     }).eq('id',p.id).select('id').maybeSingle();
     if(saved.error)throw saved.error;
     if(!saved.data)throw new Error('No se pudo guardar el perfil. Verifica que sigues conectado con tu cuenta.');
+    nexusPrivateResidence={residence_city:residenceCity,residence_state:residenceState,residence_country:residenceCountry,timezone};nexusResidenceLoadFor=p.id;
     p.name=name;p.psn=psn;p.nationality=nationality;p.residenceCity=residenceCity;p.residenceState=residenceState;p.residenceCountry=residenceCountry;p.timezone=timezone;p.platform=platform;p.pos=primary;p.secondary=secondary;p.num=jerseyNumber??'—';
     if(session&&['player','dt'].includes(session.role))session.user=name;
     nexusUpdateMexicoClock();
