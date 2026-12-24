@@ -24,7 +24,7 @@ PR: #8 (permanece abierto y en borrador)
 | Relámpagos | Solo administración puede registrar resultados; marcadores 0–99; recorrido completo de 8 equipos: 12 partidos de grupo, 8 clasificados, 4 cuartos, 2 semifinales, final y campeón; progresión automática desde cada resultado administrativo | Correcto |
 | Avance de Relámpagos | Ejecución directa del RPC denegada a `anon` y `authenticated`; el flujo administrativo interno sigue funcionando | Correcto |
 | Plantilla | Límite 18 aplicado a INSERT y UPDATE de `team_members`; jugador 18 permitido y jugador 19 rechazado | Correcto |
-| Draft y fichajes | Selección/fichaje del jugador 18 permitido; intento de incorporar al 19 rechazado | Correcto |
+| Límite de plantilla y fichajes | Selección/fichaje del jugador 18 permitido; intento de incorporar al 19 rechazado | Correcto |
 | Temporadas | Se rechaza crear una segunda temporada abierta para la misma Liga oficial | Correcto |
 | Inscripciones | DT no puede insertar directamente una inscripción en una Liga oficial; operación reservada a administración | Correcto |
 | Newsroom | Administración puede publicar; visitante ve publicaciones publicadas, no las privadas; jugador no puede publicar | Correcto |
