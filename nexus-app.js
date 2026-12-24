@@ -999,14 +999,14 @@ async function addTeam(){
   const payload={name,badge_url:logo||null,approval_status:'approved'};
   const {data,error}=await window.nexusSupabase.from('teams').insert(payload).select('*').single();
   if(error){if(uploadedPath)await window.nexusSupabase.storage.from('team-badges').remove([uploadedPath]);return alert('No se pudo guardar el equipo en Supabase: '+error.message);}
-  const team={...nexusMapTeam(data,db.teams.length),coach,coDts,order:Number($('tOrder').value)||db.teams.length+1};
+  const team={...nexusMapTeam(data,db.teams.length),coach,coDts,order:db.teams.length+1};
   db.teams.push(team);
   // Vincula al DT/CO-DT si sus perfiles ya existen en Supabase.
   for(const [gamertag,membership_role] of [[coach,'head_coach'],...coDts.map(x=>[x,'co_coach'])]){
     const found=await window.nexusSupabase.from('profiles').select('id').ilike('gamertag',gamertag).maybeSingle();
     if(!found.error&&found.data){const linked=await window.nexusSupabase.from('team_members').insert({team_id:data.id,profile_id:found.data.id,membership_role});if(linked.error)console.warn('No se pudo vincular miembro:',linked.error.message);}
   }
-  ['tName','tCoach','tOrder','tCo1','tCo2','tCo3','tLogo'].forEach(id=>$(id).value='');log('Equipo guardado en Supabase: '+name);save();
+  ['tName','tCoach','tCo1','tCo2','tCo3','tLogo'].forEach(id=>$(id).value='');log('Equipo guardado en Supabase: '+name);save();
 }
 function ordered(){return [...db.teams].filter(t=>(t.approvalStatus||'approved')==='approved').sort((a,b)=>a.order-b.order)}
 function current(){let ts=ordered();if(!ts.length)return null;let idx=db.turn%ts.length;if(db.settings.mode==='snake'&&Math.floor(db.turn/ts.length)%2===1)idx=ts.length-1-idx;return ts[idx]}
@@ -1045,8 +1045,6 @@ async function removeTeam(id){
   if(error)return alert('No se pudo eliminar el equipo de Supabase: '+error.message);
   db.players.forEach(p=>{if(p.team===id){p.team=null;p.status='free'}});db.teams=db.teams.filter(t=>t.id!==id);db.picks=db.picks.filter(p=>p.team!==id);db.turn=0;save();
 }
-async function shuffleTeams(){if(session?.role!=='admin')return alert('Solo administración puede sortear el orden.');if(db.teams.length<2)return alert('Registra al menos dos equipos.');try{const seasonId=await nexusEnsureSeason(db.settings.currentSeason);if(!seasonId)return;const {data,error}=await window.nexusSupabase.rpc('nexus_generate_draft_order',{p_season_id:seasonId});if(error)throw error;(data||[]).forEach(x=>{const t=db.teams.find(y=>y.id===x.team_id);if(t)t.order=x.draw_position;});log('Orden oficial del Draft guardado en Supabase');save();alert('Orden oficial guardado. Todos los usuarios verán el mismo sorteo.');}catch(err){console.error('NEXUS draft draw:',err);alert('No se pudo guardar el sorteo: '+(err.message||err));}}
-function snakeOrder(){db.settings.mode='snake';$('draftMode').value='snake';saveSettings()}
 function marketWindow(){const a=db.settings.seasonStart?new Date(db.settings.seasonStart).getTime():NaN,b=db.settings.seasonEnd?new Date(db.settings.seasonEnd).getTime():NaN;if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return null;const open=a+(b-a)/2;return{open,close:open+5*24*60*60*1000};}
 function isMidMarketOpen(){const w=marketWindow();return !!w&&Date.now()>=w.open&&Date.now()<w.close;}
 function marketStatusText(){const w=marketWindow();if(!w)return 'Configura las fechas de inicio y fin de temporada. El sistema calculará la apertura automáticamente.';const dates='Apertura: '+new Date(w.open).toLocaleString()+' · Cierre: '+new Date(w.close).toLocaleString();return isMidMarketOpen()?'MERCADO ABIERTO · '+dates:'MERCADO CERRADO · '+dates+'. Los movimientos se habilitan durante la ventana oficial.';}
