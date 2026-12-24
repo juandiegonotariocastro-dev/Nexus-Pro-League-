@@ -130,7 +130,7 @@ function switchAccess(){
   $('loginNameLabel').textContent='Correo electrónico';
   $('accessUser').type='email';
   $('accessUser').placeholder='tu@correo.com';
-  $('registerDTButton').style.display=type==='dt'?'':'none';
+  const registerDTButton=$('registerDTButton');if(registerDTButton)registerDTButton.style.display=type==='dt'?'':'none';
   $('dtRegisterFields').style.display='none';
   $('loginFields').style.display=type==='admin'?'none':'';
   const passwordLoginButton=$('nexusPasswordLoginButton');

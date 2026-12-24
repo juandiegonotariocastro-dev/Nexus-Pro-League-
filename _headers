@@ -4,6 +4,8 @@
   Cache-Control: no-cache, no-store, must-revalidate
 /nexus-app.js
   Cache-Control: no-cache, no-store, must-revalidate
+/nexus-core.js
+  Cache-Control: no-cache, no-store, must-revalidate
 /nexus-leagues.js
   Cache-Control: no-cache, no-store, must-revalidate
 /nexus-modules.js

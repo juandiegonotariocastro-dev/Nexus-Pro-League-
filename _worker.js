@@ -12,7 +12,7 @@ export default {
 
     const response = await env.ASSETS.fetch(request);
     const responseHeaders = new Headers(response.headers);
-    if (["/", "/index.html", "/nexus-app.js", "/nexus-leagues.js", "/nexus-modules.js"].includes(url.pathname)) {
+    if (["/", "/index.html", "/nexus-app.js", "/nexus-core.js", "/nexus-leagues.js", "/nexus-modules.js"].includes(url.pathname)) {
       responseHeaders.set("Cache-Control", "no-cache, no-store, must-revalidate");
     }
     if (url.pathname === "/nexus-qa.html") {
