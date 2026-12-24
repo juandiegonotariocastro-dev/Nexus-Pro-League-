@@ -711,39 +711,21 @@ function show(id){
     const activeView=document.querySelector('#appShell main .view.active');
     if(activeView){
       const positionView=()=>{
-        const headerBottom=header?.getBoundingClientRect().bottom||0;
-        const desiredTop=headerBottom+12;
         const align=()=>{
-          // Close the drawer's scroll lock, then move whichever ancestor actually
-          // owns scrolling. Some mobile layouts scroll the document; others scroll
-          // an inner shell, so do not assume a single fixed scroll container.
+          // On the mobile layout the document is the actual scroll container.
+          // Use the live viewport coordinates after the drawer closes and place
+          // the selected view directly beneath the sticky header.
           document.body.style.overflow='';
           document.documentElement.style.overflow='';
-          for(let attempt=0;attempt<4;attempt++){
-            const delta=activeView.getBoundingClientRect().top-desiredTop;
-            if(Math.abs(delta)<=2)break;
-            let moved=false;
-            for(let node=activeView.parentElement;node&&node!==document.body;node=node.parentElement){
-              const style=getComputedStyle(node);
-              const canScroll=node.scrollHeight>node.clientHeight+1&&/(auto|scroll|overlay)/.test(style.overflowY);
-              if(canScroll){
-                const before=node.scrollTop;
-                node.scrollTop=Math.max(0,before+delta);
-                if(node.scrollTop!==before){moved=true;break;}
-              }
-            }
-            if(!moved){
-              const root=document.scrollingElement||document.documentElement;
-              const before=root.scrollTop;
-              root.scrollTop=Math.max(0,before+delta);
-              if(root.scrollTop===before)window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
-            }
+          const desiredTop=(header?.getBoundingClientRect().bottom||0)+12;
+          const delta=activeView.getBoundingClientRect().top-desiredTop;
+          if(Math.abs(delta)>2){
+            window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
           }
         };
-        activeView.style.scrollMarginTop=`${Math.ceil(desiredTop)}px`;
-        align();
-        requestAnimationFrame(align);
-        setTimeout(align,100);
+        activeView.style.scrollMarginTop='12px';
+        requestAnimationFrame(()=>requestAnimationFrame(align));
+        setTimeout(align,120);
       };
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
