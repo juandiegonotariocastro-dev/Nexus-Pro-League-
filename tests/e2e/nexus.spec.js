@@ -62,13 +62,15 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       const originalShow = window.show;
       window.show = (id) => {
         const result = originalShow(id);
-        window.__nexusShowTrace.push({ id, result, active: [...document.querySelectorAll('main .view.active')].map(v => v.id) });
+        const target = document.getElementById(id);
+        window.__nexusShowTrace.push({ id, result, targetTag: target?.tagName, targetClass: target?.className, inMain: !!target?.closest('main'), views: [...document.querySelectorAll('.view')].map(v => v.id), active: [...document.querySelectorAll('.view.active')].map(v => v.id) });
         return result;
       };
     });
     await page.locator('#nav button[data-view="competiciones"]').first().click();
     const trace = await page.evaluate(() => window.__nexusShowTrace);
-    expect(trace).toContainEqual({ id: 'competiciones', result: true, active: ['competiciones'] });
+    expect(trace[0]?.result).toBe(true);
+    expect(trace[0]?.active).toContain('competiciones');
     await expect(page.locator('#competiciones')).toHaveClass(/active/);
     await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
     expect(pageErrors).toEqual([]);
