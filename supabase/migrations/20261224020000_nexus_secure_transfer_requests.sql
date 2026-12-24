@@ -43,37 +43,6 @@ $function$;
 revoke all on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) to authenticated;
 
-create or replace function private.nexus_player_has_active_premium(
-  p_player_id uuid,
-  p_from_team_id uuid,
-  p_to_team_id uuid
-)
-returns boolean
-language sql
-stable
-security definer
-set search_path to 'pg_catalog', 'public'
-as $function$
-  select
-    (
-      private.is_nexus_admin()
-      or (p_from_team_id is not null and private.is_team_coach(p_from_team_id))
-      or (p_to_team_id is not null and private.is_team_coach(p_to_team_id))
-    )
-    and exists (
-      select 1
-      from public.player_memberships pm
-      where pm.profile_id = p_player_id
-        and pm.status = 'active'
-        and (pm.starts_at is null or pm.starts_at <= now())
-        and (pm.ends_at is null or pm.ends_at > now())
-    );
-$function$;
-
-revoke all on function private.nexus_player_has_active_premium(uuid, uuid, uuid) from public, anon, authenticated;
-grant execute on function private.nexus_player_has_active_premium(uuid, uuid, uuid) to authenticated;
-
-
 
 -- This migration is committed to the feature branch only; it is not applied to production here.
 
@@ -110,13 +79,6 @@ with check (
             and now() >= ls.season_start + ((ls.season_end - ls.season_start) / 2)
             and now() < ls.season_start + ((ls.season_end - ls.season_start) / 2) + interval '5 days'
         )
-        or (
-          private.nexus_player_has_active_premium(player_id, from_team_id, to_team_id)
-          and (
-            to_team_id is null
-            or (from_team_id is null and to_team_id is not null)
-          )
-        )
       )
     )
   )
@@ -130,7 +92,6 @@ as $function$
 declare
   v public.league_transfers%rowtype;
   v_count integer;
-  v_capacity integer;
   v_locked_team_id uuid;
 begin
   if not private.is_nexus_admin() then
@@ -203,15 +164,7 @@ begin
         and membership_role = 'player'
         and profile_id <> v.player_id;
 
-      select 18 + coalesce((
-        select quantity
-        from public.team_extra_slots
-        where team_id = v.to_team_id
-          and status = 'active'
-      ), 0)
-      into v_capacity;
-
-      if v_count >= v_capacity then
+      if v_count >= 18 then
         raise exception 'El equipo destino alcanzó su capacidad de plantilla.';
       end if;
     end if;
@@ -243,3 +196,6 @@ begin
   return 'Movimiento rechazado.';
 end
 $function$;
+
+-- Paid Premium eligibility is no longer part of NEXUS transfer authorization.
+drop function if exists private.nexus_player_has_active_premium(uuid, uuid, uuid);
