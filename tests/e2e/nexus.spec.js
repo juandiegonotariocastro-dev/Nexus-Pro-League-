@@ -175,6 +175,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('DT navigation exposes team management without administration controls', async ({ page }) => {
     await page.evaluate(() => window.eval("session = { role: 'dt' }; applyPermissions();"));
+    await page.locator('#nexusNavToggle').click();
     await expect(page.locator('#navMyTeam')).toBeVisible();
     await expect(page.locator('#nexusModulesNav')).toBeVisible();
     await expect(page.locator('#nexusAdminNav')).toBeHidden();
@@ -187,6 +188,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await page.evaluate(() => {
       window.eval("session = { role: 'admin' }; applyPermissions();");
     });
+    await page.locator('#nexusNavToggle').click();
     await expect(page.locator('#nexusModulesNav')).toBeVisible();
     await expect(page.locator('#nexusAdminNav')).toBeVisible();
     for (const id of ['nexusNewsroom', 'nexusCards', 'nexusScouting', 'nexusCalendar', 'nexusNotifications']) {
