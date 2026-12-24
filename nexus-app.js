@@ -905,6 +905,7 @@ function nexusCountryFlag(country){
 function renderPlayerProfile(){
   const panel=$('playerProfilePanel');if(!panel)return;
   const p=db.players.find(x=>x.id===playerSessionId);
+  if(playerSessionId&&nexusResidenceLoadFor!==playerSessionId){nexusLoadPrivateResidence().then(r=>{if(p){p.residenceCity=r.residence_city||'';p.residenceState=r.residence_state||'';p.residenceCountry=r.residence_country||'';p.timezone=r.timezone||'';renderPlayerProfile();}}).catch(e=>console.warn('No se pudo cargar residencia privada:',e.message||e));}
   if(!playerSessionId){panel.style.display='none';return;}
   if(!p){panel.style.display='block';panel.innerHTML='<h2>Perfil no disponible</h2><p class="muted">Tu perfil no está disponible en este momento.</p>';return;}
   panel.style.display='block';
