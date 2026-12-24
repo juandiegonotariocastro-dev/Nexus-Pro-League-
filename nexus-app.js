@@ -595,7 +595,7 @@ async function disputeDTMatchReport(matchId){
 }
 function submitDTStats(){alert('Las estadísticas oficiales solo se registran mediante el acta del partido y la confirmación del DT contrario.');}
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
-const NEXUS_PUBLIC_VIEWS=['inicio','competiciones','relampagos','jugadores','explorarJugadores','rankingJugadores','perfilPublicoJugador','equipos','mercado','perfilJugador'];
+const NEXUS_PUBLIC_VIEWS=['inicio','competiciones','relampagos','jugadores','explorarJugadores','rankingJugadores','perfilPublicoJugador','equipos','mercado','perfilJugador','scouting','noticias','transmisiones','prensa'];
 
 function nexusBrandLogoSource(){
   return document.querySelector('.home-crest')?.currentSrc||document.querySelector('.home-crest')?.src||'/favicon.svg';
@@ -704,6 +704,7 @@ function show(id){
     else b.removeAttribute('aria-current');
   });
   try{renderAll();}catch(error){console.error('NEXUS: error rendering view',id,error);}
+  if(['scouting','noticias','transmisiones','prensa'].includes(id)&&typeof window.nexusCommunityLoad==='function')window.nexusCommunityLoad();
   const main=document.querySelector('#appShell main');
   const scrollBehavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
   if(main)main.scrollTo({top:0,behavior:scrollBehavior});
