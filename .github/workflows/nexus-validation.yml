@@ -22,12 +22,25 @@ jobs:
           node --check nexus-app.js
           node --check nexus-modules.js
           node --check nexus-leagues.js
+          node --check vendor/supabase.js
+          node --check playwright.config.js
+          node --check tests/e2e/nexus.spec.js
       - name: Check patch whitespace
         run: git diff --check origin/main...HEAD
       - name: Verify NEXUS modules are loaded
         run: |
           grep -q './nexus-leagues.js' index.html
           grep -q './nexus-modules.js' index.html
+          grep -q './vendor/supabase.js' index.html
+          ! grep -q 'cdn.jsdelivr.net/npm/@supabase/supabase-js' index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('index.html').read_text()
+          script = '<script defer src="./vendor/supabase.js"></script>'
+          pos = html.index(script)
+          assert pos > html.rfind('</style>', 0, pos), 'Supabase script must be outside CSS style blocks'
+          assert html.index(script) < html.index('<script defer src="./nexus-app.js"></script>'), 'Supabase must load before app scripts'
+          PY
       - name: Verify player profile persistence and single league script load
         run: |
           grep -q "async function savePlayerProfile" nexus-app.js
