@@ -3,7 +3,9 @@
 URL de prueba: https://deploy-preview-8--glittering-granita-052ca8.netlify.app
 
 ## Importante
-El preview está conectado al proyecto Supabase compartido con producción. Las pruebas que guarden resultados, alineaciones, evidencias, inscripciones o cambios de temporada escribirán datos persistentes. No crear torneos o partidos ficticios sobre competiciones oficiales; usa únicamente un partido de prueba acordado o datos reales que estés dispuesto a registrar. No compartir contraseñas, códigos de acceso ni tokens. Las pruebas de sobres, publicaciones, créditos y operaciones ajenas a este QA siguen fuera de alcance.
+El Deploy Preview está conectado al proyecto Supabase compartido con producción. Las pruebas que guarden resultados, alineaciones, evidencias, inscripciones o cambios de temporada escribirían datos persistentes; no ejecutar esas acciones desde el preview. No crear torneos o partidos ficticios sobre competiciones oficiales. No compartir contraseñas, códigos de acceso ni tokens.
+
+Las pruebas de integración de base de datos se ejecutan por separado en el proyecto **Nexus QA Aislado** y sus fixtures se revierten dentro de transacciones. Consulta `docs/NEXUS-INTEGRATION-VALIDATION.md` para el alcance y los resultados. El laboratorio `/nexus-qa.html` sigue siendo una simulación local y no sustituye esas pruebas.
 
 ## 1. Visitante (sin iniciar sesión)
 - [ ] La página abre y la navegación no se desacomoda en móvil.
