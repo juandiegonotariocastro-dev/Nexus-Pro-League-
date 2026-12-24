@@ -753,6 +753,9 @@ function nexusCloseNavigation(){
   overlay.classList.remove('open');
   overlay.setAttribute('aria-hidden','true');
   toggle?.setAttribute('aria-expanded','false');
+  // Return focus to the visible header control so the browser does not try to
+  // keep a now-hidden drawer button in view and undo the section positioning.
+  toggle?.focus({preventScroll:true});
   document.body.style.overflow='';
 }
 document.getElementById('nexusNavToggle')?.addEventListener('click',nexusOpenNavigation);
