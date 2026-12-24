@@ -221,12 +221,20 @@ async function nexusSignInWithGoogle(){
 }
 function nexusInstallGoogleAccessButtons(){
   const box=document.querySelector('#loginGate .loginbox');
-  if(!box||document.getElementById('nexusGoogleAccess'))return;
-  const panel=document.createElement('div');panel.id='nexusGoogleAccess';panel.style.cssText='display:none;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
-  panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Usa el correo solo una vez para vincular Google a la cuenta administradora existente.</small>';
-  box.appendChild(panel);
-  document.getElementById('nexusContinueGoogle').addEventListener('click',nexusSignInWithGoogle);
-  document.getElementById('nexusVerifyAdminEmail').addEventListener('click',nexusRequestAdminEmailVerification);
+  if(!box)return;
+  let panel=document.getElementById('nexusGoogleAccess');
+  if(!panel){
+    panel=document.createElement('div');panel.id='nexusGoogleAccess';
+    panel.style.cssText='display:none;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
+    panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Acceso exclusivo de la cuenta administradora autorizada. Vincula Google a tu cuenta existente; no crea otro perfil.</small>';
+    box.appendChild(panel);
+  }
+  const googleButton=document.getElementById('nexusContinueGoogle');
+  const verifyButton=document.getElementById('nexusVerifyAdminEmail');
+  if(googleButton&&!googleButton.dataset.nexusBound){googleButton.addEventListener('click',nexusSignInWithGoogle);googleButton.dataset.nexusBound='1';}
+  if(verifyButton&&!verifyButton.dataset.nexusBound){verifyButton.addEventListener('click',nexusRequestAdminEmailVerification);verifyButton.dataset.nexusBound='1';}
+  const accessType=document.getElementById('accessType');
+  if(accessType&&!accessType.dataset.nexusGoogleBound){accessType.addEventListener('change',switchAccess);accessType.dataset.nexusGoogleBound='1';}
   switchAccess();
 }
 async function nexusLinkGoogleIdentity(){
