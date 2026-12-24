@@ -1162,7 +1162,7 @@ async function renderRelampagos(){
  try{
   const {data,error}=await window.nexusSupabase.from('competitions').select('id,name,competition_type,status,start_date,season_id,group_matches').in('competition_type',['night_session','midnight_session']).order('created_at',{ascending:false});
   if(error)throw error;
-  if(!data?.length){list.innerHTML='<div class="empty">Todavía no hay Night Session ni Midnight Session creadas. Administración podrá abrir la inscripción.</div>';return;}
+  if(!data?.length){list.innerHTML='<div class="card"><h3>Registro de Relámpagos</h3><p class="muted">Todavía no hay un Relámpago activo ni inscripciones abiertas. Cuando administración abra el registro, los DTs podrán inscribir sus equipos y aparecerán aquí.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Estado</th></tr></thead><tbody><tr><td>—</td><td colspan="2">Aún no hay equipos inscritos</td></tr></tbody></table></div></div>';return;}
   const ids=data.map(x=>x.id);
   const [entries,groups,matches]=await Promise.all([
    window.nexusSupabase.from('competition_entries').select('competition_id,team_id,status').in('competition_id',ids),
@@ -1200,12 +1200,12 @@ async function renderRelampagos(){
      h.pj++;a.pj++;h.gf+=m.home_goals||0;h.gc+=m.away_goals||0;a.gf+=m.away_goals||0;a.gc+=m.home_goals||0;
      if(m.home_goals>m.away_goals){h.g++;h.pts+=3;a.p++;}else if(m.home_goals<m.away_goals){a.g++;a.pts+=3;h.p++;}else{h.e++;a.e++;h.pts++;a.pts++;}
     }
-    const table=[...rows.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf).slice(0,3);
-    while(table.length<3)table.push({id:'empty-'+table.length,name:'Por definir',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0,empty:true});
+    const table=[...rows.values()].sort((a,b)=>b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf).slice(0,6);
+    while(table.length<6)table.push({id:'empty-'+table.length,name:'Por definir',pj:0,g:0,e:0,p:0,gf:0,gc:0,pts:0,empty:true});
     return '<div class="card"><h3>Primeros lugares · '+esc(g.group_name)+'</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Pts</th></tr></thead><tbody>'+
      table.map((t,i)=>'<tr><td><b>'+(i+1)+'</b></td><td>'+esc(t.name)+'</td><td>'+t.pj+'</td><td>'+t.g+'</td><td>'+t.e+'</td><td>'+t.p+'</td><td>'+t.gf+'</td><td>'+t.gc+'</td><td><b>'+t.pts+'</b></td></tr>').join('')+
      '</tbody></table></div></div>';
-   }).join('')||'<div class="card"><h3>Primeros lugares</h3><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>Pts</th></tr></thead><tbody><tr><td>1</td><td>Por definir</td><td>0</td><td>0</td></tr><tr><td>2</td><td>Por definir</td><td>0</td><td>0</td></tr><tr><td>3</td><td>Por definir</td><td>0</td><td>0</td></tr></tbody></table></div></div>';
+   }).join('')||'<div class="card"><h3>Primeros 6 lugares</h3><p class="muted">La clasificación se actualizará conforme administración registre los resultados.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>Pts</th></tr></thead><tbody>'+Array.from({length:6},(_,i)=>'<tr><td>'+(i+1)+'</td><td>Por definir</td><td>0</td><td>0</td></tr>').join('')+'</tbody></table></div></div>';
    let registrationHtml='';
    if(admin&&c.status==='registration'){
     const options=approvedTeams.filter(t=>!registered.has(t.id)).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
@@ -1220,6 +1220,7 @@ async function renderRelampagos(){
      registrationHtml='<div class="notice">Tu equipo ya está inscrito en este Relámpago.</div>';
     }
    }
+   const registeredTableHtml=c.status==='registration'?'<div class="card"><h3>Equipos inscritos · '+es.length+'</h3><p class="muted">Registro informativo. La inscripción no otorga puntos ni modifica la clasificación.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Estado</th></tr></thead><tbody>'+(es.length?es.map((entry,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(teamNames.get(entry.team_id)||'Equipo')+'</td><td><span class="pill">Inscrito</span></td></tr>').join(''):'<tr><td>—</td><td colspan="2">Aún no hay equipos inscritos</td></tr>')+'</tbody></table></div></div>':'';
    const matchHtml=ms.map(m=>{
     const homeName=esc(teamNames.get(m.home_team_id)||'Equipo'),awayName=esc(teamNames.get(m.away_team_id)||'Equipo');
     const score=m.status==='finished'?(m.home_goals||0)+' - '+(m.away_goals||0):'vs';
@@ -1228,7 +1229,7 @@ async function renderRelampagos(){
    }).join('');
    const closeButton=admin&&c.status==='registration'?'<div class="actions"><button class="btn primary" onclick="nexusFinalizeRelampago(\''+c.id+'\')">Cerrar inscripción y generar calendario</button></div>':'';
    const statusText=c.status==='registration'?'Inscripciones abiertas':c.status==='active'?'En competencia':c.status==='finished'?'Finalizado':c.status;
-   return '<div class="card"><div class="row"><div><b>'+esc(c.name)+' · '+label+'</b><small>'+es.length+' equipos inscritos · '+played+'/'+ms.length+' partidos finalizados · Horario oficial: '+eventTime+' · '+(c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha pendiente')+'</small></div><span class="pill">'+esc(statusText)+'</span></div>'+registrationHtml+groupHtml+closeButton+matchHtml+'</div>';
+   return '<div class="card"><div class="row"><div><b>'+esc(c.name)+' · '+label+'</b><small>'+es.length+' equipos inscritos · '+played+'/'+ms.length+' partidos finalizados · Horario oficial: '+eventTime+' · '+(c.start_date?new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',dateStyle:'short',timeStyle:'short'}).format(new Date(c.start_date)):'Fecha pendiente')+'</small></div><span class="pill">'+esc(statusText)+'</span></div>'+registrationHtml+registeredTableHtml+groupHtml+closeButton+matchHtml+'</div>';
   }).join('');
  }catch(e){list.textContent='No se pudieron cargar los torneos: '+(e.message||e);}
 }
