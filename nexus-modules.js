@@ -1,6 +1,7 @@
 /* NEXUS PRO LEAGUE — módulos funcionales adicionales. Sin conexiones de redes sociales. */
 (function(){
 'use strict';
+const supabase=window.nexusSupabase;
 const ids=['nexusNewsroom','nexusCards','nexusScouting','nexusCalendar','nexusNotifications'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=v=>{try{const u=new URL(String(v||''));return u.protocol==='https:'?u.href:'';}catch(_){return '';}};
