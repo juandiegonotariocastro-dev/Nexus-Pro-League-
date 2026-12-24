@@ -118,6 +118,21 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(adminLeague).toBe(true);
   });
 
+  test('administrator can see both public modules and administration navigation', async ({ page }) => {
+    await page.evaluate(() => {
+      session = { role: 'admin' };
+      applyPermissions();
+    });
+    await expect(page.locator('#nexusModulesNav')).toBeVisible();
+    await expect(page.locator('#nexusAdminNav')).toBeVisible();
+    for (const id of ['nexusNewsroom', 'nexusCards', 'nexusScouting', 'nexusCalendar', 'nexusNotifications']) {
+      expect(await page.evaluate(viewId => show(viewId), id)).toBe(true);
+      await expect(page.locator(`#${id}`)).toHaveClass(/active/);
+    }
+    expect(await page.evaluate(() => show('nexusAdminEntries'))).toBe(true);
+    await expect(page.locator('#nexusAdminEntries')).toHaveClass(/active/);
+  });
+
   test('uses the visitor residence for the live clock and Mexican timezone suggestions', async ({ page }) => {
     await page.evaluate(() => localStorage.setItem('nexus_visitor_residence_v1', JSON.stringify({
       city: 'Villahermosa',
