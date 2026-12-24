@@ -506,7 +506,6 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 </div>
 <div class="nav-group" data-group="manage"><span class="nav-group-label">GESTIÓN</span>
 <button data-view="mercado">Mercado</button>
-<button data-view="membresias">Membresías</button>
 <button data-view="ajustes">Ajustes</button>
 </div>
 </nav>
@@ -613,7 +612,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div id="nexusPublicPlayerProfile" class="card"></div>
 </section>
 <section id="equipos" class="view">
-<h1>Equipos y directores técnicos</h1><p class="sub">Registra los clubes participantes y gestiona las plantillas y la participación en competiciones. Cada equipo inicia con 18 plazas y puede comprar hasta 3 adicionales (máximo 21).</p>
+<h1>Equipos y directores técnicos</h1><p class="sub">Registra los clubes participantes y gestiona las plantillas y la participación en competiciones. Cada equipo tiene un límite máximo de 18 jugadores.</p>
 <div class="card"><h2>Registro administrativo de equipo</h2><p class="muted">Los jugadores crean sus propios equipos desde su perfil. Este formulario queda reservado a administración para altas excepcionales.</p><div class="formgrid"><div><label>Nombre del equipo</label><input id="tName" placeholder="Nombre del club"></div><div><label>Gamertag del DT (solo alta administrativa)</label><input id="tCoach" placeholder="Gamertag del DT"></div><div><label>Orden interno del equipo</label><input id="tOrder" type="number" min="1" placeholder="Automático"></div><div><label>Co-DT 1 (opcional)</label><input id="tCo1" placeholder="ID / GT del co-DT"></div><div><label>Co-DT 2 (opcional)</label><input id="tCo2" placeholder="ID / GT del co-DT"></div><div><label>Co-DT 3 (opcional)</label><input id="tCo3" placeholder="ID / GT del co-DT"></div><div class="wide"><label>Escudo / logo del equipo</label><input id="tLogo" type="file" accept="image/*"><small class="muted">Sube el escudo del club (PNG, JPG o WEBP).</small></div><div class="wide"><button class="btn primary" onclick="addTeam()">Agregar equipo</button></div></div></div>
 <div class="card"><h2>Clubes participantes</h2><div id="teamList"></div><div class="actions" style="margin-top:12px"><button class="btn" onclick="shuffleTeams()">Sortear orden</button><button class="btn" onclick="snakeOrder()">Activar orden serpiente</button></div></div>
 </section>
@@ -634,15 +633,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div class="card" id="leagueAdminTools"><h2>Administración de premios y Equipo de la Semana</h2><p class="muted">Solo el administrador puede publicar o corregir reconocimientos oficiales.</p><div class="formgrid"><div><label>Tipo de reconocimiento</label><select id="awardType"><option value="player">Jugador</option><option value="dt">Director técnico</option></select></div><div><label>Jugador / DT</label><select id="awardPerson"></select></div><div><label>Premio</label><select id="awardName"><option>Campeón de Liga</option><option>Subcampeón de Liga</option><option>Goleador</option><option>Máximo asistidor</option><option>Mejor portero</option><option>Mejor defensa</option><option>MVP de la temporada</option><option>Mejor DT</option><option>DT campeón</option><option>Equipo de la Semana</option><option>Otro reconocimiento</option></select></div><div><label>Temporada</label><input id="awardSeason" placeholder="Ej. Temporada 1"></div><div class="wide"><label>Detalle / estadísticas (opcional)</label><input id="awardDetail" placeholder="Ej. 18 goles, 9 asistencias"></div><div class="wide"><button class="btn gold" onclick="addLeagueAward()">Registrar reconocimiento</button></div></div>
 <hr style="border-color:var(--line);margin:20px 0"><h3>Estadísticas de la jornada</h3><div class="notice">Las estadísticas oficiales se generan a partir de las alineaciones y actas enviadas por cada DT y confirmadas por el DT contrario. El once de la semana se calcula automáticamente con los partidos confirmados. No se admiten capturas independientes que puedan modificar un resultado oficial.</div><div id="weekStatsStatus" class="muted" style="margin-top:10px"></div></div>
 </section>
-<section id="membresias" class="view">
-<h1>Membresías NEXUS</h1><p class="sub">Dos modalidades para jugadores y espacios adicionales para los equipos. Los pagos se muestran en modo demostración hasta conectar la pasarela.</p>
-<div class="two">
-<div class="card"><div class="eyebrow">PLAN GRATUITO</div><h2>NEXUS FREE · $0 MXN</h2><p class="muted">Perfil, participación en competiciones, estadísticas, premios y actividad normal en la Liga.</p><ul><li>Puede solicitar salir de su equipo únicamente durante el mercado oficial de mitad de temporada.</li><li>Puede ser fichado durante el mercado abierto.</li></ul></div>
-<div class="card" style="border-color:#398bff;background:linear-gradient(145deg,#102237,#111a2b)"><div class="eyebrow" style="color:#9fd5ff">MEMBRESÍA DE PAGO</div><h2>NEXUS PREMIUM · $99 MXN / mes</h2><p class="muted">Todos los beneficios FREE más movilidad Premium.</p><ul><li>Puede solicitar salir de su equipo en cualquier momento.</li><li>Al quedar libre, puede ser fichado inmediatamente aunque el mercado esté cerrado.</li><li>Distintivo Premium y personalización de perfil.</li></ul><button class="btn primary" onclick="requestPremiumMembership()">Solicitar Premium · $99 MXN/mes</button><small class="muted" style="display:block;margin-top:8px">La solicitud queda pendiente. No se realiza cobro ni se activa el plan sin confirmar el pago.</small></div>
-</div>
-<div class="card"><h2>NEXUS EXTRA SLOTS · $49 MXN por plaza</h2><p class="muted">Cada equipo puede comprar hasta 3 plazas adicionales. Cada plaza aumenta en uno el límite normal de 18, hasta un máximo de 21 jugadores.</p><div class="grid"><div class="card"><b>1 plaza</b><div class="metric">$49</div></div><div class="card"><b>2 plazas</b><div class="metric">$98</div></div><div class="card"><b>3 plazas</b><div class="metric">$147</div></div><div class="card"><b>Máximo</b><div class="metric">21</div><small class="muted">jugadores por equipo</small></div></div><p class="muted">La compra se realiza desde el panel del DT. La solicitud queda pendiente hasta que administración confirme el pago; no se activan plazas sin confirmación.</p></div>
-<div class="card" id="membershipAdmin"><h2>Resumen de membresías</h2><div id="membershipStats" class="muted">Panel de administración.</div><div id="membershipRequests" style="margin-top:12px"></div></div>
-</section>
+
 <section id="ajustes" class="view">
 <h1>Ajustes de plataforma</h1><p class="sub">Administración y revisión de solicitudes de directores técnicos.</p>
 <div class="card" id="dtApprovalCard">
