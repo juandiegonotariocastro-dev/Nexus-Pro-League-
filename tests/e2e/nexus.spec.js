@@ -128,8 +128,3 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     });
   }
 });
-));
-      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
-    });
-  }
-});
