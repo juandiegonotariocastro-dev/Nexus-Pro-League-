@@ -1,0 +1,128 @@
+const { test, expect } = require('@playwright/test');
+
+const publicPages = [
+  'liga-nexus.html',
+  'torneos-nexus.html',
+  'jugadores-nexus.html',
+  'mercado-fichajes-nexus.html',
+];
+
+test.describe('NEXUS public end-to-end smoke tests', () => {
+  test.beforeEach(async ({ page }) => {
+    // Keep this suite strictly read-only: all Supabase traffic is intercepted.
+    await page.route('https://phokjrbkdtmkpwqxrjte.supabase.co/**', async route => {
+      const request = route.request();
+      const url = request.url();
+      if (request.method() === 'OPTIONS') {
+        return route.fulfill({
+          status: 204,
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+            'access-control-allow-headers': '*',
+          },
+        });
+      }
+      if (url.includes('/auth/v1/user')) {
+        return route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify({ message: 'No active test session', code: 'no_session' }),
+        });
+      }
+      if (url.includes('/realtime/v1/')) return route.abort();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': '*',
+          'content-range': '*/0',
+        },
+        body: '[]',
+      });
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => page.evaluate(() => typeof window.supabase)).toBe('object');
+    await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+  });
+
+  test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.locator('#nexusNavToggle').click();
+    await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+    await page.locator('#nexusNavClose').click();
+    await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
+    await page.locator('#nexusNavToggle').click();
+    await page.locator('#nav button[data-view="competiciones"]').click();
+    await expect(page.locator('#competiciones')).toHaveClass(/active/);
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('keeps private views blocked for visitors, players and DTs', async ({ page }) => {
+    const visitor = await page.evaluate(() => {
+      window.eval("session = { role: 'visitor' }");
+      return window.eval("show('liga')");
+    });
+    expect(visitor).toBe(false);
+
+    const player = await page.evaluate(() => {
+      window.eval("session = { role: 'player' }");
+      return window.eval("show('liga')");
+    });
+    expect(player).toBe(false);
+
+    const coachLeague = await page.evaluate(() => {
+      window.eval("session = { role: 'dt' }");
+      return window.eval("show('liga')");
+    });
+    expect(coachLeague).toBe(false);
+
+    const coachTeam = await page.evaluate(() => window.eval("show('miEquipo')"));
+    expect(coachTeam).toBe(true);
+
+    const adminLeague = await page.evaluate(() => {
+      window.eval("session = { role: 'admin' }");
+      return window.eval("show('liga')");
+    });
+    expect(adminLeague).toBe(true);
+  });
+
+  test('hides admin-only controls from non-admin roles', async ({ page }) => {
+    await page.evaluate(() => {
+      window.eval("session = { role: 'visitor' }");
+      window.eval("renderMarket()");
+      window.eval("renderLeague()");
+      window.eval("renderRelampagos()");
+    });
+    await expect(page.locator('#marketAdminSettings')).toBeHidden();
+    await expect(page.locator('#leagueAdminTools')).toBeHidden();
+    await expect(page.locator('#relampAdminCreate')).toBeHidden();
+    await page.evaluate(() => window.eval("session = { role: 'admin' }; renderMarket(); renderLeague(); renderRelampagos();"));
+    await expect(page.locator('#marketAdminSettings')).toBeVisible();
+    await expect(page.locator('#leagueAdminTools')).toBeVisible();
+    await expect(page.locator('#relampAdminCreate')).toBeVisible();
+  });
+
+  for (const width of [390, 420]) {
+    test(`has no horizontal overflow at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect(page.locator('#nexusNavToggle')).toBeVisible();
+      await expect(page.locator('#nexusHeaderLogin')).toBeVisible();
+    });
+  }
+
+  for (const path of publicPages) {
+    test(`${path} has one H1, canonical and description`, async ({ page }) => {
+      await page.goto(`/${path}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h1')).toHaveCount(1);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(path.replace('.html', '$')));
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
+    });
+  }
+});
