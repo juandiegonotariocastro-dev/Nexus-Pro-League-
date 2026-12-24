@@ -710,9 +710,12 @@ function show(id){
     const header=document.querySelector('#appShell>header');
     const activeView=document.querySelector('#appShell main .view.active');
     if(activeView){
-      const headerHeight=header?.getBoundingClientRect().height||0;
-      const top=activeView.getBoundingClientRect().top+window.scrollY-headerHeight-12;
-      window.scrollTo({top:Math.max(0,top),behavior:'auto'});
+      const positionView=()=>{
+        const headerHeight=header?.getBoundingClientRect().height||0;
+        activeView.style.scrollMarginTop=`${headerHeight+12}px`;
+        activeView.scrollIntoView({block:'start',behavior:'instant'});
+      };
+      requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
   }else{
     if(main)main.scrollTo({top:0,behavior:scrollBehavior});
