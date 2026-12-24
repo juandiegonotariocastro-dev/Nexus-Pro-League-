@@ -1043,6 +1043,8 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
     toggle.setAttribute('aria-expanded','false');
     document.body.style.overflow='';
   }
+  window.nexusOpenNavigation=openNavigation;
+  window.nexusCloseNavigation=closeNavigation;
   toggle.addEventListener('click',openNavigation);
   close?.addEventListener('click',closeNavigation);
   overlay.addEventListener('click',function(event){
