@@ -83,3 +83,13 @@ Indicar el rol usado, el módulo abierto y el mensaje exacto de cualquier error.
 - [ ] Al completar una fase, comprobar que el cuadro de playoffs crea la siguiente ronda y avanza al ganador.
 - [ ] Confirmar que no se solicitan pruebas ni estadísticas individuales en Relámpagos.
 - [ ] Confirmar que un DT no puede insertar un acta de Relámpago aunque intente llamar el flujo de reportes.
+
+## Automated browser and database checks — 24 December 2026
+
+- Playwright CI run **#563**: **18/18 tests passed**; the Supabase API is intercepted/mocked so the suite performs no production writes.
+- Coverage includes visitor/player/DT/admin permissions, visitor and administrator module navigation, the DT menu, residence clock and Mexican timezone suggestions, responsive widths 360/390/420/768/1024/1440 px, four SEO landing pages, and official league standings/statistics.
+- The official league view test confirms players see only the first three standings, goalscorers, assisters and MVPs; DTs can see the full tables.
+- QA roster-cap race test: a team with 17 players received two concurrent player additions; exactly one succeeded, the other was rejected, and the final roster remained at 18. The temporary QA team and memberships were deleted afterward.
+- QA Draft/paid-feature checks: Draft tables retain RLS and are unreadable to anon/authenticated; legacy Draft RPCs are absent; paid membership/extra-slot tables are not readable; the remaining nexus_request_extra_slots(smallint) overload was found and removed by migration 20261224110000_nexus_remove_remaining_paid_rpc. Follow-up query found zero remaining paid-related functions.
+
+Still not covered by this mocked browser suite: sign-in using real separate player/DT/admin accounts, a real binary upload to the private evidence bucket, and a real signed-URL download. Those require isolated authenticated QA sessions and must not be simulated against production.
