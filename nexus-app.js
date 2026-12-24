@@ -873,8 +873,10 @@ async function registerPlayerAccount(){
         if(saved.error)throw saved.error;
         profileData=saved.data;
       }
-      const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
-      if(residence.error)throw residence.error;
+      if(profileData.role!=='admin'){
+        const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
+        if(residence.error)throw residence.error;
+      }
     }else{
       const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata,emailRedirectTo:window.location.origin+window.location.pathname}});
       if(error)throw error;
