@@ -1,0 +1,57 @@
+# NEXUS PRO LEAGUE — resultados de validación de integración
+
+Fecha: 23–24 de diciembre de 2026  
+Rama: `feature/nexus-platform-completion`  
+PR: #8 (permanece abierto y en borrador)
+
+## Entornos y seguridad
+
+- Las pruebas de base de datos se ejecutaron en el proyecto Supabase Nexus QA Aislado.
+- Los datos de prueba se crearon dentro de transacciones y se revirtieron; no se dejaron resultados, plantillas, partidos ni anuncios ficticios persistentes.
+- No se ejecutaron escrituras en Supabase de producción.
+- El Deploy Preview comparte el backend de producción y se mantuvo fuera de las pruebas de escritura.
+- El simulador `/nexus-qa.html` solo valida interfaz local y no sustituye las pruebas de base de datos.
+
+## Pruebas ejecutadas
+
+| Área | Casos comprobados | Resultado |
+|---|---|---|
+| Calendarios de Liga | Ida/vuelta para 2, 3 y 4 equipos; 2, 6 y 12 partidos respectivamente; sin duplicados | Correcto |
+| Playoffs de Liga | 2 equipos: final directa; 3: segundo contra tercero y primero con pase directo; 4: dos semifinales; final y campeón | Correcto |
+| Penales | Marcadores empatados o fuera del rango 0–30 rechazados; marcador válido registra ganador y campeón | Correcto |
+| Actas de Liga | Exactamente 11 titulares; DT participante; marcador discrepante rechazado; confirmación cruzada de ambos DT | Correcto |
+| Estadísticas y tabla | 22 registros de participación, goles/MVP, marcador final, fixture y clasificación actualizados al confirmar el acta | Correcto |
+| Relámpagos | Solo administración puede registrar resultados; marcadores 0–99; progresión automática invocada por el flujo administrativo | Correcto |
+| Avance de Relámpagos | Ejecución directa del RPC denegada a `anon` y `authenticated`; el flujo administrativo interno sigue funcionando | Correcto |
+| Plantilla | Límite 18 aplicado a INSERT y UPDATE de `team_members`; jugador 18 permitido y jugador 19 rechazado | Correcto |
+| Draft y fichajes | Selección/fichaje del jugador 18 permitido; intento de incorporar al 19 rechazado | Correcto |
+| Temporadas | Se rechaza crear una segunda temporada abierta para la misma Liga oficial | Correcto |
+| Inscripciones | DT no puede insertar directamente una inscripción en una Liga oficial; operación reservada a administración | Correcto |
+| Newsroom | Administración puede publicar; visitante ve publicaciones publicadas, no las privadas; jugador no puede publicar | Correcto |
+| Seguir jugador | Inserción/eliminación desde la propia cuenta; auto-seguimiento e inserción a nombre de otra cuenta rechazados | Correcto |
+| Perfil | La cuenta puede modificar su propia nacionalidad; no puede modificar el perfil de otra persona | Correcto |
+| Evidencias | Bucket privado de 15 MB con MIME permitido; carga limitada a DT participante; adjunto debe corresponder al usuario/partido y existir en Storage | Correcto en pruebas de política y metadatos |
+
+## Correcciones incorporadas durante la validación
+
+1. Se añadió un trigger de base de datos que aplica el límite de 18 jugadores en todas las rutas de escritura de `team_members`, incluidas altas administrativas y cambios de rol.
+2. Se restringió el RPC de avance manual de Relámpagos; la progresión se mantiene dentro de flujos confiables iniciados por administración.
+3. La interfaz valida cantidad, tipo y tamaño de evidencias antes de crear el acta, evitando dejar reportes pendientes cuando el archivo no es válido.
+4. La política de Storage limita las cargas de evidencia a DT participantes y permite limpiar cargas huérfanas sin borrar archivos ya adjuntos.
+5. La rutina que adjunta evidencias comprueba que el archivo exista en el bucket privado, pertenezca al usuario y corresponda al partido y al reporte aún pendiente.
+6. Se eliminaron restos de estado/copy de membresías de pago en la interfaz.
+
+## Pendiente de validación integral
+
+- Prueba visual y funcional E2E en navegador con cuentas separadas de visitante, jugador, DT y administrador.
+- Subida real de archivos binarios y apertura de enlaces firmados entre DTs participantes; las pruebas de Storage realizadas comprobaron políticas y metadatos sintéticos, no un archivo binario real.
+- Confirmación de correo, inicio/cierre de sesión y recuperación de perfil en el navegador.
+- Revisión de navegación responsive en móvil y escritorio.
+- Pruebas concurrentes reales de dos operaciones simultáneas de fichaje/inscripción; el bloqueo por fila/advisory se revisó en código y se probó el comportamiento secuencial, no una carrera concurrente real.
+
+## CI y publicación
+
+- GitHub Actions `NEXUS validation`: SUCCESS para push y pull request en el commit validado.
+- El workflow actual es estático: valida sintaxis JavaScript, whitespace y carga de módulos; no sustituye las pruebas de integración anteriores.
+- El Deploy Preview está disponible, pero no se pudo realizar la revisión visual automatizada en esta sesión por indisponibilidad del navegador de pruebas.
+- PR #8 continúa abierto, en borrador y sin fusionar. Producción permanece sin cambios.
