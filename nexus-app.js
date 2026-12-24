@@ -602,7 +602,6 @@ function nexusRefreshNavGroups(){
   const isAdmin=session?.role==='admin';
   document.querySelectorAll('#nav .nav-group').forEach(group=>{
     if(group.id==='nexusAdminNav'){group.style.display=isAdmin?'':'none';return;}
-    if(isAdmin){group.style.display='none';return;}
     const visible=[...group.querySelectorAll('button[data-view]')].some(button=>getComputedStyle(button).display!=='none');
     group.style.display=visible?'':'none';
   });
