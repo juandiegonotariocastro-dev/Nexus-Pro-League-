@@ -20,8 +20,13 @@ El laboratorio reproduce, con la identidad visual de NEXUS, los flujos de:
 ## Aislamiento
 Esta página no carga Supabase, no autentica usuarios reales, no consulta ni modifica tablas oficiales, no sube archivos y no envía correos. Los datos ficticios se guardan únicamente en `localStorage` bajo la clave `nexus_qa_local_v1` del navegador. El botón **Restablecer datos de prueba** devuelve el escenario a su estado inicial.
 
+## Entornos separados
+- Este simulador permite probar interacción, presentación y reglas de interfaz con datos ficticios; sus datos viven únicamente en `localStorage`.
+- Las pruebas de RLS, RPC, triggers, Storage y persistencia se realizan en el proyecto Supabase **Nexus QA Aislado**, ya provisionado y separado de producción. No crear otro proyecto ni habilitar servicios de pago.
+- El Netlify Deploy Preview de la aplicación sigue conectado al proyecto Supabase compartido con producción. Úsalo solo para revisión visual y lecturas; no ejecutar allí acciones que creen, actualicen o eliminen datos.
+
 ## Límites de QA
-Este simulador permite probar interacción, presentación y reglas de interfaz con datos ficticios. No valida las políticas RLS, RPC, triggers, Storage, OAuth ni persistencia real de Supabase. Esas comprobaciones requieren un entorno de base de datos aislado; no se deben ejecutar sobre la base compartida mientras no exista uno.
+El simulador local no valida OAuth, RLS, RPC, triggers, Storage ni persistencia real. Las pruebas de base de datos se documentan por separado en `docs/NEXUS-INTEGRATION-VALIDATION.md`.
 
 ## Seguridad operativa
 - No introducir datos personales ni credenciales reales.
