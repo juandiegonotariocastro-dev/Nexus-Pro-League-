@@ -88,7 +88,7 @@ begin
   for update;
 
   -- Relámpagos/Night Sessions and any non-league competition never award fichas.
-  if not found or v_comp.competition_type <> 'league' then
+  if not found or v_comp.competition_type <> 'league' or v_comp.nexus_league_key is null then
     return new;
   end if;
 
@@ -107,7 +107,7 @@ begin
     select distinct tm.profile_id
     from public.team_members tm
     where tm.team_id = new.champion_team_id
-      and tm.membership_role in ('player','head_coach')
+      and tm.membership_role in ('player','head_coach','co_coach')
   loop
     insert into private.nexus_league_ficha_rewards
       (competition_id,league_season_id,champion_team_id,profile_id,amount)
