@@ -1,23 +1,46 @@
 -- NEXUS PRO LEAGUE: secure transfer requests and serialize roster-capacity checks.
 -- A narrow SECURITY DEFINER predicate avoids team_members RLS hiding the source roster
 -- when a coach requests an incoming player from another club.
-create or replace function private.nexus_player_team_matches(p_player_id uuid, p_team_id uuid)
+create or replace function private.nexus_transfer_player_source_matches(
+  p_player_id uuid,
+  p_from_team_id uuid,
+  p_to_team_id uuid
+)
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path to 'pg_catalog', 'public'
 as $function$
-  select exists (
+begin
+  if not private.is_nexus_admin()
+     and not (
+       (p_from_team_id is not null and private.is_team_coach(p_from_team_id))
+       or (p_to_team_id is not null and private.is_team_coach(p_to_team_id))
+     ) then
+    return false;
+  end if;
+
+  if p_from_team_id is null then
+    return not exists (
+      select 1
+      from public.team_members tm
+      where tm.profile_id = p_player_id
+        and tm.membership_role = 'player'
+    );
+  end if;
+
+  return exists (
     select 1
     from public.team_members tm
     where tm.profile_id = p_player_id
+      and tm.team_id = p_from_team_id
       and tm.membership_role = 'player'
-      and (p_team_id is null or tm.team_id = p_team_id)
   );
+end;
 $function$;
 
-grant execute on function private.nexus_player_team_matches(uuid, uuid) to authenticated;
+grant execute on function private.nexus_transfer_player_source_matches(uuid, uuid, uuid) to authenticated;
 
 -- This migration is committed to the feature branch only; it is not applied to production here.
 
@@ -40,8 +63,8 @@ with check (
         or (to_team_id is not null and private.is_team_coach(to_team_id))
       )
       and (
-        (from_team_id is not null and private.nexus_player_team_matches(player_id, from_team_id))
-        or (from_team_id is null and not private.nexus_player_team_matches(player_id, null))
+        (from_team_id is not null and private.nexus_transfer_player_source_matches(player_id, from_team_id, to_team_id))
+        or (from_team_id is null and not private.nexus_transfer_player_source_matches(player_id, null, to_team_id))
       )
       and (
         exists (
