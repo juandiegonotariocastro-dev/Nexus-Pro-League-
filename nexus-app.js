@@ -711,9 +711,25 @@ function show(id){
     const activeView=document.querySelector('#appShell main .view.active');
     if(activeView){
       const positionView=()=>{
-        const headerHeight=header?.getBoundingClientRect().height||0;
-        activeView.style.scrollMarginTop=`${headerHeight+12}px`;
-        activeView.scrollIntoView({block:'start',behavior:'instant'});
+        const headerBottom=header?.getBoundingClientRect().bottom||0;
+        const desiredTop=headerBottom+12;
+        const align=()=>{
+          let delta=activeView.getBoundingClientRect().top-desiredTop;
+          if(Math.abs(delta)>2){
+            const root=document.scrollingElement;
+            if(root&&root.scrollHeight>root.clientHeight)root.scrollTop=Math.max(0,root.scrollTop+delta);
+            delta=activeView.getBoundingClientRect().top-desiredTop;
+            if(Math.abs(delta)>2&&main&&main.scrollHeight>main.clientHeight){
+              main.scrollTop=Math.max(0,main.scrollTop+delta);
+            }
+            delta=activeView.getBoundingClientRect().top-desiredTop;
+            if(Math.abs(delta)>36)activeView.scrollIntoView({block:'start',behavior:'instant'});
+          }
+        };
+        activeView.style.scrollMarginTop=`${Math.ceil(desiredTop)}px`;
+        align();
+        requestAnimationFrame(align);
+        setTimeout(align,100);
       };
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
