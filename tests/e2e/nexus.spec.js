@@ -89,6 +89,61 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     }
   });
 
+  test('league participants see top-three standings, scorers, assists and MVPs', async ({ page }) => {
+    const competitionId = '10000000-0000-4000-8000-000000000001';
+    const seasonId = '20000000-0000-4000-8000-000000000001';
+    const matchId = '30000000-0000-4000-8000-000000000001';
+    const teamIds = [1, 2, 3, 4].map(n => `40000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+    const playerIds = [1, 2, 3, 4].map(n => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`);
+    const teams = teamIds.map((id, i) => ({ id, name: `Equipo ${i + 1}`, badge_url: null, approval_status: 'approved' }));
+    const players = playerIds.map((id, i) => ({
+      id, gamertag: `Jugador ${i + 1}`, primary_position: 'DC',
+      team_id: teamIds[i], team_name: `Equipo ${i + 1}`, jersey_number: i + 1, avatar_url: null,
+    }));
+    const fixtures = {
+      competitions: [
+        { id: competitionId, name: 'Liga Mexicana Nexus', nexus_league_key: 'liga_mexicana_nexus', status: 'active', season_id: seasonId, competition_policy: {}, champion_team_id: null },
+        { id: '10000000-0000-4000-8000-000000000002', name: 'Nexus Premier League', nexus_league_key: 'nexus_premier_league', status: 'active', season_id: null, competition_policy: {}, champion_team_id: null },
+        { id: '10000000-0000-4000-8000-000000000003', name: 'Nexus Mundial', nexus_league_key: 'nexus_mundial', status: 'active', season_id: null, competition_policy: {}, champion_team_id: null },
+      ],
+      nexus_league_seasons: [{ id: seasonId, competition_id: competitionId, season_id: seasonId, season_label: 'Temporada E2E', status: 'active', starts_at: '2026-12-01T00:00:00Z', created_at: '2026-12-01T00:00:00Z', champion_team_id: null }],
+      seasons: [{ id: seasonId, name: 'Temporada E2E', status: 'active' }],
+      competition_entries: [],
+      league_fixtures: [],
+      league_standings: teamIds.map((team_id, i) => ({ season_id: seasonId, team_id, played: 1, won: i === 0 ? 1 : 0, drawn: 0, lost: i === 0 ? 0 : 1, goals_for: 4 - i, goals_against: i, goal_difference: 4 - 2 * i, points: 3 - i, position: i + 1 })),
+      competition_rounds: [],
+      matches: [{ id: matchId, season_id: seasonId, competition_round_id: null, match_number: 1, home_team_id: teamIds[0], away_team_id: teamIds[1], home_goals: 2, away_goals: 1, home_penalties: null, away_penalties: null, winner_team_id: teamIds[0], status: 'finished', match_date: '2026-12-24T20:00:00Z', competition_id: competitionId }],
+      teams,
+      player_match_stats: playerIds.map((player_id, i) => ({ match_id: matchId, player_id, goals: 12 - i * 2, assists: 10 - i * 2, mvp: i < 3, clean_sheets_gk: 0, clean_sheets_def: 0 })),
+      public_player_directory: players,
+      match_team_lineups: [],
+      match_team_reports: [],
+    };
+    await page.route('https://phokjrbkdtmkpwqxrjte.supabase.co/rest/v1/**', async route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'access-control-allow-headers': '*' } });
+      const table = new URL(route.request().url()).pathname.split('/').pop();
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'content-range': '*/0' }, body: JSON.stringify(fixtures[table] || []) });
+    });
+    await page.evaluate(() => window.eval("session = { role: 'player' }; show('competiciones')"));
+    await page.evaluate(async () => window.nexusLeaguesRefresh(true));
+    const panel = page.locator('#nexusLeagueSeasonPanel');
+    await expect(panel).toContainText('Clasificación');
+    await expect(panel).toContainText('Goleadores');
+    await expect(panel).toContainText('Asistidores');
+    await expect(panel).toContainText('MVPs');
+    await expect(panel).toContainText('Equipo 1');
+    await expect(panel).toContainText('Equipo 3');
+    await expect(panel).not.toContainText('Equipo 4');
+    await expect(panel).toContainText('Jugador 1');
+    await expect(panel).toContainText('Jugador 3');
+    await expect(panel).not.toContainText('Jugador 4');
+
+    await page.evaluate(() => window.eval("session = { role: 'dt' }; show('competiciones')"));
+    await page.evaluate(async () => window.nexusLeaguesRefresh(true));
+    await expect(panel).toContainText('Equipo 4');
+    await expect(panel).toContainText('Jugador 4');
+  });
+
   test('keeps private views blocked for visitors, players and DTs', async ({ page }) => {
     const visitor = await page.evaluate(() => {
       window.eval("session = { role: 'visitor' }");
