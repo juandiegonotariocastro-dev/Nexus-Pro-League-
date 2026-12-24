@@ -131,6 +131,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     }
     await expect(page.locator('#nexusScoutingList')).toContainText('Todavía no hay perfiles de scouting activos.');
     await expect(page.locator('#nexusCommunityNewsList')).toContainText('Aún no hay noticias ni comunicados publicados.');
+    await expect(page.locator('#nexusCommunityNewsList')).toHaveCount(1);
     await expect(page.locator('#nexusLiveList')).toContainText('Todavía no hay transmisiones programadas.');
     await expect(page.locator('#nexusPressList')).toContainText('Todavía no hay ruedas de prensa ni comunicados audiovisuales publicados.');
     await expect(page.locator('#nexusMediaPublisher')).toBeHidden();
