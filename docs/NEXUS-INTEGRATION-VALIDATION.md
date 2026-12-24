@@ -1,7 +1,7 @@
 # NEXUS PRO LEAGUE — resultados de validación de integración
 
-Fecha: 23–24 de diciembre de 2026  
-Rama: `feature/nexus-platform-completion`  
+Fecha: 23–24 de diciembre de 2026
+Rama: `feature/nexus-platform-completion`
 PR: #8 (permanece abierto y en borrador)
 
 ## Entornos y seguridad
