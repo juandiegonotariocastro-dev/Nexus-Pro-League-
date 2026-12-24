@@ -228,7 +228,7 @@ function nexusInstallGoogleAccessButtons(){
   if(!panel){
     panel=document.createElement('div');panel.id='nexusGoogleAccess';
     panel.style.cssText='display:none;gap:10px;margin:18px 0;padding-top:14px;border-top:1px solid #304158';
-    panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Acceso exclusivo de la cuenta administradora autorizada. Vincula Google a tu cuenta existente; no crea otro perfil.</small>';
+    panel.innerHTML='<button class="btn primary" id="nexusContinueGoogle" type="button">Continuar con Google</button><button class="btn" id="nexusVerifyAdminEmail" type="button">Verificación inicial por correo</button><small style="color:#aab8cb;text-align:center">Cualquier persona puede entrar o crear su cuenta con Google. La primera vez deberá completar su perfil de jugador.</small>';
     box.appendChild(panel);
   }
   const googleButton=document.getElementById('nexusContinueGoogle');
