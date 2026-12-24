@@ -714,7 +714,7 @@ function nexusSuggestTimezone(city='',state='',country=''){
 function nexusCurrentResidence(){
   const player=db.players.find(p=>p.id===playerSessionId);
   const v=nexusResidenceSettings();
-  if(player)return{city:player.residenceCity||'',state:player.residenceState||'',country:player.residenceCountry||'',timezone:player.timezone||nexusSuggestTimezone(player.residenceCity,player.residenceState,player.residenceCountry),signed:true};
+  if(player){const r=nexusPrivateResidence||{};return{city:r.residence_city||'',state:r.residence_state||'',country:r.residence_country||'',timezone:r.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',signed:true};}
   return{city:v.city||'',state:v.state||'',country:v.country||'',timezone:v.timezone||nexusSuggestTimezone(v.city,v.state,v.country),signed:false};
 }
 async function nexusLoadPrivateResidence(playerId=playerSessionId){
@@ -726,6 +726,7 @@ async function nexusLoadPrivateResidence(playerId=playerSessionId){
 function nexusUpdateMexicoClock(){
   const el=$('nexusMexicoClock'),loc=$('nexusClockLocation');if(!el)return;
   const residence=nexusCurrentResidence();
+  if(residence.signed&&nexusResidenceLoadFor!==playerSessionId)nexusLoadPrivateResidence().catch(e=>console.warn('Reloj privado:',e.message||e));
   const cityLabel=[residence.city,residence.state,residence.country].filter(Boolean).join(', ')||'CONFIGURA TU CIUDAD';
   if(loc)loc.textContent=cityLabel.toUpperCase();
   try{el.textContent=new Intl.DateTimeFormat('es-MX',{timeZone:residence.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date());}
