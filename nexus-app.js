@@ -136,7 +136,7 @@ function switchAccess(){
   const passwordLoginButton=$('nexusPasswordLoginButton');
   if(passwordLoginButton)passwordLoginButton.style.display=type==='admin'?'none':'';
   const googlePanel=$('nexusGoogleAccess');
-  if(googlePanel)googlePanel.style.display='grid';
+  if(googlePanel)googlePanel.style.display=type==='admin'?'grid':'none';
   const verifyAdminEmailButton=$('nexusVerifyAdminEmail');
   if(verifyAdminEmailButton)verifyAdminEmailButton.style.display=type==='admin'?'':'none';
   fillDTRequestTeams();
@@ -378,6 +378,19 @@ function applyPermissions(){
   const oldAdminView=document.getElementById('nexusControl');if(oldAdminView)oldAdminView.style.display='none';
   document.getElementById('nexusGoogleLinkButton')?.remove();
   nexusRenderHeaderAccount();
+  if(role==='admin'){
+    const authActions=document.querySelector('.header-auth');
+    if(authActions){
+      const linkGoogle=document.createElement('button');
+      linkGoogle.id='nexusGoogleLinkButton';
+      linkGoogle.type='button';
+      linkGoogle.className='btn';
+      linkGoogle.textContent='Vincular Google';
+      linkGoogle.title='Vincula Google a la cuenta administradora actual';
+      linkGoogle.addEventListener('click',nexusLinkGoogleIdentity);
+      authActions.prepend(linkGoogle);
+    }
+  }
   if(!document.getElementById('miEquipo')){
     const sec=document.createElement('section');sec.id='miEquipo';sec.className='view';
     sec.innerHTML='<h1>Mi equipo</h1><p class="sub">Panel privado del director técnico.</p><div id="myTeamPanel"></div>';
