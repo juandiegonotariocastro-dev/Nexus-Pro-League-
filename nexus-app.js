@@ -861,8 +861,14 @@ async function registerPlayerAccount(){
       if(currentUser.email&&email.toLowerCase()!==currentUser.email.toLowerCase())throw new Error('Usa el correo de Google con el que iniciaste sesión.');
       const existing=await window.nexusSupabase.from('profiles').select('*').eq('id',currentUser.id).maybeSingle();
       if(existing.error)throw existing.error;
-      if(existing.data)profileData=existing.data;
-      else{
+      if(existing.data){
+        profileData=existing.data;
+        if(profileData.role!=='admin'){
+          const updated=await window.nexusSupabase.from('profiles').update({gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number}).eq('id',currentUser.id).select('*').single();
+          if(updated.error)throw updated.error;
+          profileData=updated.data;
+        }
+      }else{
         const saved=await window.nexusSupabase.from('profiles').insert({id:currentUser.id,gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false}).select('*').single();
         if(saved.error)throw saved.error;
         profileData=saved.data;
@@ -886,6 +892,7 @@ async function registerPlayerAccount(){
     }
     if(!profileData)throw new Error('No se pudo completar tu perfil.');
     window.nexusGoogleProfileSetup=false;
+    nexusAuthRestoredUserId=profileData.id;
     if(profileData.role==='admin'){
       session={role:'admin',user:currentUser?.email||email};
       playerSessionId=null;
