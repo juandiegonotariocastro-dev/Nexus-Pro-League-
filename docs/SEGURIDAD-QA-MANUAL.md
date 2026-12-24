@@ -12,6 +12,8 @@ El Deploy Preview comparte el proyecto Supabase con producción. Por eso, las pr
 
 El laboratorio `/nexus-qa.html` es solo una simulación local: no prueba RLS, Storage, RPC, OAuth ni la base de datos real. Sus datos se guardan en el navegador y se pueden borrar con **Restablecer datos de prueba**.
 
+Las pruebas de integración de base de datos se ejecutan en el proyecto Supabase **Nexus QA Aislado**, separado de producción. El Deploy Preview no se usa para escrituras. Consulta `docs/NEXUS-INTEGRATION-VALIDATION.md` para conocer qué flujos ya se probaron y cuáles siguen pendientes.
+
 No compartas contraseñas, códigos OTP, tokens, claves API ni capturas que los muestren.
 
 ## Fase 1 — Familiarización sin riesgo (laboratorio local)
