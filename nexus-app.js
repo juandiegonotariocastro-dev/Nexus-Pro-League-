@@ -733,7 +733,7 @@ async function nexusEditResidence(){
   const parts=place.split(',').map(x=>x.trim()).filter(Boolean);
   if(parts.length<3)return alert('Indica ciudad, estado y país para configurar tu reloj.');
   const suggested=nexusSuggestTimezone(parts[0],parts[1],parts.slice(2).join(', '));
-  const zone=window.prompt('Confirma la zona horaria IANA de tu ciudad. Para Villahermosa, Tabasco usa America/Mexico_City:',current.timezone||suggested);
+  const zone=window.prompt('Confirma la zona horaria IANA de tu ciudad. Para Villahermosa, Tabasco usa America/Mexico_City:',suggested);
   if(zone===null)return;
   try{new Intl.DateTimeFormat('es-MX',{timeZone:zone});}catch(_){return alert('Zona horaria no válida. Ejemplo: America/Mexico_City.');}
   try{localStorage.setItem('nexus_visitor_residence_v1',JSON.stringify({city:parts[0],state:parts[1],country:parts.slice(2).join(', '),timezone:zone}));}catch(_){}
