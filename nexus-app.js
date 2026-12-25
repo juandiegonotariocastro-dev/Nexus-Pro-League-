@@ -733,13 +733,19 @@ function show(id){
         // this runs. Align once immediately and twice on successive paint
         // frames; delayed retries can fight the next tap on the fixed header
         // in iOS Safari after the user has already opened navigation again.
+        // Keep native scrolling in instant mode until every paint-frame
+        // correction has completed. Restoring the site's smooth-scroll rule
+        // before the RAF callbacks makes WebKit animate each scrollTop write;
+        // that leaves the sticky header moving and blocks the next menu tap.
         align();
         requestAnimationFrame(()=>{
           align();
-          requestAnimationFrame(align);
+          requestAnimationFrame(()=>{
+            align();
+            root.style.scrollBehavior=previousRootBehavior;
+            document.body.style.scrollBehavior=previousBodyBehavior;
+          });
         });
-        root.style.scrollBehavior=previousRootBehavior;
-        document.body.style.scrollBehavior=previousBodyBehavior;
       };
       positionView();
     }
