@@ -729,7 +729,15 @@ function show(id){
           const desiredTop=(header?.getBoundingClientRect().bottom||0)+12;
           const delta=activeView.getBoundingClientRect().top-desiredTop;
           if(Math.abs(delta)>2){
-            scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
+            if(scroller===(document.scrollingElement||document.documentElement)){
+              // On mobile the document viewport is the real scroller. Use
+              // window.scrollTo as well as scrollTop for browser consistency.
+              const nextTop=Math.max(0,window.scrollY+delta);
+              window.scrollTo({top:nextTop,left:0,behavior:'instant'});
+              scroller.scrollTop=nextTop;
+            }else{
+              scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
+            }
           }
         };
         activeView.style.scrollMarginTop='12px';
