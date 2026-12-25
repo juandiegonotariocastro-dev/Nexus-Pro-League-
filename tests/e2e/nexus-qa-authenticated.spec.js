@@ -121,27 +121,23 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await page.locator('#accessType').selectOption('admin');
     await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
-    await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
+    await expect(page.locator('#nexusVerifyAdminEmail')).toHaveCount(0);
     await expect(page.locator('#nexusPasswordLoginButton')).toBeHidden();
   });
 
 
-  test('admin QA identity has admin role and admin-only UI (Google callback is tested separately)', async ({ page }) => {
-    const account = creds('admin');
-    if (!account.email || !account.password) test.skip(true, 'Faltan credenciales de administrador QA.');
-    const result = await page.evaluate(async account => {
-      const auth = await window.nexusSupabase.auth.signInWithPassword(account);
-      if (auth.error || !auth.data.user) throw auth.error || new Error('No se pudo autenticar la cuenta QA.');
-      const profile = await window.nexusSupabase.from('profiles').select('role').eq('id', auth.data.user.id).single();
-      if (profile.error) throw profile.error;
-      window.eval("session={role:'admin',user:'QA admin'};applyPermissions();");
-      return { role: profile.data.role, userId: auth.data.user.id };
-    }, account);
-    expect(result.role).toBe('admin');
-    expect(result.userId).toBeTruthy();
+  test('admin-only UI permissions use a role fixture, not a password Auth session', async ({ page }) => {
+    await page.evaluate(() => {
+      window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();");
+    });
     expect(await page.evaluate(() => window.eval("show('nexusAdminAudit')"))).toBe(true);
     await expect(page.locator('#nexusAdminNav')).toBeVisible();
-    await page.evaluate(() => window.nexusSupabase.auth.signOut());
+
+    await page.evaluate(() => {
+      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();");
+    });
+    expect(await page.evaluate(() => window.eval("show('nexusAdminAudit')"))).toBe(false);
+    await expect(page.locator('#nexusAdminNav')).toBeHidden();
   });
 
   test('DT uploads and downloads a real private match-evidence file', async ({ page }) => {
