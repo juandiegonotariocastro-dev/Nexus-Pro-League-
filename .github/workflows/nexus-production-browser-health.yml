@@ -34,7 +34,7 @@ jobs:
         env:
           CI: true
           NEXUS_BASE_URL: https://nexus-pro-league-ewu.pages.dev
-        run: npx playwright test
+        run: npx playwright test tests/e2e/nexus.spec.js
       - name: Preserve browser diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
