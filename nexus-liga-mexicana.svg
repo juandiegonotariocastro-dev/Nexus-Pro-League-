@@ -1,21 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 600" role="img" aria-labelledby="title desc">
-<title id="title">Liga Mexicana Nexus</title><desc id="desc">Escudo negro y verde con águila estilizada, balón y acentos tricolores.</desc>
-<defs><linearGradient id="metal" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".32" stop-color="#a8b7b5"/><stop offset=".58" stop-color="#fff"/><stop offset="1" stop-color="#687b79"/></linearGradient><linearGradient id="green" x2="0" y2="1"><stop stop-color="#20e58b"/><stop offset="1" stop-color="#006b49"/></linearGradient><linearGradient id="dark" x2="0" y2="1"><stop stop-color="#142b2b"/><stop offset="1" stop-color="#050b12"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="9"/></filter></defs>
-<path d="M256 17 475 91v197c0 145-91 239-219 294C128 527 37 433 37 288V91z" fill="#00dc83" opacity=".25" filter="url(#glow)"/>
-<path d="M256 22 466 96v188c0 139-82 229-210 286C128 513 46 423 46 284V96z" fill="url(#dark)" stroke="url(#metal)" stroke-width="12"/>
-<path d="M256 47 438 111v171c0 120-69 202-182 257-113-55-182-137-182-257V111z" fill="none" stroke="url(#green)" stroke-width="5"/>
-<path d="M256 68 279 95 256 88 233 95z" fill="#e8f2ef"/>
-<path d="M120 222 174 129 239 174 256 146 273 174 338 129 392 222 336 203 300 236 256 218 212 236 176 203z" fill="url(#metal)" stroke="#071513" stroke-width="7" stroke-linejoin="round"/>
-<path d="M174 129 208 185 164 177 120 222 183 218 226 248 256 218 286 248 329 218 392 222 348 177 304 185 338 129 273 174 256 146 239 174z" fill="#e7f2ed"/>
-<path d="M256 146 273 174 256 218 239 174z" fill="#1ad889"/>
-<path d="M210 244 256 224 302 244 287 300 256 323 225 300z" fill="#0b171b" stroke="#8fffc6" stroke-width="5"/>
-<path d="M256 241 270 257 264 278 248 278 242 257z" fill="#eaf3ee"/>
-<path d="m242 257-22 5-8 20 18 18 20-7m20-36 22 5 8 20-18 18-20-7" fill="none" stroke="#b9d4cc" stroke-width="5" stroke-linejoin="round"/>
-<path d="M106 350h300l-25 72H131z" fill="#071116" stroke="url(#metal)" stroke-width="5"/>
-<path d="M111 355h290" stroke="#20d987" stroke-width="6"/>
-<text x="256" y="390" fill="#fff" font-family="Arial,sans-serif" font-size="29" font-weight="900" letter-spacing="4" text-anchor="middle">LIGA MEXICANA</text>
-<text x="256" y="454" fill="url(#green)" font-family="Arial,sans-serif" font-size="49" font-weight="900" letter-spacing="7" text-anchor="middle">NEXUS</text>
-<path d="M145 482h222" stroke="url(#metal)" stroke-width="3"/><path d="M160 502h192" stroke="#e8f1ed" stroke-opacity=".55" stroke-width="2"/>
-<path d="M256 518 266 537 287 540 272 555 276 576 256 566 236 576 240 555 225 540 246 537z" fill="#d7e5df"/>
-<path d="M60 285h36M416 285h36" stroke="#e9f4ef" stroke-width="5"/><path d="M64 301h28M420 301h28" stroke="#00d987" stroke-width="4"/>
+<title id="title">Liga Mexicana Nexus</title><desc id="desc">Escudo premium negro y verde con águila mexicana estilizada, balón y detalles tricolores.</desc>
+<defs>
+ <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".22" stop-color="#8b9a9d"/><stop offset=".48" stop-color="#f8ffff"/><stop offset=".72" stop-color="#77898d"/><stop offset="1" stop-color="#e8f4f2"/></linearGradient>
+ <linearGradient id="emerald" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#75ffc0"/><stop offset=".34" stop-color="#12c879"/><stop offset="1" stop-color="#064b38"/></linearGradient>
+ <linearGradient id="obsidian" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1c3437"/><stop offset=".48" stop-color="#08151b"/><stop offset="1" stop-color="#02070c"/></linearGradient>
+ <linearGradient id="feather" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#aebfc0"/><stop offset="1" stop-color="#526568"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter>
+ <filter id="shine"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<path d="M256 13 477 88v200c0 145-91 238-221 297C126 526 35 433 35 288V88z" fill="#00e88a" opacity=".22" filter="url(#shadow)"/>
+<path d="M256 18 468 94v190c0 139-83 230-212 288C127 514 44 423 44 284V94z" fill="url(#obsidian)" stroke="#05090d" stroke-width="18"/>
+<path d="M256 24 461 98v185c0 134-79 221-205 279C130 504 51 417 51 283V98z" fill="none" stroke="url(#steel)" stroke-width="8"/>
+<path d="M256 43 442 110v172c0 119-68 200-186 255-118-55-186-136-186-255V110z" fill="none" stroke="url(#emerald)" stroke-width="5"/>
+<path d="m256 61 18 23 27-8-11 26 23 18-31 2-10 28-16-24-16 24-10-28-31-2 23-18-11-26 27 8z" fill="url(#steel)" opacity=".95"/>
+<!-- Águila: alas angulares y plumaje en capas -->
+<path d="m256 151 36 27 67-51-26 67 63 8-68 29-24 44-48-24-48 24-24-44-68-29 63-8-26-67 67 51z" fill="#071016" stroke="#d8e5e2" stroke-width="7" stroke-linejoin="round"/>
+<path d="m256 151 30 41 58-37-33 53 57 2-66 24-46-17-46 17-66-24 57-2-33-53 58 37z" fill="url(#feather)" stroke="#52666a" stroke-width="3" stroke-linejoin="round"/>
+<path d="m256 160 18 44 41-25-23 43 34 14-48 3-22-18-22 18-48-3 34-14-23-43 41 25z" fill="#f5fbf8"/>
+<path d="m256 171 23 39-23 45-23-45z" fill="url(#emerald)" stroke="#dfffee" stroke-width="3"/>
+<path d="m278 208 48-8-27 26-35 8z" fill="#e5eff0" stroke="#53676b" stroke-width="3"/>
+<path d="m322 200 31 8-28 14-30-2z" fill="#e5b34e"/>
+<circle cx="285" cy="213" r="4.5" fill="#16e58b" filter="url(#shine)"/>
+<path d="m250 258 6-13 6 13-6 10z" fill="#d9e5e3"/>
+<!-- balón -->
+<circle cx="256" cy="321" r="49" fill="#08131a" stroke="url(#steel)" stroke-width="7"/>
+<path d="m256 289 22 16-8 26h-28l-8-26z" fill="#e9f1ef" stroke="#839395" stroke-width="3"/>
+<path d="m234 305-25 4-12 24 20 22 25-9m36-41 25 4 12 24-20 22-25-9m-36 17 8 24h28l8-24" fill="none" stroke="#b9c8c7" stroke-width="5" stroke-linejoin="round"/>
+<path d="M92 389h328l-24 79H116z" fill="#02080d" stroke="url(#steel)" stroke-width="6"/>
+<path d="M103 396h306" stroke="url(#emerald)" stroke-width="5"/>
+<text x="256" y="426" fill="#f4fbf8" font-family="Arial,sans-serif" font-size="26" font-weight="900" letter-spacing="3" text-anchor="middle">LIGA MEXICANA</text>
+<text x="256" y="459" fill="url(#steel)" font-family="Arial,sans-serif" font-size="34" font-weight="900" letter-spacing="7" text-anchor="middle">NEXUS</text>
+<path d="M153 496h206" stroke="#e8f4ef" stroke-opacity=".6" stroke-width="2"/>
+<path d="M256 510 266 529 287 532 272 547 276 568 256 558 236 568 240 547 225 532 246 529z" fill="url(#steel)"/>
+<path d="M58 282h30m336 0h30" stroke="#fff" stroke-width="4"/><path d="M62 296h22m344 0h22" stroke="#16d783" stroke-width="4"/>
+<path d="M58 350h35" stroke="#078e59" stroke-width="8"/><path d="M419 350h35" stroke="#e43b43" stroke-width="8"/>
 </svg>
