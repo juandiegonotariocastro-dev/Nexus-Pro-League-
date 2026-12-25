@@ -564,6 +564,31 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 @media(max-width:520px){#appShell .nexus-league-grid{grid-template-columns:1fr;gap:12px}#appShell .nexus-league-card{min-height:0;padding:15px 14px 13px}#appShell .nexus-league-emblem{width:82px;height:96px}#appShell .nexus-league-card h2{font-size:14px;min-height:0}#appShell .nexus-league-card p{font-size:12px;line-height:1.45}#appShell .nexus-league-cta{font-size:9px;gap:5px;padding:6px 9px}}
 @media(prefers-reduced-motion:reduce){#appShell .nexus-league-logo{animation:none!important}#appShell .nexus-league-card,#appShell .nexus-league-emblem,#appShell .nexus-league-cta{transition:none!important}}
 </style>
+<style id="nexus-webkit-stable-mobile-header">
+/* iOS Safari: keep the sticky header's hit target geometrically stable while
+   section navigation updates the document scroll position. */
+@media(max-width:850px){
+  #appShell{animation:none!important}
+  #appShell>header{
+    animation:none!important;
+    transform:none!important;
+    transition:none!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    will-change:auto!important;
+  }
+  #appShell .nexus-nav-toggle,
+  #appShell .nexus-nav-toggle:hover,
+  #appShell .nexus-nav-toggle:focus-visible,
+  #appShell .nexus-nav-toggle:active{
+    animation:none!important;
+    transform:none!important;
+    transition:none!important;
+    filter:none!important;
+    box-shadow:none!important;
+  }
+}
+</style>
 </head>
 <body>
 
