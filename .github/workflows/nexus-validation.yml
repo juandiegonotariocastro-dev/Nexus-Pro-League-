@@ -41,6 +41,11 @@ jobs:
           grep -q './nexus-leagues.js' index.html
           grep -q './nexus-modules.js' index.html
           grep -q './vendor/supabase.js' index.html
+          for logo in nexus-liga-mexicana.svg nexus-premier-league.svg nexus-mundial.svg; do test -s "$logo"; done
+          grep -q 'nexus-liga-mexicana.svg' index.html
+          grep -q 'nexus-premier-league.svg' index.html
+          grep -q 'nexus-mundial.svg' index.html
+          grep -q 'nexus-league-cta' index.html
           ! grep -q 'cdn.jsdelivr.net/npm/@supabase/supabase-js' index.html
           python3 - <<'PY'
           from pathlib import Path
