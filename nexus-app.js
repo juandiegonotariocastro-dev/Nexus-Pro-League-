@@ -748,10 +748,13 @@ function show(id){
         requestAnimationFrame(align);
         requestAnimationFrame(()=>requestAnimationFrame(align));
         setTimeout(()=>{
-          align();
-          root.style.scrollBehavior=previousRootBehavior;
-          document.body.style.scrollBehavior=previousBodyBehavior;
-        },180);
+          // Re-align after the mobile view transition and drawer reflow have settled.
+          requestAnimationFrame(()=>{
+            align();
+            root.style.scrollBehavior=previousRootBehavior;
+            document.body.style.scrollBehavior=previousBodyBehavior;
+          });
+        },520);
       };
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
@@ -793,7 +796,7 @@ document.addEventListener('keydown',event=>{
 });
 document.querySelectorAll('#nav button[data-view]').forEach(b=>{
   b.type='button';
-  b.addEventListener('click',()=>{if(show(b.dataset.view))nexusCloseNavigation();});
+  b.addEventListener('click',()=>show(b.dataset.view));
 });
 nexusDecorateInterface();
 nexusRefreshNavGroups();
