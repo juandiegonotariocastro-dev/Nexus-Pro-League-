@@ -1,0 +1,155 @@
+const { test, expect } = require('@playwright/test');
+
+const qaUrl = process.env.NEXUS_QA_SUPABASE_URL;
+const qaKey = process.env.NEXUS_QA_SUPABASE_ANON_KEY;
+const creds = role => ({
+  email: process.env['NEXUS_QA_' + role.toUpperCase() + '_EMAIL'],
+  password: process.env['NEXUS_QA_' + role.toUpperCase() + '_PASSWORD'],
+});
+
+async function prepareQa(page) {
+  if (!qaUrl || !qaKey) throw new Error('Falta la configuración del proyecto QA.');
+  await page.route('**/nexus-app.js', async route => {
+    const response = await route.fetch();
+    const source = (await response.text())
+      .replace('https://phokjrbkdtmkpwqxrjte.supabase.co', qaUrl)
+      .replace('sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd', qaKey);
+    await route.fulfill({ response, body: source });
+  });
+}
+
+async function openApp(page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+}
+
+async function login(page, role) {
+  const account = creds(role);
+  if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA para ' + role + '.');
+  await page.locator('#nexusHeaderLogin').click();
+  await expect(page.locator('#loginGate')).toBeVisible();
+  await page.locator('#accessType').selectOption(role);
+  await page.locator('#accessUser').fill(account.email);
+  await page.locator('#accessPass').fill(account.password);
+  await page.locator('#nexusPasswordLoginButton').click();
+  await expect(page.locator('#loginGate')).toBeHidden({ timeout: 20000 });
+  await expect(page.locator('#nexusHeaderAccount')).toBeVisible();
+  const roleInApp = await page.evaluate(() => window.eval('session?.role'));
+  expect(roleInApp).toBe(role);
+}
+
+test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
+  test.beforeEach(async ({ page }) => {
+    await prepareQa(page);
+    await openApp(page);
+  });
+
+  for (const role of ['player', 'dt']) {
+    test(role + ': login, permissions and logout', async ({ page }) => {
+      await login(page, role);
+      const identity = await page.evaluate(async () => {
+        const auth = await window.nexusSupabase.auth.getUser();
+        return { id: auth.data.user?.id || null, role: window.eval('session?.role') };
+      });
+      expect(identity.id).toBeTruthy();
+      expect(identity.role).toBe(role);
+
+      const adminAccess = await page.evaluate(() => window.eval("show('nexusAdminAudit')"));
+      expect(adminAccess).toBe(false);
+      await expect(page.locator('#nexusAdminNav')).toBeHidden();
+
+      if (role === 'dt') await expect(page.locator('#navMyTeam')).toBeVisible();
+      if (role === 'player') {
+        await page.evaluate(() => window.nexusSignInWithGoogle());
+        await expect(page.locator('#loginGate')).toBeVisible();
+      }
+
+      await page.locator('#nexusHeaderLogout').click();
+      await expect.poll(() => page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session)).toBeNull();
+      await expect(page.locator('#nexusHeaderLogin')).toBeVisible();
+    });
+  }
+
+  test('Google entry point is exclusive to administrator selection', async ({ page }) => {
+    await page.locator('#nexusHeaderLogin').click();
+    for (const role of ['player', 'dt']) {
+      await page.locator('#accessType').selectOption(role);
+      await expect(page.locator('#nexusGoogleAccess')).toBeHidden();
+      await expect(page.locator('#nexusContinueGoogle')).toBeHidden();
+    }
+    await page.locator('#accessType').selectOption('admin');
+    await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
+    await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
+    await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
+    await expect(page.locator('#nexusPasswordLoginButton')).toBeHidden();
+  });
+
+  test('DT uploads and downloads a real private match-evidence file', async ({ page }) => {
+    const account = creds('dt');
+    const matchId = process.env.NEXUS_QA_MATCH_ID;
+    if (!account.email || !account.password || !matchId) {
+      test.skip(true, 'Requiere cuenta DT QA y un partido reservado exclusivamente para E2E.');
+    }
+    await login(page, 'dt');
+    await page.evaluate(async () => {
+      await window.nexusLoadMyTeamData();
+      await window.eval('renderDTMatchReports()');
+    });
+    const fileInput = page.locator('#mr-files-' + matchId);
+    await expect(fileInput).toBeAttached({ timeout: 20000 });
+
+    const lineup = await page.evaluate(async id => {
+      const players = db.players.filter(player => player.team === session.team);
+      if (players.length < 11) return { ok: false, reason: 'La plantilla QA no tiene once jugadores.' };
+      const current = await window.nexusSupabase.from('match_team_lineups')
+        .select('match_id').eq('match_id', id).eq('team_id', session.team).maybeSingle();
+      if (current.error) return { ok: false, reason: current.error.message };
+      if (current.data) return { ok: true };
+      players.forEach((player, index) => {
+        const slot = document.getElementById('ml-slot-' + id + '-' + player.id);
+        const played = document.getElementById('ml-played-' + id + '-' + player.id);
+        if (slot) slot.value = index < 11 ? 'starter' : 'none';
+        if (played) played.checked = index < 11;
+      });
+      await window.eval('saveDTMatchLineup("' + id + '")');
+      return { ok: true };
+    }, matchId);
+    expect(lineup.ok, lineup.reason).toBe(true);
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/F0sAAAAASUVORK5CYII=', 'base64');
+    await fileInput.setInputFiles({ name: 'nexus-qa-evidence.png', mimeType: 'image/png', buffer: png });
+    page.once('dialog', dialog => dialog.accept());
+    await page.evaluate(id => window.eval('submitDTMatchReport("' + id + '")'), matchId);
+
+    const downloaded = await page.evaluate(async id => {
+      const auth = await window.nexusSupabase.auth.getUser();
+      if (auth.error || !auth.data.user) throw new Error('No hay sesión QA autenticada.');
+      const report = await window.nexusSupabase.from('match_team_reports')
+        .select('evidence_files').eq('match_id', id)
+        .eq('reported_by', auth.data.user.id).eq('status', 'submitted').single();
+      if (report.error) throw report.error;
+      const evidence = (report.data.evidence_files || [])[0];
+      if (!evidence?.path) throw new Error('No se guardó la ruta de evidencia.');
+      const signed = await window.nexusSupabase.storage.from('match-evidence').createSignedUrl(evidence.path, 120);
+      if (signed.error) throw signed.error;
+      const response = await fetch(signed.data.signedUrl);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return { path: evidence.path, status: response.status, size: bytes.length, type: response.headers.get('content-type') };
+    }, matchId);
+
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.size).toBeGreaterThan(20);
+    expect(downloaded.type).toContain('image/png');
+
+    const cleaned = await page.evaluate(async args => {
+      const detached = await window.nexusSupabase.rpc('nexus_attach_match_evidence', {
+        p_match_id: args.id, p_files: []
+      });
+      if (detached.error) throw detached.error;
+      const removed = await window.nexusSupabase.storage.from('match-evidence').remove([args.path]);
+      if (removed.error) throw removed.error;
+      return true;
+    }, { id: matchId, path: downloaded.path });
+    expect(cleaned).toBe(true);
+  });
+});
