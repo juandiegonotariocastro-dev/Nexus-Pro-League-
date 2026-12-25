@@ -20,7 +20,7 @@ jobs:
       NEXUS_QA_DT_PASSWORD: ${{ secrets.NEXUS_QA_DT_PASSWORD }}
       NEXUS_QA_ADMIN_EMAIL: ${{ secrets.NEXUS_QA_ADMIN_EMAIL }}
       NEXUS_QA_ADMIN_PASSWORD: ${{ secrets.NEXUS_QA_ADMIN_PASSWORD }}
-      NEXUS_QA_MATCH_ID: ${{ secrets.NEXUS_QA_MATCH_ID }}
+      NEXUS_QA_MATCH_ID: 974cb185-8505-4e2a-81de-31b4bfdbdd16
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
