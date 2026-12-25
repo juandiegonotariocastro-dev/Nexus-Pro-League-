@@ -20,9 +20,12 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check nexus-app.js
+          node --check nexus-core.js
           node --check nexus-modules.js
           node --check nexus-leagues.js
+          node --check nexus-community.js
           node --check vendor/supabase.js
+          node --input-type=module --check < src/index.js
           node --check playwright.config.js
           node --check tests/e2e/nexus.spec.js
       - name: Check patch whitespace
