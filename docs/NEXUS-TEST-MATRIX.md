@@ -58,7 +58,7 @@ Ejecutar los flujos visuales en Chromium, Firefox, WebKit, Edge, iPhone 13 y Pix
 
 ### C. E2E autenticado en QA
 
-Requiere usuarios QA independientes para jugador, DT y administrador. Cubrir:
+Requiere identidades QA independientes para jugador y DT. El administrador no tiene contraseña ni OTP: el panel administrativo se prueba con un fixture de rol, mientras que la autenticación administrativa real se valida por separado mediante Google OAuth. Cubrir:
 - alta y confirmación de correo;
 - inicio/cierre de sesión y restauración tras recarga;
 - permisos por rol;
@@ -90,7 +90,7 @@ Los estados válidos son **Aprobada**, **Fallida**, **Bloqueada** o **Pendiente*
 
 ## Bloqueos conocidos
 
-- Las sesiones QA reales para jugador, DT y administrador deben estar disponibles antes de automatizar flujos autenticados.
+- Las sesiones QA reales de jugador y DT no están disponibles todavía; los casos autenticados correspondientes siguen bloqueados. El panel admin se valida con fixture, no como sesión real.
 - La subida y descarga de evidencia binaria aún no se ha validado de extremo a extremo.
 - El callback de Google del administrador requiere una prueba OAuth real controlada.
 - La matriz de navegadores de PR #37 debe terminar y revisarse antes de integrar cambios.
