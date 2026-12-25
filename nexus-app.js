@@ -141,14 +141,6 @@ function switchAccess(){
   if(verifyAdminEmailButton)verifyAdminEmailButton.style.display=type==='admin'?'':'none';
   fillDTRequestTeams();
 }
-async function nexusRequestAdminEmailVerification(){
-  const email='juandiegonotariocastro@gmail.com';
-  try{
-    const {error}=await window.nexusSupabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:window.location.origin+window.location.pathname}});
-    if(error)throw error;
-    alert('Enviamos un enlace de acceso al correo administrador. Ábrelo desde este dispositivo para validar la cuenta.');
-  }catch(err){console.error('NEXUS admin email verification:',err);alert('No se pudo enviar el enlace: '+(err.message||err));}
-}
 async function nexusSignInWithGoogle(){
   if($('accessType')?.value!=='admin')return alert('Google está reservado para la cuenta administradora.');
   try{
@@ -178,39 +170,67 @@ async function nexusRestoreAdminAfterOAuth(){
     const {data:{session:authSession},error:sessionError}=await window.nexusSupabase.auth.getSession();
     if(sessionError||!authSession?.user)return;
     const user=authSession.user;
+    if(nexusAuthRestoredUserId===user.id&&['admin','player','dt'].includes(session?.role))return;
     const googleLinked=user.app_metadata?.provider==='google'||(user.identities||[]).some(identity=>identity.provider==='google');
-    if(!googleLinked)return;
-    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('role').eq('id',user.id).maybeSingle();
+    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
     if(error)throw error;
-    if(profile?.role!=='admin'){
-      await window.nexusSupabase.auth.signOut();
-      session={role:'visitor',user:'Visitante'};
+    if(!profile)return;
+    if(googleLinked){
+      if(profile.role!=='admin'){
+        await window.nexusSupabase.auth.signOut();
+        session={role:'visitor',user:'Visitante'};
+        playerSessionId=null;
+        $('loginGate').style.display='grid';
+        $('appShell').classList.remove('hidden');
+        if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+        alert('Este acceso de Google no pertenece a la cuenta administradora. Los jugadores y DT deben entrar con correo y contraseña.');
+        return;
+      }
+      session={role:'admin',user:user.email};
       playerSessionId=null;
-      $('loginGate').style.display='grid';
+      $('loginGate').style.display='none';
       $('appShell').classList.remove('hidden');
-      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
-      alert('Este acceso de Google no pertenece a la cuenta administradora. Los jugadores y DT deben entrar con correo y contraseña.');
-      return;
+      applyPermissions();
+      await nexusLoadAdminData();
+      show('competiciones');
+    }else{
+      if(profile.role==='admin'||!['player','coach'].includes(profile.role)){
+        await window.nexusSupabase.auth.signOut();
+        session={role:'visitor',user:'Visitante'};
+        playerSessionId=null;
+        $('loginGate').style.display='grid';
+        $('appShell').classList.remove('hidden');
+        if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+        return;
+      }
+      const player=nexusMapPlayer(profile);
+      await nexusSyncPlayerMembership(user.id,player);
+      db.players=db.players.filter(p=>p.id!==player.id);
+      db.players.push(player);
+      playerSessionId=user.id;
+      session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+      $('loginGate').style.display='none';
+      $('appShell').classList.remove('hidden');
+      applyPermissions();
+      await nexusLoadPublicData();
+      if(player.isHeadCoach){
+        await nexusLoadMyTeamData();
+        show('miEquipo');
+      }else{
+        show('inicio');
+        renderPlayerProfile();
+      }
     }
-    session={role:'admin',user:user.email};
-    playerSessionId=null;
-    $('loginGate').style.display='none';
-    $('appShell').classList.remove('hidden');
-    applyPermissions();
-    await nexusLoadAdminData();
-    show('competiciones');
     if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
     nexusAuthRestoredUserId=user.id;
-  }catch(err){console.warn('NEXUS admin Google session restore:',err);}
+  }catch(err){console.warn('NEXUS authenticated session restore:',err);}
   finally{nexusAuthRestoreInFlight=false;}
 }
 function nexusInstallGoogleAccessButtons(){
   const panel=$('nexusGoogleAccess');
   if(!panel)return;
   const googleButton=$('nexusContinueGoogle');
-  const verifyButton=$('nexusVerifyAdminEmail');
   if(googleButton&&!googleButton.dataset.nexusBound){googleButton.addEventListener('click',nexusSignInWithGoogle);googleButton.dataset.nexusBound='1';}
-  if(verifyButton&&!verifyButton.dataset.nexusBound){verifyButton.addEventListener('click',nexusRequestAdminEmailVerification);verifyButton.dataset.nexusBound='1';}
   const accessType=$('accessType');
   if(accessType&&!accessType.dataset.nexusGoogleBound){accessType.addEventListener('change',switchAccess);accessType.dataset.nexusGoogleBound='1';}
   switchAccess();
@@ -225,19 +245,10 @@ function toggleDTRegister(){
 }
 async function requestDT(){const gamertag=$('dtRequestName').value.trim(),email=$('dtRequestEmail').value.trim(),password=$('dtRequestPass').value,teamId=$('dtRequestTeam').value;if(!gamertag||!email||!password||!teamId)return alert('Completa gamertag, correo, contraseña y equipo.');try{const auth=await window.nexusSupabase.auth.signInWithPassword({email,password});if(auth.error||!auth.data.user)return alert('No se pudo validar tu cuenta de jugador: '+(auth.error?.message||''));const profile=await window.nexusSupabase.from('profiles').select('id,gamertag,role').eq('id',auth.data.user.id).single();if(profile.error)throw profile.error;if(profile.data.gamertag.toLowerCase()!==gamertag.toLowerCase())throw new Error('El gamertag no coincide con tu perfil.');const existing=await window.nexusSupabase.from('coach_applications').select('id,status').eq('profile_id',profile.data.id).eq('status','pending').maybeSingle();if(existing.error)throw existing.error;if(existing.data)throw new Error('Ya tienes una solicitud pendiente.');const saved=await window.nexusSupabase.from('coach_applications').insert({profile_id:profile.data.id,team_id:teamId,requested_membership_role:'head_coach',status:'pending'});if(saved.error)throw saved.error;await window.nexusSupabase.auth.signOut();$('dtRequestPass').value='';alert('Solicitud enviada a NEXUS. Quedará pendiente hasta que administración la apruebe.');}catch(err){console.error('NEXUS DT request:',err);alert('No se pudo enviar la solicitud: '+(err.message||err));}}
 async function loginByRole(){
-  const type=$('accessType').value,user=$('accessUser').value.trim(),pass=$('accessPass').value;
+  const type=$('accessType').value;
+  if(type==='admin')return alert('La cuenta administradora debe iniciar sesión exclusivamente con Google.');
+  const user=$('accessUser').value.trim(),pass=$('accessPass').value;
   if(!user||!pass)return alert('Completa usuario y contraseña.');
-  if(type==='admin'){
-    const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
-    if(error||!data.user)return alert('No se pudo iniciar sesión. Revisa el correo y la contraseña de administrador.');
-    const {data:profile,error:profileError}=await window.nexusSupabase.from('profiles').select('role').eq('id',data.user.id).single();
-    if(profileError||profile?.role!=='admin'){await window.nexusSupabase.auth.signOut();return alert('Esta cuenta no tiene permisos de administrador.');}
-    session={role:'admin',user:data.user.email};
-    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
-    $('accessPass').value='';applyPermissions();
-    await nexusLoadAdminData();show('competiciones');
-    return;
-  }
   if(type==='dt'){
     const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
     if(error||!data.user)return alert('Correo o contraseña incorrectos.');
@@ -700,11 +711,26 @@ function show(id){
             // The selected view can be a direct child of BODY. In that layout
             // the document element, not BODY, owns the page scroll position.
             const pageScroller=document.scrollingElement||root;
-            const absoluteTop=activeView.getBoundingClientRect().top+pageScroller.scrollTop;
-            const nextTop=Math.max(0,absoluteTop-desiredTop);
-            pageScroller.scrollTop=nextTop;
-            root.scrollTop=nextTop;
-            window.scrollTo(0,nextTop);
+            const currentTop=activeView.getBoundingClientRect().top;
+            if(Math.abs(currentTop-desiredTop)>2){
+              // Safari/iOS can ignore direct scrollTop writes while a drawer
+              // has just released body overflow. scrollIntoView first moves
+              // the destination into the document viewport; then compensate
+              // for the sticky header so the section begins below it.
+              activeView.scrollIntoView({block:'start',behavior:'auto'});
+              const correction=activeView.getBoundingClientRect().top-desiredTop;
+              if(Math.abs(correction)>2){
+                const nextTop=Math.max(0,pageScroller.scrollTop+correction);
+                pageScroller.scrollTop=nextTop;
+                root.scrollTop=nextTop;
+                if(document.body)document.body.scrollTop=nextTop;
+                window.scrollTo(0,nextTop);
+                // A final relative correction handles engines whose document
+                // scroller is BODY rather than the HTML element.
+                const remaining=activeView.getBoundingClientRect().top-desiredTop;
+                if(Math.abs(remaining)>2)window.scrollBy(0,remaining);
+              }
+            }
           }else{
             const delta=activeView.getBoundingClientRect().top-desiredTop;
             if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
@@ -725,8 +751,11 @@ function show(id){
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
   }else{
-    if(main)main.scrollTo({top:0,behavior:scrollBehavior});
-    window.scrollTo({top:0,behavior:scrollBehavior});
+    // Navigation between desktop views should be deterministic. Avoid smooth
+    // scrolling here: the browser test and keyboard users expect the new view
+    // to be positioned at the top immediately after selection.
+    if(main)main.scrollTo({top:0,behavior:'auto'});
+    window.scrollTo({top:0,behavior:'auto'});
   }
   return true;
 }
@@ -753,6 +782,7 @@ function nexusCloseNavigation(){
   document.body.style.overflow='';
 }
 document.getElementById('nexusNavToggle')?.addEventListener('click',nexusOpenNavigation);
+document.getElementById('nexusNavToggle')?.setAttribute('data-nexus-bound','1');
 document.getElementById('nexusNavClose')?.addEventListener('click',nexusCloseNavigation);
 document.getElementById('nexusNavOverlay')?.addEventListener('click',event=>{
   if(event.target.id==='nexusNavOverlay')nexusCloseNavigation();
@@ -1430,6 +1460,6 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
-window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
+window.nexusSupabase.auth.onAuthStateChange((event,authSession)=>{if(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED'||(event==='SIGNED_IN'&&(authSession?.user?.app_metadata?.provider==='google'||(authSession?.user?.identities||[]).some(identity=>identity.provider==='google'))))setTimeout(nexusRestoreAdminAfterOAuth,0);});
 setTimeout(nexusRestoreAdminAfterOAuth,250);
 
