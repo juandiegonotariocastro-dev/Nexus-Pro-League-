@@ -707,8 +707,62 @@ function show(id){
   if(['scouting','noticias','transmisiones','prensa'].includes(id)&&typeof window.nexusCommunityLoad==='function')window.nexusCommunityLoad();
   const main=document.querySelector('#appShell main');
   const scrollBehavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-  if(main)main.scrollTo({top:0,behavior:scrollBehavior});
-  window.scrollTo({top:0,behavior:scrollBehavior});
+  if(window.matchMedia('(max-width: 850px)').matches){
+    const header=document.querySelector('#appShell>header');
+    const activeView=target; // Use the exact destination selected by show(); do not assume it remains under #appShell main.
+    if(activeView){
+      const positionView=()=>{
+        const root=document.documentElement;
+        const previousRootBehavior=root.style.scrollBehavior;
+        const previousBodyBehavior=document.body.style.scrollBehavior;
+        // Override site-wide smooth scrolling for this corrective jump. A
+        // smooth animation can be interrupted by the drawer close/reflow.
+        root.style.scrollBehavior='auto';
+        document.body.style.scrollBehavior='auto';
+        const align=()=>{
+          document.body.style.overflow='';
+          root.style.overflow='';
+          let scroller=activeView.parentElement;
+          while(scroller&&scroller!==document.body&&scroller!==root){
+            const style=getComputedStyle(scroller);
+            const canScroll=/(auto|scroll|overlay)/.test(style.overflowY)&&scroller.scrollHeight>scroller.clientHeight+1;
+            if(canScroll)break;
+            scroller=scroller.parentElement;
+          }
+          const desiredTop=(header?.getBoundingClientRect().bottom||0)+16;
+          if(!scroller||scroller===document.body||scroller===root||
+             scroller===(document.scrollingElement||root)){
+            // The selected view can be a direct child of BODY. In that layout
+            // the document element, not BODY, owns the page scroll position.
+            const pageScroller=document.scrollingElement||root;
+            const absoluteTop=activeView.getBoundingClientRect().top+pageScroller.scrollTop;
+            const nextTop=Math.max(0,absoluteTop-desiredTop);
+            pageScroller.scrollTop=nextTop;
+            root.scrollTop=nextTop;
+            window.scrollTo(0,nextTop);
+          }else{
+            const delta=activeView.getBoundingClientRect().top-desiredTop;
+            if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
+          }
+        };
+        align();
+        requestAnimationFrame(align);
+        requestAnimationFrame(()=>requestAnimationFrame(align));
+        setTimeout(()=>{
+          // Re-align after the mobile view transition and drawer reflow have settled.
+          requestAnimationFrame(()=>{
+            align();
+            root.style.scrollBehavior=previousRootBehavior;
+            document.body.style.scrollBehavior=previousBodyBehavior;
+          });
+        },520);
+      };
+      requestAnimationFrame(()=>requestAnimationFrame(positionView));
+    }
+  }else{
+    if(main)main.scrollTo({top:0,behavior:scrollBehavior});
+    window.scrollTo({top:0,behavior:scrollBehavior});
+  }
   return true;
 }
 function nexusOpenNavigation(){
@@ -728,6 +782,9 @@ function nexusCloseNavigation(){
   overlay.classList.remove('open');
   overlay.setAttribute('aria-hidden','true');
   toggle?.setAttribute('aria-expanded','false');
+  // Return focus to the visible header control so the browser does not try to
+  // keep a now-hidden drawer button in view and undo the section positioning.
+  toggle?.focus({preventScroll:true});
   document.body.style.overflow='';
 }
 document.getElementById('nexusNavToggle')?.addEventListener('click',nexusOpenNavigation);
@@ -740,7 +797,7 @@ document.addEventListener('keydown',event=>{
 });
 document.querySelectorAll('#nav button[data-view]').forEach(b=>{
   b.type='button';
-  b.addEventListener('click',()=>{if(show(b.dataset.view))nexusCloseNavigation();});
+  b.addEventListener('click',()=>show(b.dataset.view));
 });
 nexusDecorateInterface();
 nexusRefreshNavGroups();

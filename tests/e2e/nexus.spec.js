@@ -103,16 +103,45 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test('navigates every visible visitor module to its own view', async ({ page }) => {
-    await page.locator('#nexusNavToggle').click();
-    const ids = await page.locator('#nav button[data-view]:visible').evaluateAll(buttons =>
-      [...new Set(buttons.map(button => button.dataset.view))]
-    );
-    expect(ids.length).toBeGreaterThan(5);
-    for (const id of ids) {
-      await page.evaluate(() => nexusOpenNavigation());
-      await page.locator(`#nav button[data-view="${id}"]:visible`).first().click({ force: true });
-      await expect(page.locator(`#${id}`)).toHaveClass(/active/);
+  test('mobile navigation places every selected visitor view below the sticky header', async ({ page }) => {
+    for (const width of [360, 390, 420]) {
+      await page.setViewportSize({ width, height: 800 });
+      const header = page.locator('#appShell > header');
+      await expect(header).toHaveCSS('position', 'sticky');
+      await page.locator('#nexusNavToggle').click();
+      const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
+        [...new Set(buttons.map(button => button.dataset.view))]
+      );
+      expect(ids.length).toBeGreaterThan(5);
+      for (const id of ids) {
+        await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
+        const target = page.locator(`#${id}`);
+        await expect(target).toHaveClass(/active/);
+        if(width===360&&id==='competiciones'){
+          const diagnostic=await page.evaluate(()=>{
+            const header=document.querySelector('#appShell>header');
+            const target=document.querySelector('#competiciones');
+            const ancestors=[];
+            for(let node=target;node;node=node.parentElement){
+              const style=getComputedStyle(node);
+              const rect=node.getBoundingClientRect();
+              ancestors.push({tag:node.tagName,id:node.id,overflowY:style.overflowY,position:style.position,top:Math.round(rect.top),scrollTop:node.scrollTop,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight});
+            }
+            return {scrollY:window.scrollY,headerTop:header.getBoundingClientRect().top,headerBottom:header.getBoundingClientRect().bottom,targetTop:target.getBoundingClientRect().top,ancestors};
+          });
+          console.log('MOBILE_NAV_DIAGNOSTIC',JSON.stringify(diagnostic));
+        }
+        await expect.poll(async () => target.evaluate(el => {
+          const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
+          return el.getBoundingClientRect().top - headerBottom;
+        })).toBeGreaterThanOrEqual(0);
+        await expect.poll(async () => target.evaluate(el => {
+          const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
+          return el.getBoundingClientRect().top - headerBottom;
+        }), { message: `Vista ${id} no quedó debajo del encabezado en ${width}px` }).toBeLessThan(36);
+        await expect(page.locator('#nexusNavToggle')).toBeVisible();
+        if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+      }
     }
   });
 

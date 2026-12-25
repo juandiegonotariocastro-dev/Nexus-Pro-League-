@@ -523,6 +523,18 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
  width:100%!important;min-width:0!important;min-height:52px!important;
  white-space:normal!important;text-align:left!important;
 }
+/* En móviles, mantener accesible el encabezado y mostrar la vista elegida justo debajo. */
+@media(max-width:850px){
+ #appShell>header{position:sticky!important;top:0!important;z-index:40!important;}
+ /* Keep mobile section geometry stable while the destination is being aligned. */
+ #appShell .view.active{animation:none!important;transform:none!important;}
+ #appShell main .view{scroll-margin-top:12px;}
+}
+</style>
+
+<style id="npl-mobile-navigation-scroll-runway">
+/* Extra mobile scroll range lets the final visitor views clear the sticky header. */
+@media(max-width:850px){body{padding-bottom:120px!important}}
 </style>
 <style id="npl-community-hub-css">.npl-scout-player{display:flex;gap:10px;align-items:flex-start}.npl-scout-avatar{width:58px;height:58px;object-fit:cover;border-radius:50%;border:1px solid var(--line);flex:0 0 auto}.npl-media-embed{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:#050b12;margin:10px 0}.npl-media-embed iframe{width:100%;height:100%;border:0;display:block}#nexusScoutingList,#nexusCommunityNewsList,#nexusLiveList,#nexusPressList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}.npl-community-card{min-width:0;margin:0}.npl-community-card h3{margin:8px 0}.npl-community-card p{overflow-wrap:anywhere}.npl-community-card a{display:inline-flex;margin-top:8px}@media(max-width:600px){#nexusScoutingList,#nexusCommunityNewsList,#nexusLiveList,#nexusPressList{grid-template-columns:1fr}}</style>
 </head>
