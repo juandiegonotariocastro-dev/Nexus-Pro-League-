@@ -1,5 +1,13 @@
 const { test, expect } = require('@playwright/test');
 
+async function waitForNavigationDrawer(page) {
+  await page.locator('.nexus-nav-drawer').evaluate(async drawer => {
+    const overlay = drawer.parentElement;
+    const animations = [...overlay.getAnimations(), ...drawer.getAnimations()];
+    await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+  });
+}
+
 const publicPages = [
   'liga-nexus.html',
   'torneos-nexus.html',
@@ -119,11 +127,13 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   });
 
   test('mobile navigation places every selected visitor view below the sticky header', async ({ page }) => {
+    test.setTimeout(90000);
     for (const width of [360, 390, 420]) {
       await page.setViewportSize({ width, height: 800 });
       const header = page.locator('#appShell > header');
       await expect(header).toHaveCSS('position', 'sticky');
       await page.locator('#nexusNavToggle').click();
+      await waitForNavigationDrawer(page);
       const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
         [...new Set(buttons.map(button => button.dataset.view))]
       );
@@ -155,7 +165,10 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
           return el.getBoundingClientRect().top - headerBottom;
         }), { message: `Vista ${id} no quedó debajo del encabezado en ${width}px` }).toBeLessThan(36);
         await expect(page.locator('#nexusNavToggle')).toBeVisible();
-        if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+        if (id !== ids[ids.length - 1]) {
+          await page.locator('#nexusNavToggle').click();
+          await waitForNavigationDrawer(page);
+        }
       }
     }
   });
@@ -448,6 +461,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   test('every visitor navigation control opens its own view', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#nexusNavToggle').click();
+    await waitForNavigationDrawer(page);
     const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
       [...new Set(buttons.map(button => button.dataset.view))]
     );
@@ -455,7 +469,10 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     for (const id of ids) {
       await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
       await expect(page.locator(`#${id}`), `Navigation item ${id} must open its matching view`).toHaveClass(/active/);
-      if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+      if (id !== ids[ids.length - 1]) {
+        await page.locator('#nexusNavToggle').click();
+        await waitForNavigationDrawer(page);
+      }
     }
   });
 
