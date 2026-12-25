@@ -30,6 +30,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps
+          npx playwright install msedge
       - name: Run read-only browser checks across desktop and mobile profiles
         env:
           CI: true
