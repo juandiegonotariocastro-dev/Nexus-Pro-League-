@@ -141,14 +141,6 @@ function switchAccess(){
   if(verifyAdminEmailButton)verifyAdminEmailButton.style.display=type==='admin'?'':'none';
   fillDTRequestTeams();
 }
-async function nexusRequestAdminEmailVerification(){
-  const email='juandiegonotariocastro@gmail.com';
-  try{
-    const {error}=await window.nexusSupabase.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:window.location.origin+window.location.pathname}});
-    if(error)throw error;
-    alert('Enviamos un enlace de acceso al correo administrador. Ábrelo desde este dispositivo para validar la cuenta.');
-  }catch(err){console.error('NEXUS admin email verification:',err);alert('No se pudo enviar el enlace: '+(err.message||err));}
-}
 async function nexusSignInWithGoogle(){
   if($('accessType')?.value!=='admin')return alert('Google está reservado para la cuenta administradora.');
   try{
@@ -238,9 +230,7 @@ function nexusInstallGoogleAccessButtons(){
   const panel=$('nexusGoogleAccess');
   if(!panel)return;
   const googleButton=$('nexusContinueGoogle');
-  const verifyButton=$('nexusVerifyAdminEmail');
   if(googleButton&&!googleButton.dataset.nexusBound){googleButton.addEventListener('click',nexusSignInWithGoogle);googleButton.dataset.nexusBound='1';}
-  if(verifyButton&&!verifyButton.dataset.nexusBound){verifyButton.addEventListener('click',nexusRequestAdminEmailVerification);verifyButton.dataset.nexusBound='1';}
   const accessType=$('accessType');
   if(accessType&&!accessType.dataset.nexusGoogleBound){accessType.addEventListener('change',switchAccess);accessType.dataset.nexusGoogleBound='1';}
   switchAccess();
@@ -255,19 +245,10 @@ function toggleDTRegister(){
 }
 async function requestDT(){const gamertag=$('dtRequestName').value.trim(),email=$('dtRequestEmail').value.trim(),password=$('dtRequestPass').value,teamId=$('dtRequestTeam').value;if(!gamertag||!email||!password||!teamId)return alert('Completa gamertag, correo, contraseña y equipo.');try{const auth=await window.nexusSupabase.auth.signInWithPassword({email,password});if(auth.error||!auth.data.user)return alert('No se pudo validar tu cuenta de jugador: '+(auth.error?.message||''));const profile=await window.nexusSupabase.from('profiles').select('id,gamertag,role').eq('id',auth.data.user.id).single();if(profile.error)throw profile.error;if(profile.data.gamertag.toLowerCase()!==gamertag.toLowerCase())throw new Error('El gamertag no coincide con tu perfil.');const existing=await window.nexusSupabase.from('coach_applications').select('id,status').eq('profile_id',profile.data.id).eq('status','pending').maybeSingle();if(existing.error)throw existing.error;if(existing.data)throw new Error('Ya tienes una solicitud pendiente.');const saved=await window.nexusSupabase.from('coach_applications').insert({profile_id:profile.data.id,team_id:teamId,requested_membership_role:'head_coach',status:'pending'});if(saved.error)throw saved.error;await window.nexusSupabase.auth.signOut();$('dtRequestPass').value='';alert('Solicitud enviada a NEXUS. Quedará pendiente hasta que administración la apruebe.');}catch(err){console.error('NEXUS DT request:',err);alert('No se pudo enviar la solicitud: '+(err.message||err));}}
 async function loginByRole(){
-  const type=$('accessType').value,user=$('accessUser').value.trim(),pass=$('accessPass').value;
+  const type=$('accessType').value;
+  if(type==='admin')return alert('La cuenta administradora debe iniciar sesión exclusivamente con Google.');
+  const user=$('accessUser').value.trim(),pass=$('accessPass').value;
   if(!user||!pass)return alert('Completa usuario y contraseña.');
-  if(type==='admin'){
-    const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
-    if(error||!data.user)return alert('No se pudo iniciar sesión. Revisa el correo y la contraseña de administrador.');
-    const {data:profile,error:profileError}=await window.nexusSupabase.from('profiles').select('role').eq('id',data.user.id).single();
-    if(profileError||profile?.role!=='admin'){await window.nexusSupabase.auth.signOut();return alert('Esta cuenta no tiene permisos de administrador.');}
-    session={role:'admin',user:data.user.email};
-    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
-    $('accessPass').value='';applyPermissions();
-    await nexusLoadAdminData();show('competiciones');
-    return;
-  }
   if(type==='dt'){
     const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
     if(error||!data.user)return alert('Correo o contraseña incorrectos.');
