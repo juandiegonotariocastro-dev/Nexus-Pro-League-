@@ -8,6 +8,22 @@ async function waitForNavigationDrawer(page) {
   });
 }
 
+async function waitForStableControl(locator) {
+  await locator.evaluate(async element => {
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    let previous = null;
+    let stableFrames = 0;
+    for (let frame = 0; frame < 20 && stableFrames < 3; frame++) {
+      await nextFrame();
+      const rect = element.getBoundingClientRect();
+      const current = [rect.x, rect.y, rect.width, rect.height].map(value => Math.round(value * 10) / 10);
+      if (previous && current.every((value, index) => value === previous[index])) stableFrames++;
+      else stableFrames = 0;
+      previous = current;
+    }
+  });
+}
+
 const publicPages = [
   'liga-nexus.html',
   'torneos-nexus.html',
@@ -58,12 +74,14 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
+    await waitForStableControl(page.locator('#nexusNavToggle'));
     await page.locator('#nexusNavToggle').click();
     await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
     await page.locator('#nexusNavClose').click();
     await expect(page.locator('#nexusNavToggle')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
+    await waitForStableControl(page.locator('#nexusNavToggle'));
     await page.locator('#nexusNavToggle').click();
     await page.evaluate(() => {
       window.__nexusShowTrace = [];
@@ -101,9 +119,11 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
     await expect(page.locator('#nexusVerifyAdminEmail')).toHaveCount(0);
 
-    // A direct call must not restore the hidden password route for administrators.
-    await page.locator('#accessUser').fill('admin@nexus.invalid');
-    await page.locator('#accessPass').fill('not-a-real-password-123');
+    // Administrator password fields must remain unavailable; even a direct
+    // invocation of the legacy handler must stop before contacting Supabase.
+    await expect(page.locator('#accessUser')).toBeHidden();
+    await expect(page.locator('#accessPass')).toBeHidden();
+    await expect(page.locator('#nexusPasswordLoginButton')).toBeHidden();
     await page.evaluate(() => {
       window.__nexusAdminPasswordBlocked = false;
       window.alert = message => { window.__nexusAdminAlert = message; };
@@ -112,8 +132,8 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         window.__nexusAdminPasswordBlocked = true;
         return original(...args);
       };
+      loginByRole();
     });
-    await page.evaluate(() => loginByRole());
     expect(await page.evaluate(() => window.__nexusAdminPasswordBlocked)).toBe(false);
     expect(await page.evaluate(() => window.__nexusAdminAlert)).toContain('exclusivamente con Google');
   });
@@ -148,6 +168,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await page.setViewportSize({ width, height: 800 });
       const header = page.locator('#appShell > header');
       await expect(header).toHaveCSS('position', 'sticky');
+      await waitForStableControl(page.locator('#nexusNavToggle'));
       await page.locator('#nexusNavToggle').click();
       await waitForNavigationDrawer(page);
       const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
@@ -182,6 +203,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         }), { message: `Vista ${id} no quedó debajo del encabezado en ${width}px` }).toBeLessThan(36);
         await expect(page.locator('#nexusNavToggle')).toBeVisible();
         if (id !== ids[ids.length - 1]) {
+          await waitForStableControl(page.locator('#nexusNavToggle'));
           await page.locator('#nexusNavToggle').click();
           await waitForNavigationDrawer(page);
         }
@@ -296,6 +318,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('DT navigation exposes team management without administration controls', async ({ page }) => {
     await page.evaluate(() => window.eval("session = { role: 'dt' }; applyPermissions();"));
+    await waitForStableControl(page.locator('#nexusNavToggle'));
     await page.locator('#nexusNavToggle').click();
     await expect(page.locator('#navMyTeam')).toBeVisible();
     await expect(page.locator('#nexusModulesNav')).toBeVisible();
@@ -311,6 +334,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await page.evaluate(() => {
       window.eval("session = { role: 'admin' }; applyPermissions();");
     });
+    await waitForStableControl(page.locator('#nexusNavToggle'));
     await page.locator('#nexusNavToggle').click();
     await expect(page.locator('#nexusModulesNav')).toBeVisible();
     await expect(page.locator('#nexusAdminNav')).toBeVisible();
@@ -324,6 +348,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('admin audit center is restricted to administrators', async ({ page }) => {
     await page.evaluate(() => window.eval("session = { role: 'admin' }; applyPermissions();"));
+    await waitForStableControl(page.locator('#nexusNavToggle'));
     await page.locator('#nexusNavToggle').click();
     await expect(page.locator('#nexusAdminNav button[data-view="nexusAdminAudit"]')).toBeVisible();
     expect(await page.evaluate(() => show('nexusAdminAudit'))).toBe(true);
@@ -476,6 +501,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('every visitor navigation control opens its own view', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await waitForStableControl(page.locator('#nexusNavToggle'));
     await page.locator('#nexusNavToggle').click();
     await waitForNavigationDrawer(page);
     const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
@@ -486,6 +512,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
       await expect(page.locator(`#${id}`), `Navigation item ${id} must open its matching view`).toHaveClass(/active/);
       if (id !== ids[ids.length - 1]) {
+        await waitForStableControl(page.locator('#nexusNavToggle'));
         await page.locator('#nexusNavToggle').click();
         await waitForNavigationDrawer(page);
       }
