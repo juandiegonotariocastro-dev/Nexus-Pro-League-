@@ -1,27 +1,20 @@
 const { test, expect } = require('@playwright/test');
 
 async function waitForNavigationDrawer(page) {
-  await page.locator('.nexus-nav-drawer').evaluate(async drawer => {
-    const overlay = drawer.parentElement;
-    const animations = [...overlay.getAnimations(), ...drawer.getAnimations()];
-    await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
-  });
+  // WebKit may leave animation.finished pending when a CSS transition is
+  // interrupted by the next navigation. Assert the actual open state and
+  // allow a short paint window instead of waiting on an unbounded promise.
+  await expect(page.locator('#nexusNavOverlay')).toHaveClass(/open/);
+  await expect(page.locator('.nexus-nav-drawer')).toBeVisible();
+  await page.waitForTimeout(160);
 }
 
 async function waitForStableControl(locator) {
-  await locator.evaluate(async element => {
-    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
-    let previous = null;
-    let stableFrames = 0;
-    for (let frame = 0; frame < 20 && stableFrames < 3; frame++) {
-      await nextFrame();
-      const rect = element.getBoundingClientRect();
-      const current = [rect.x, rect.y, rect.width, rect.height].map(value => Math.round(value * 10) / 10);
-      if (previous && current.every((value, index) => value === previous[index])) stableFrames++;
-      else stableFrames = 0;
-      previous = current;
-    }
-  });
+  // Geometry polling via requestAnimationFrame can be throttled indefinitely
+  // by WebKit's emulated iPhone viewport. Visibility plus a short paint wait
+  // is sufficient before clicking the fixed header control.
+  await expect(locator).toBeVisible();
+  await locator.page().waitForTimeout(100);
 }
 
 const publicPages = [
