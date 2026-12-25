@@ -487,9 +487,12 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 #appShell .nexus-nav-toggle svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #appShell .nexus-header-account{order:2}
 #appShell .nexus-nav-toggle{order:3}
+/* Keep Safari hit targets stationary while the navigation is open. */
+#appShell .nexus-nav-toggle,#appShell .nexus-nav-toggle:hover,#appShell .nexus-nav-toggle:focus-visible{transform:none!important;transition:none!important}
+#nexusNavOverlay nav button{transform:none!important;transition:none!important}
 #nexusNavOverlay{position:fixed;inset:0;z-index:80;display:none;background:rgba(0,0,0,.56);backdrop-filter:blur(3px)}
-#nexusNavOverlay.open{display:block;animation:nexusNavFade .18s ease both}
-.nexus-nav-drawer{position:absolute;top:0;right:0;width:min(82vw,460px);height:100%;overflow-y:auto;padding:26px 22px 36px;background:linear-gradient(165deg,#0b241d,#061311 72%);border-left:1px solid #17634e;box-shadow:-24px 0 70px #0008;animation:nexusNavSlide .24s ease both}
+#nexusNavOverlay.open{display:block;animation:none}
+.nexus-nav-drawer{position:absolute;top:0;right:0;width:min(82vw,460px);height:100%;overflow-y:auto;padding:26px 22px 36px;background:linear-gradient(165deg,#0b241d,#061311 72%);border-left:1px solid #17634e;box-shadow:-24px 0 70px #0008;animation:none}
 .nexus-nav-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 22px;border-bottom:1px solid #285343;margin-bottom:28px}
 .nexus-nav-heading h2{margin:0;color:#f4f0df;font-size:23px;letter-spacing:1px}
 #nexusNavClose{width:42px;height:42px;border:0;background:transparent;color:#f3f4ed;font-size:34px;line-height:1;cursor:pointer}
