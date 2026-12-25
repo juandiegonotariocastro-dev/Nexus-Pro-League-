@@ -572,11 +572,6 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 
       </div>
     </div>
-    <div id="nexusGoogleAccess" class="wide" style="display:none;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid #304158">
-      <button class="btn gold" id="nexusContinueGoogle" type="button" onclick="nexusSignInWithGoogle()" style="width:100%">Continuar con Google</button>
-      <button class="btn" id="nexusVerifyAdminEmail" type="button" onclick="nexusRequestAdminEmailVerification()" style="width:100%">Verificación inicial por correo</button>
-      <small style="color:#aab8cb;text-align:center">Cualquier persona puede entrar o crear su cuenta con Google. La primera vez deberá completar su perfil de jugador.</small>
-    </div>
     <div class="account-note">Acceso seguro para jugadores, directores técnicos y administración.</div>
   </div>
 </div>
@@ -802,7 +797,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
         <div class="wide"><label for="playerRegEmail">Correo electrónico</label><input id="playerRegEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required></div>
         <div id="playerRegPasswordField"><label for="playerRegPass">Contraseña</label><input id="playerRegPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required></div>
         <div id="playerRegPasswordConfirmField"><label for="playerRegPass2">Confirmar contraseña</label><input id="playerRegPass2" type="password" autocomplete="new-password" placeholder="Repite tu contraseña" required></div>
-        <div class="wide"><button class="btn primary auth-submit" id="nexusPlayerRegisterSubmit" type="button" onclick="registerPlayerAccount()">Crear cuenta</button><button class="btn gold auth-submit" id="nexusPlayerRegisterGoogle" type="button" onclick="nexusSignInWithGoogle()">Continuar con Google</button></div>
+        <div class="wide"><button class="btn primary auth-submit" id="nexusPlayerRegisterSubmit" type="button" onclick="registerPlayerAccount()">Crear cuenta</button></div>
       </div>
       <p class="auth-switch">¿Ya tienes una cuenta? <button type="button" class="auth-link" onclick="showPlayerAuth('login')">Iniciar sesión</button></p>
     </div>
@@ -810,7 +805,6 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
       <label for="playerLoginName">Correo electrónico</label><input id="playerLoginName" type="email" autocomplete="email" placeholder="tu@correo.com" required>
       <label for="playerLoginPass">Contraseña</label><input id="playerLoginPass" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
       <button class="btn gold auth-submit" type="button" onclick="loginPlayerAccount()">Iniciar sesión</button>
-      <button class="btn auth-submit" type="button" onclick="nexusSignInWithGoogle()">Continuar con Google</button>
       <div class="account-note">Tu cuenta y tu perfil se guardan de forma segura en NEXUS PRO LEAGUE.</div>
       <p class="auth-switch">¿Todavía no tienes cuenta? <button type="button" class="auth-link" onclick="showPlayerAuth('register')">Crear cuenta</button></p>
     </div>
@@ -1117,48 +1111,5 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
 })();
 </script>
 
-<script id="nexus-admin-google-access-fallback">
-document.addEventListener('DOMContentLoaded',function(){
-  const type=document.getElementById('accessType');
-  const fields=document.getElementById('loginFields');
-  const label=document.getElementById('loginNameLabel');
-  const user=document.getElementById('accessUser');
-  const passwordButton=document.getElementById('nexusPasswordLoginButton');
-  const googlePanel=document.getElementById('nexusGoogleAccess');
-  const verify=document.getElementById('nexusVerifyAdminEmail');
-  function syncAdminAccess(){
-    const admin=type&&type.value==='admin';
-    if(googlePanel)googlePanel.style.display='grid';
-    if(fields)fields.style.display=admin?'none':'';
-    if(passwordButton)passwordButton.style.display=admin?'none':'';
-    if(label)label.textContent='Correo electrónico';
-    if(user){user.type='email';user.placeholder='tu@correo.com';}
-    if(verify)verify.style.display=admin?'':'none';
-  }
-  if(type){type.addEventListener('change',syncAdminAccess);syncAdminAccess();}
-  const google=document.getElementById('nexusContinueGoogle');
-  if(google&&!google.dataset.nexusFallbackBound){
-    google.removeAttribute('onclick');
-    google.addEventListener('click',function(){
-      if(typeof window.nexusSignInWithGoogle==='function')return window.nexusSignInWithGoogle();
-      const client=window.nexusSupabase;
-      if(!client)return alert('El servicio de acceso todavía no está disponible. Recarga la página.');
-      client.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}})
-        .then(({error})=>{if(error)alert('No se pudo iniciar sesión con Google: '+error.message);});
-    });
-    google.dataset.nexusFallbackBound='1';
-  }
-  if(verify&&!verify.dataset.nexusFallbackBound){
-    verify.removeAttribute('onclick');
-    verify.addEventListener('click',function(){
-      if(typeof window.nexusRequestAdminEmailVerification==='function')return window.nexusRequestAdminEmailVerification();
-      const client=window.nexusSupabase;
-      if(!client)return alert('El servicio de acceso todavía no está disponible. Recarga la página.');
-      client.auth.signInWithOtp({email:'juandiegonotariocastro@gmail.com',options:{shouldCreateUser:false,emailRedirectTo:window.location.origin+window.location.pathname}})
-        .then(({error})=>alert(error?'No se pudo enviar el enlace: '+error.message:'Se envió el enlace de acceso inicial al correo administrador.'));
-    });
-    verify.dataset.nexusFallbackBound='1';
-  }
-});
-</script>
+
 </body></html>
