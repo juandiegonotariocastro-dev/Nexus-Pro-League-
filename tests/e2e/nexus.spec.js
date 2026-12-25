@@ -76,16 +76,22 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('offers Google sign-in to players, DTs and administrators', async ({ page }) => {
+  test('keeps Google sign-in exclusive to administrators', async ({ page }) => {
     await page.locator('#nexusHeaderLogin').click();
     await expect(page.locator('#loginGate')).toBeVisible();
-    for (const role of ['player', 'dt', 'admin']) {
+
+    for (const role of ['player', 'dt']) {
       await page.locator('#accessType').selectOption(role);
-      await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
-      await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
-      if (role === 'admin') await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
-      else await expect(page.locator('#nexusVerifyAdminEmail')).toBeHidden();
+      await expect(page.locator('#nexusGoogleAccess')).toBeHidden();
+      await expect(page.locator('#nexusContinueGoogle')).toBeHidden();
+      await expect(page.locator('#nexusEmail')).toBeVisible();
+      await expect(page.locator('#nexusPassword')).toBeVisible();
     }
+
+    await page.locator('#accessType').selectOption('admin');
+    await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
+    await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
+    await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
   });
 
   test('opens player registration from the header create-account button', async ({ page }) => {
