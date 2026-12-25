@@ -9,7 +9,7 @@ Esta matriz separa las comprobaciones ya documentadas de las que aún deben ejec
 - **Producción:** únicamente navegación, renderizado, accesibilidad y comprobaciones de solo lectura. La suite intercepta el tráfico de Supabase; no registra cuentas ni modifica datos.
 - **QA Supabase:** toda escritura, autenticación de prueba, concurrencia y Storage binario. Usar cuentas y datos exclusivos de QA, con limpieza/reversión.
 - **Roles:** visitante, jugador, DT y administrador. Verificar tanto permisos permitidos como denegaciones.
-- **Navegadores:** Chromium, Firefox, WebKit y Chromium móvil (Pixel 7). La emulación móvil no sustituye pruebas físicas en Android/iOS.
+- **Navegadores:** Chromium, Firefox, WebKit (Safari desktop), WebKit móvil (iPhone 13), Chromium móvil (Pixel 7) y Microsoft Edge. La emulación no sustituye pruebas físicas en dispositivos Android/iOS.
 - **Evidencia:** cada ejecución debe guardar commit, navegador, rol, caso, resultado y artefacto de diagnóstico. No marcar como aprobada una prueba no ejecutada.
 
 ## Estado de cobertura
@@ -54,7 +54,7 @@ No debe enviar formularios ni ejecutar RPC/REST mutantes en producción. La inte
 
 ### B. E2E de interfaz con mocks
 
-Ejecutar los flujos visuales en Chromium, Firefox, WebKit y móvil. Los mocks sirven para estados, errores y validaciones de interfaz; no prueban persistencia, RLS ni autenticación real.
+Ejecutar los flujos visuales en Chromium, Firefox, WebKit, Edge, iPhone 13 y Pixel 7. Los mocks sirven para estados, errores y validaciones de interfaz; no prueban persistencia, RLS ni autenticación real.
 
 ### C. E2E autenticado en QA
 
