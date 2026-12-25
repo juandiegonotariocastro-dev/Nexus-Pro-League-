@@ -117,6 +117,20 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
         const target = page.locator(`#${id}`);
         await expect(target).toHaveClass(/active/);
+        if(width===360&&id==='competiciones'){
+          const diagnostic=await page.evaluate(()=>{
+            const header=document.querySelector('#appShell>header');
+            const target=document.querySelector('#competiciones');
+            const ancestors=[];
+            for(let node=target;node;node=node.parentElement){
+              const style=getComputedStyle(node);
+              const rect=node.getBoundingClientRect();
+              ancestors.push({tag:node.tagName,id:node.id,overflowY:style.overflowY,position:style.position,top:Math.round(rect.top),scrollTop:node.scrollTop,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight});
+            }
+            return {scrollY:window.scrollY,headerTop:header.getBoundingClientRect().top,headerBottom:header.getBoundingClientRect().bottom,targetTop:target.getBoundingClientRect().top,ancestors};
+          });
+          console.log('MOBILE_NAV_DIAGNOSTIC',JSON.stringify(diagnostic));
+        }
         await expect.poll(async () => target.evaluate(el => {
           const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
           return el.getBoundingClientRect().top - headerBottom;
