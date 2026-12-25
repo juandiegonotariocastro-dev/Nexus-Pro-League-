@@ -526,6 +526,8 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 /* En móviles, mantener accesible el encabezado y mostrar la vista elegida justo debajo. */
 @media(max-width:850px){
  #appShell>header{position:sticky!important;top:0!important;z-index:40!important;}
+ /* Keep mobile section geometry stable while the destination is being aligned. */
+ #appShell .view.active{animation:none!important;transform:none!important;}
  #appShell main .view{scroll-margin-top:12px;}
 }
 </style>
