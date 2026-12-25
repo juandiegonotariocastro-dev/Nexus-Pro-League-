@@ -708,7 +708,7 @@ function show(id){
   const scrollBehavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
   if(window.matchMedia('(max-width: 850px)').matches){
     const header=document.querySelector('#appShell>header');
-    const activeView=document.querySelector('#appShell main .view.active');
+    const activeView=target; // Use the exact destination selected by show(); do not assume it remains under #appShell main.
     if(activeView){
       const positionView=()=>{
         const align=()=>{
