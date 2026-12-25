@@ -729,23 +729,19 @@ function show(id){
             if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
           }
         };
+        // The drawer is closed and the body scroll lock is released before
+        // this runs. Align once immediately and twice on successive paint
+        // frames; delayed retries can fight the next tap on the fixed header
+        // in iOS Safari after the user has already opened navigation again.
         align();
-        requestAnimationFrame(align);
-        requestAnimationFrame(()=>requestAnimationFrame(align));
-        setTimeout(()=>{
-          // Re-align after the mobile view transition and drawer reflow have settled.
-          requestAnimationFrame(()=>{
-            align();
-            root.style.scrollBehavior=previousRootBehavior;
-            document.body.style.scrollBehavior=previousBodyBehavior;
-          });
-        },520);
+        requestAnimationFrame(()=>{
+          align();
+          requestAnimationFrame(align);
+        });
+        root.style.scrollBehavior=previousRootBehavior;
+        document.body.style.scrollBehavior=previousBodyBehavior;
       };
       positionView();
-      // Re-apply after WebKit releases the drawer scroll lock and completes layout.
-      setTimeout(positionView,120);
-      setTimeout(positionView,360);
-      setTimeout(positionView,760);
     }
   }else{
     // Navigation between desktop views should be deterministic. Avoid smooth
