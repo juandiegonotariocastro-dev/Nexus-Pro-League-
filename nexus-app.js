@@ -712,21 +712,32 @@ function show(id){
     if(activeView){
       const positionView=()=>{
         const align=()=>{
-          // On the mobile layout the document is the actual scroll container.
-          // Use the live viewport coordinates after the drawer closes and place
-          // the selected view directly beneath the sticky header.
+          // Unlock page scrolling after the drawer closes, then move the
+          // nearest real scroll container (not always window on mobile).
           document.body.style.overflow='';
           document.documentElement.style.overflow='';
+          let scroller=activeView.parentElement;
+          while(scroller&&scroller!==document.body&&scroller!==document.documentElement){
+            const style=getComputedStyle(scroller);
+            const canScroll=/(auto|scroll|overlay)/.test(style.overflowY)&&scroller.scrollHeight>scroller.clientHeight+1;
+            if(canScroll)break;
+            scroller=scroller.parentElement;
+          }
+          if(!scroller||scroller===document.body||scroller===document.documentElement){
+            scroller=document.scrollingElement||document.documentElement;
+          }
           const desiredTop=(header?.getBoundingClientRect().bottom||0)+12;
           const delta=activeView.getBoundingClientRect().top-desiredTop;
           if(Math.abs(delta)>2){
-            window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:'instant'});
+            scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
           }
         };
         activeView.style.scrollMarginTop='12px';
+        activeView.scrollIntoView({block:'start',behavior:'instant'});
         align();
         requestAnimationFrame(align);
-        setTimeout(align,120);
+        requestAnimationFrame(()=>requestAnimationFrame(align));
+        setTimeout(align,160);
       };
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
