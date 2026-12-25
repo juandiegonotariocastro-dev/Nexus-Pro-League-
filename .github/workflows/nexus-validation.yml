@@ -4,7 +4,8 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/nexus-platform-completion]
+    branches: [main, feature/nexus-platform-completion, test/full-browser-matrix, design/league-branding-refresh-v2]
+  workflow_dispatch:
 
 # Keep only the newest validation run for a branch; older browser matrices are redundant.
 concurrency:
