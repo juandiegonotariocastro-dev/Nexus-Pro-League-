@@ -99,7 +99,23 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await page.locator('#accessType').selectOption('admin');
     await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
-    await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
+    await expect(page.locator('#nexusVerifyAdminEmail')).toHaveCount(0);
+
+    // A direct call must not restore the hidden password route for administrators.
+    await page.locator('#accessUser').fill('admin@nexus.invalid');
+    await page.locator('#accessPass').fill('not-a-real-password-123');
+    await page.evaluate(() => {
+      window.__nexusAdminPasswordBlocked = false;
+      window.alert = message => { window.__nexusAdminAlert = message; };
+      const original = window.nexusSupabase.auth.signInWithPassword.bind(window.nexusSupabase.auth);
+      window.nexusSupabase.auth.signInWithPassword = (...args) => {
+        window.__nexusAdminPasswordBlocked = true;
+        return original(...args);
+      };
+    });
+    await page.evaluate(() => loginByRole());
+    expect(await page.evaluate(() => window.__nexusAdminPasswordBlocked)).toBe(false);
+    expect(await page.evaluate(() => window.__nexusAdminAlert)).toContain('exclusivamente con Google');
   });
 
   test('opens player registration from the header create-account button', async ({ page }) => {
