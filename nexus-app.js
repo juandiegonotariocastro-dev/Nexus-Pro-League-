@@ -751,8 +751,11 @@ function show(id){
       requestAnimationFrame(()=>requestAnimationFrame(positionView));
     }
   }else{
-    if(main)main.scrollTo({top:0,behavior:scrollBehavior});
-    window.scrollTo({top:0,behavior:scrollBehavior});
+    // Navigation between desktop views should be deterministic. Avoid smooth
+    // scrolling here: the browser test and keyboard users expect the new view
+    // to be positioned at the top immediately after selection.
+    if(main)main.scrollTo({top:0,behavior:'auto'});
+    window.scrollTo({top:0,behavior:'auto'});
   }
   return true;
 }
