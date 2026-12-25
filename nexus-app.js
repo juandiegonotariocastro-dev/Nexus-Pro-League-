@@ -682,6 +682,8 @@ function show(id){
   try{renderAll();}catch(error){console.error('NEXUS: error rendering view',id,error);}
   if(['scouting','noticias','transmisiones','prensa'].includes(id)&&typeof window.nexusCommunityLoad==='function')window.nexusCommunityLoad();
   const main=document.querySelector('#appShell main');
+  // Clear the temporary end-of-document scroll runway from the prior view.
+  if(main)main.style.paddingBottom='';
   const scrollBehavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
   if(window.matchMedia('(max-width: 850px)').matches){
     const header=document.querySelector('#appShell>header');
@@ -708,6 +710,17 @@ function show(id){
           const desiredTop=(header?.getBoundingClientRect().bottom||0)+16;
           if(!scroller||scroller===document.body||scroller===root||
              scroller===(document.scrollingElement||root)){
+            // At the end of a long single-page view, Safari cannot align the
+            // final section under the sticky header because the document has
+            // reached its maximum scroll position. Add only the exact amount
+            // of temporary scroll runway needed for this selected view.
+            const pageScroller=document.scrollingElement||root;
+            const requiredScroll=pageScroller.scrollTop+activeView.getBoundingClientRect().top-desiredTop;
+            const maxScroll=Math.max(0,root.scrollHeight-window.innerHeight);
+            if(requiredScroll>maxScroll+2&&main){
+              const extra=Math.ceil(requiredScroll-maxScroll+24);
+              main.style.paddingBottom=extra+'px';
+            }
             // The selected view can be a direct child of BODY. In that layout
             // the document element, not BODY, owns the page scroll position.
             const pageScroller=document.scrollingElement||root;
