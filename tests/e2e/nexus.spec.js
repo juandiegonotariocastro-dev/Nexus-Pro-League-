@@ -369,4 +369,79 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
     });
   }
+
+  test('all rendered button actions resolve to callable functions', async ({ page }) => {
+    // Visit every view as an administrator to render lazy module controls.
+    const renderErrors = await page.evaluate(async () => {
+      window.eval("session = { role: 'admin' }; applyPermissions();");
+      const errors = [];
+      const ids = [...document.querySelectorAll('#nav button[data-view]')]
+        .map(button => button.dataset.view)
+        .filter((id, index, all) => id && all.indexOf(id) === index);
+      for (const id of ids) {
+        try {
+          const opened = window.show(id);
+          if (opened === false) errors.push({ view: id, error: 'View was rejected for admin role' });
+          await new Promise(resolve => setTimeout(resolve, 25));
+        } catch (error) {
+          errors.push({ view: id, error: String(error?.message || error) });
+        }
+      }
+      return errors;
+    });
+    expect(renderErrors).toEqual([]);
+
+    const audit = await page.evaluate(() => {
+      const builtins = new Set([
+        'if', 'for', 'while', 'switch', 'catch', 'return', 'new',
+        'alert', 'confirm', 'prompt', 'setTimeout', 'setInterval',
+        'clearTimeout', 'clearInterval', 'requestAnimationFrame',
+        'parseInt', 'parseFloat', 'Number', 'String', 'Boolean',
+        'Array', 'Object', 'Date', 'Math', 'JSON', 'Promise',
+        'Intl', 'URL', 'URLSearchParams', 'Map', 'Set', 'RegExp',
+        'Error', 'Blob', 'File', 'FormData', 'fetch',
+      ]);
+      const missing = [];
+      const unlabeled = [];
+      const controls = [...document.querySelectorAll('button[onclick]')];
+      for (const button of controls) {
+        const expression = button.getAttribute('onclick') || '';
+        const names = [...expression.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)]
+          .map(match => match[1]);
+        for (const name of new Set(names)) {
+          if (!builtins.has(name) && typeof window[name] !== 'function') {
+            missing.push({
+              name,
+              expression: expression.slice(0, 180),
+              label: (button.innerText || button.getAttribute('aria-label') || '').trim().slice(0, 80),
+              view: button.closest('.view')?.id || 'global',
+            });
+          }
+        }
+        const label = (button.innerText || button.getAttribute('aria-label') || button.title || '').trim();
+        if (!label && !button.querySelector('svg[aria-label], img[alt]')) {
+          unlabeled.push({ html: button.outerHTML.slice(0, 180), view: button.closest('.view')?.id || 'global' });
+        }
+      }
+      return { checked: controls.length, missing, unlabeled };
+    });
+    expect(audit.checked).toBeGreaterThan(20);
+    expect(audit.missing, 'Every rendered inline button action must point to a real global function').toEqual([]);
+    expect(audit.unlabeled, 'Icon-only action buttons need an accessible name').toEqual([]);
+  });
+
+  test('every visitor navigation control opens its own view', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#nexusNavToggle').click();
+    const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
+      [...new Set(buttons.map(button => button.dataset.view))]
+    );
+    expect(ids.length).toBeGreaterThan(5);
+    for (const id of ids) {
+      await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
+      await expect(page.locator(`#${id}`), `Navigation item ${id} must open its matching view`).toHaveClass(/active/);
+      if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+    }
+  });
+
 });
