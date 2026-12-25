@@ -6,6 +6,11 @@ on:
   push:
     branches: [main, feature/nexus-platform-completion]
 
+# Keep only the newest validation run for a branch; older browser matrices are redundant.
+concurrency:
+  group: nexus-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
