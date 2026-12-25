@@ -34,6 +34,14 @@ module.exports = defineConfig({
       name: 'chromium-mobile',
       use: { ...devices['Pixel 7'] },
     },
+    {
+      name: 'webkit-iphone',
+      use: { ...devices['iPhone 13'] },
+    },
+    {
+      name: 'edge-desktop',
+      use: { ...devices['Desktop Edge'], channel: 'msedge' },
+    },
   ],
   // Production checks stay read-only. Local CI serves the repository statically.
   webServer: productionBaseURL ? undefined : {
