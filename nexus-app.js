@@ -659,7 +659,7 @@ function show(id){
     console.warn('NEXUS navigation: access denied for current role:',id);
     return false;
   }
-  if(typeof nexusCloseNavigation==='function')nexusCloseNavigation();
+  if(typeof nexusCloseNavigation==='function')nexusCloseNavigation({restoreFocus:false});
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v===target));
   if(id==='explorarJugadores')nexusLoadPlayerDirectory();
   if(id==='rankingJugadores')nexusLoadGlobalRanking();
@@ -766,16 +766,17 @@ function nexusOpenNavigation(){
   document.body.style.overflow='hidden';
   document.getElementById('nexusNavClose')?.focus();
 }
-function nexusCloseNavigation(){
+function nexusCloseNavigation(options={}){
   const overlay=document.getElementById('nexusNavOverlay');
   const toggle=document.getElementById('nexusNavToggle');
   if(!overlay)return;
   overlay.classList.remove('open');
   overlay.setAttribute('aria-hidden','true');
   toggle?.setAttribute('aria-expanded','false');
-  // Return focus to the visible header control so the browser does not try to
-  // keep a now-hidden drawer button in view and undo the section positioning.
-  toggle?.focus({preventScroll:true});
+  // Restore focus only for an explicit dismissal. When a menu item is selected,
+  // focusing the sticky header in the same click can trigger an unwanted
+  // viewport adjustment in Safari/WebKit before the destination is aligned.
+  if(options.restoreFocus!==false)toggle?.focus({preventScroll:true});
   document.body.style.overflow='';
 }
 document.getElementById('nexusNavToggle')?.addEventListener('click',nexusOpenNavigation);
