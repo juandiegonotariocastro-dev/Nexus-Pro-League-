@@ -708,42 +708,22 @@ function show(id){
             scroller=scroller.parentElement;
           }
           const desiredTop=(header?.getBoundingClientRect().bottom||0)+16;
-          if(!scroller||scroller===document.body||scroller===root||
-             scroller===(document.scrollingElement||root)){
-            // At the end of a long single-page view, Safari cannot align the
-            // final section under the sticky header because the document has
-            // reached its maximum scroll position. Add only the exact amount
-            // of temporary scroll runway needed for this selected view.
-            const pageScroller=document.scrollingElement||root;
+          const pageScroller=document.scrollingElement||root;
+          const documentScroll=!scroller||scroller===document.body||scroller===root||scroller===pageScroller;
+          if(documentScroll){
+            // Safari can clamp a late-page section before it reaches the sticky-header offset.
+            // Add only the missing scroll runway, then calculate the final scroll target again.
             const requiredScroll=pageScroller.scrollTop+activeView.getBoundingClientRect().top-desiredTop;
-            const maxScroll=Math.max(0,root.scrollHeight-window.innerHeight);
+            let maxScroll=Math.max(0,pageScroller.scrollHeight-window.innerHeight);
             if(requiredScroll>maxScroll+2&&main){
-              const extra=Math.ceil(requiredScroll-maxScroll+24);
-              main.style.paddingBottom=extra+'px';
+              main.style.paddingBottom=Math.ceil(requiredScroll-maxScroll+24)+'px';
+              maxScroll=Math.max(0,pageScroller.scrollHeight-window.innerHeight);
             }
-            // The selected view can be a direct child of BODY. In that layout
-            // the document element, not BODY, owns the page scroll position.
-            const pageScroller=document.scrollingElement||root;
-            const currentTop=activeView.getBoundingClientRect().top;
-            if(Math.abs(currentTop-desiredTop)>2){
-              // Safari/iOS can ignore direct scrollTop writes while a drawer
-              // has just released body overflow. scrollIntoView first moves
-              // the destination into the document viewport; then compensate
-              // for the sticky header so the section begins below it.
-              activeView.scrollIntoView({block:'start',behavior:'auto'});
-              const correction=activeView.getBoundingClientRect().top-desiredTop;
-              if(Math.abs(correction)>2){
-                const nextTop=Math.max(0,pageScroller.scrollTop+correction);
-                pageScroller.scrollTop=nextTop;
-                root.scrollTop=nextTop;
-                if(document.body)document.body.scrollTop=nextTop;
-                window.scrollTo(0,nextTop);
-                // A final relative correction handles engines whose document
-                // scroller is BODY rather than the HTML element.
-                const remaining=activeView.getBoundingClientRect().top-desiredTop;
-                if(Math.abs(remaining)>2)window.scrollBy(0,remaining);
-              }
-            }
+            const targetScroll=Math.max(0,Math.min(maxScroll,pageScroller.scrollTop+activeView.getBoundingClientRect().top-desiredTop));
+            window.scrollTo(0,targetScroll);
+            pageScroller.scrollTop=targetScroll;
+            root.scrollTop=targetScroll;
+            if(document.body)document.body.scrollTop=targetScroll;
           }else{
             const delta=activeView.getBoundingClientRect().top-desiredTop;
             if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
@@ -761,7 +741,11 @@ function show(id){
           });
         },520);
       };
-      requestAnimationFrame(()=>requestAnimationFrame(positionView));
+      positionView();
+      // Re-apply after WebKit releases the drawer scroll lock and completes layout.
+      setTimeout(positionView,120);
+      setTimeout(positionView,360);
+      setTimeout(positionView,760);
     }
   }else{
     // Navigation between desktop views should be deterministic. Avoid smooth
