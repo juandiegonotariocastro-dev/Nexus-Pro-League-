@@ -116,6 +116,27 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     }
   });
 
+  test('loads public scouting, news, live and press room modules', async ({ page }) => {
+    await expect(page.locator('#nexusCommunityStatus')).toContainText('Contenido actualizado');
+    const modules = [
+      ['scouting', '#nexusScoutingList'],
+      ['noticias', '#nexusCommunityNewsList'],
+      ['transmisiones', '#nexusLiveList'],
+      ['prensa', '#nexusPressList'],
+    ];
+    for (const [view, list] of modules) {
+      await page.evaluate(id => show(id), view);
+      await expect(page.locator(`#${view}`)).toHaveClass(/active/);
+      await expect(page.locator(list)).toBeVisible();
+    }
+    await expect(page.locator('#nexusScoutingList')).toContainText('Todavía no hay perfiles de scouting activos.');
+    await expect(page.locator('#nexusCommunityNewsList')).toContainText('Aún no hay noticias ni comunicados publicados.');
+    await expect(page.locator('#nexusCommunityNewsList')).toHaveCount(1);
+    await expect(page.locator('#nexusLiveList')).toContainText('Todavía no hay transmisiones programadas.');
+    await expect(page.locator('#nexusPressList')).toContainText('Todavía no hay ruedas de prensa ni comunicados audiovisuales publicados.');
+    await expect(page.locator('#nexusMediaPublisher')).toBeHidden();
+  });
+
   test('league participants see top-three standings, scorers, assists and MVPs', async ({ page }) => {
     const competitionId = '10000000-0000-4000-8000-000000000001';
     const seasonId = '20000000-0000-4000-8000-000000000001';
