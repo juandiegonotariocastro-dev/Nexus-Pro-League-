@@ -908,7 +908,8 @@ async function registerPlayerAccount(){
     if(currentUser&&!googleSetup)throw new Error('Ya existe una sesión activa. Cierra sesión antes de crear otra cuenta.');
     if(!googleSetup){
       if(!pass||!pass2)return alert('Completa tu contraseña y confirmación.');
-      if(pass.length<6)return alert('La contraseña debe tener al menos 6 caracteres.');
+      if(pass.length<12)return alert('La contraseña debe tener al menos 12 caracteres.');
+      if(!/[A-Z]/.test(pass)||!/[a-z]/.test(pass)||!/[0-9]/.test(pass)||!/[^A-Za-z0-9]/.test(pass))return alert('Usa al menos una mayúscula, una minúscula, un número y un símbolo.');
       if(pass!==pass2)return alert('Las contraseñas no coinciden.');
     }
     if(!residenceCity||!residenceState||!residenceCountry||!timezone)return alert('Completa ciudad, estado, país y zona horaria de residencia.');
