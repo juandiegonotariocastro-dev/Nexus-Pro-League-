@@ -729,14 +729,19 @@ function show(id){
             scroller=scroller.parentElement;
           }
           const desiredTop=(header?.getBoundingClientRect().bottom||0)+16;
-          const delta=activeView.getBoundingClientRect().top-desiredTop;
-          if(Math.abs(delta)>1){
-            if(!scroller||scroller===document.body||scroller===root||
-               scroller===(document.scrollingElement||root)){
-              window.scrollTo(0,Math.max(0,window.scrollY+delta));
-            }else{
-              scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
-            }
+          if(!scroller||scroller===document.body||scroller===root||
+             scroller===(document.scrollingElement||root)){
+            // The selected view can be a direct child of BODY. In that layout
+            // the document element, not BODY, owns the page scroll position.
+            const pageScroller=document.scrollingElement||root;
+            const absoluteTop=activeView.getBoundingClientRect().top+pageScroller.scrollTop;
+            const nextTop=Math.max(0,absoluteTop-desiredTop);
+            pageScroller.scrollTop=nextTop;
+            root.scrollTop=nextTop;
+            window.scrollTo(0,nextTop);
+          }else{
+            const delta=activeView.getBoundingClientRect().top-desiredTop;
+            if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
           }
         };
         align();
