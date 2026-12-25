@@ -6,7 +6,7 @@ Esta suite usa exclusivamente el proyecto aislado **Nexus QA Aislado** (ref: sce
 
 - El proyecto QA está activo.
 - QA ALFA y QA BETA tienen 11 jugadores cada uno y un DT en sus plantillas.
-- QA tiene 12 partidos y dos reportes de prueba.
+- QA tiene 12 partidos y dos reportes de prueba. Se creó además un partido reservado para E2E: 974cb185-8505-4e2a-81de-31b4bfdbdd16 (QA ALFA vs QA BETA, programado para el 26 de diciembre de 2026).
 - No hay usuarios en auth.users; los perfiles y membresías sembrados no tienen sesiones de Auth asociadas. Por eso todavía no es posible probar un login real ni Storage autenticado sin cuentas QA.
 
 ## Preparar las cuentas QA
@@ -18,13 +18,12 @@ En el Dashboard de **Nexus QA Aislado**, abre Authentication → Users y crea cu
 
 No reutilices cuentas de producción. No pongas contraseñas en el repositorio ni en mensajes de chat.
 
-Después, en el SQL Editor de QA, vincula los UUID de Auth recién creados con perfiles y membresías QA:
+Después de crear las tres cuentas, comparte conmigo únicamente sus correos (nunca las contraseñas). Puedo consultar sus UUID en auth.users y vincularlos desde la conexión administrativa del proyecto QA:
 - Jugador: profiles.role = player.
-- DT: perfil de jugador y una fila team_members en QA ALFA o QA BETA con membership_role = head_coach.
+- DT: perfil de jugador y la membresía head_coach de QA ALFA.
 - Administrador: profiles.role = admin.
-- Para Storage, reserva un partido QA no finalizado del equipo del DT, con once jugadores elegibles y alineación editable. No uses un partido real ni uno empleado en otra validación.
 
-Conserva los once jugadores de prueba existentes. No borres tablas, fixtures ni módulos. La prueba de evidencia crea/actualiza el reporte pendiente del partido reservado, verifica la descarga firmada, desvincula el archivo y elimina solo el objeto binario temporal. El reporte de QA permanece como fixture.
+El partido de evidencia ya está reservado: 974cb185-8505-4e2a-81de-31b4bfdbdd16. El equipo QA ALFA conserva sus once jugadores de prueba. No borres tablas, fixtures ni módulos. La prueba de evidencia crea/actualiza el reporte pendiente de ese partido, verifica la descarga firmada, desvincula el archivo y elimina solo el objeto binario temporal. El reporte de QA permanece como fixture.
 
 ## Secretos de GitHub Actions
 
@@ -36,9 +35,8 @@ En el repositorio abre Settings → Secrets and variables → Actions y agrega:
 - NEXUS_QA_DT_PASSWORD
 - NEXUS_QA_ADMIN_EMAIL
 - NEXUS_QA_ADMIN_PASSWORD
-- NEXUS_QA_MATCH_ID
 
-La URL y la publishable/anon key de QA son valores públicos de cliente y están definidas en el workflow. No se utiliza service_role ni ninguna credencial de producción.
+El ID del partido reservado está fijado en el workflow. La URL y la publishable/anon key de QA son valores públicos de cliente y están definidas en el workflow. No se utiliza service_role ni ninguna credencial de producción.
 
 ## Ejecutar
 
