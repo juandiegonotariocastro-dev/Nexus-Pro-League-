@@ -7,8 +7,12 @@ module.exports = defineConfig({
   // Each test owns an isolated browser context and mocks all Supabase traffic.
   // Two workers use the GitHub-hosted runner efficiently without overloading it.
   fullyParallel: true,
-  workers: process.env.CI ? 2 : undefined,
-  retries: process.env.CI ? 1 : 0,
+  // Bound the entire matrix and each test so a WebKit hang cannot occupy CI indefinitely.
+  globalTimeout: process.env.CI ? 16 * 60 * 1000 : 0,
+  timeout: process.env.CI ? 45000 : 30000,
+  expect: { timeout: process.env.CI ? 8000 : 5000 },
+  workers: process.env.CI ? 4 : undefined,
+  retries: 0,
   reporter: 'line',
   use: {
     baseURL: productionBaseURL || 'http://127.0.0.1:4173',
