@@ -406,7 +406,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       const controls = [...document.querySelectorAll('button[onclick]')];
       for (const button of controls) {
         const expression = button.getAttribute('onclick') || '';
-        const names = [...expression.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\\(/g)]
+        const names = [...expression.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)]
           .map(match => match[1]);
         for (const name of new Set(names)) {
           if (!builtins.has(name) && typeof window[name] !== 'function') {
