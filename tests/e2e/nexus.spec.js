@@ -519,4 +519,45 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     }
   });
 
+  test('renders and opens all three official league identities', async ({ page }) => {
+    await page.evaluate(() => show('competiciones'));
+    const cards = [
+      ['liga_mexicana_nexus', 'Liga Mexicana Nexus', 'nexus-liga-mexicana.svg'],
+      ['nexus_premier_league', 'Nexus Premier League', 'nexus-premier-league.svg'],
+      ['nexus_mundial', 'Nexus Mundial', 'nexus-mundial.svg'],
+    ];
+    for (const [key, name, asset] of cards) {
+      const card = page.locator(`[data-nexus-league-card="${key}"]`);
+      const logo = card.locator('img.nexus-league-logo');
+      await expect(card).toBeVisible();
+      await expect(logo).toHaveAttribute('src', `./${asset}`);
+      await expect.poll(() => logo.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(card).toContainText('ABRIR COMPETICIÓN');
+      await card.click();
+      await expect(page.locator('#nexusLeagueHub')).toBeVisible();
+      await expect(page.locator('#nexusLeagueTabs')).toContainText(name);
+      await expect(page.locator(`#nexusLeagueTabs button[data-league="${key}"]`)).toHaveAttribute('aria-pressed', 'true');
+    }
+  });
+
+  test('keeps the three league cards readable without horizontal overflow on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => show('competiciones'));
+    const layout = await page.locator('.nexus-league-grid').evaluate(grid => {
+      const rect = grid.getBoundingClientRect();
+      const cards = [...grid.querySelectorAll('.nexus-league-card')].map(card => {
+        const r = card.getBoundingClientRect();
+        return { left: r.left, right: r.right, width: r.width, height: r.height };
+      });
+      return { gridWidth: rect.width, scrollWidth: grid.scrollWidth, cards };
+    });
+    expect(layout.cards).toHaveLength(3);
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.gridWidth + 1);
+    for (const card of layout.cards) {
+      expect(card.width).toBeGreaterThan(300);
+      expect(card.left).toBeGreaterThanOrEqual(0);
+      expect(card.right).toBeLessThanOrEqual(391);
+    }
+  });
+
 });
