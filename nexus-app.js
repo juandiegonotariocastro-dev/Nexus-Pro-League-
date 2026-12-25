@@ -203,7 +203,6 @@ async function loginByRole(){
     const player=nexusMapPlayer(profileResult.data);await nexusSyncPlayerMembership(profileResult.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
   playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp('inicio');renderPlayerProfile();
 }
-let nexusAuthRestoredUserId=null;
 function enterApp(view){
   $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
   applyPermissions();show(view);
@@ -774,62 +773,26 @@ async function registerPlayerAccount(){
     if(!name||!email)return alert('Completa tu gamertag y correo electrónico.');
     const {data:sessionData,error:sessionError}=await window.nexusSupabase.auth.getSession();
     if(sessionError)throw sessionError;
-    const currentUser=sessionData.session?.user||null;
-    const googleSetup=false;
-    if(currentUser&&!googleSetup)throw new Error('Ya existe una sesión activa. Cierra sesión antes de crear otra cuenta.');
-    if(!googleSetup){
-      if(!pass||!pass2)return alert('Completa tu contraseña y confirmación.');
-      if(pass.length<12)return alert('La contraseña debe tener al menos 12 caracteres.');
-      if(pass!==pass2)return alert('Las contraseñas no coinciden.');
-    }
+    if(sessionData.session?.user)throw new Error('Ya existe una sesión activa. Cierra sesión antes de crear otra cuenta.');
+    if(!pass||!pass2)return alert('Completa tu contraseña y confirmación.');
+    if(pass.length<12)return alert('La contraseña debe tener al menos 12 caracteres.');
+    if(pass!==pass2)return alert('Las contraseñas no coinciden.');
     if(!residenceCity||!residenceState||!residenceCountry||!timezone)return alert('Completa ciudad, estado, país y zona horaria de residencia.');
     try{new Intl.DateTimeFormat('es-MX',{timeZone:timezone});}catch(_){return alert('La zona horaria no es válida. Usa una zona IANA, por ejemplo America/Mexico_City.');}
     const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null,residence_city:residenceCity,residence_state:residenceState,residence_country:residenceCountry,timezone};
-    let profileData=null;
-    if(googleSetup){
-      if(currentUser.email&&email.toLowerCase()!==currentUser.email.toLowerCase())throw new Error('Usa el correo de Google con el que iniciaste sesión.');
-      const existing=await window.nexusSupabase.from('profiles').select('*').eq('id',currentUser.id).maybeSingle();
-      if(existing.error)throw existing.error;
-      if(existing.data){
-        profileData=existing.data;
-        if(profileData.role!=='admin'){
-          const updated=await window.nexusSupabase.from('profiles').update({gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number}).eq('id',currentUser.id).select('*').single();
-          if(updated.error)throw updated.error;
-          profileData=updated.data;
-        }
-      }else{
-        const saved=await window.nexusSupabase.from('profiles').insert({id:currentUser.id,gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false}).select('*').single();
-        if(saved.error)throw saved.error;
-        profileData=saved.data;
-      }
-      if(profileData.role!=='admin'){
-        const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
-        if(residence.error)throw residence.error;
-      }
-    }else{
-      const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata,emailRedirectTo:window.location.origin+window.location.pathname}});
-      if(error)throw error;
-      if(data.session&&data.user){
-        const saved=await window.nexusSupabase.from('profiles').upsert({id:data.user.id,gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false},{onConflict:'id'}).select('*').single();
-        if(saved.error)throw saved.error;
-        profileData=saved.data;
-        const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
-        if(residence.error)throw residence.error;
-      }else{
-        alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
-        showPlayerAuth('login');
-        return;
-      }
-    }
-    if(!profileData)throw new Error('No se pudo completar tu perfil.');
-    window.nexusGoogleProfileSetup=false;
-    nexusAuthRestoredUserId=profileData.id;
-    if(profileData.role==='admin'){
-      session={role:'admin',user:currentUser?.email||email};
-      playerSessionId=null;
-      applyPermissions();await nexusLoadAdminData();enterApp('competiciones');
+    const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata,emailRedirectTo:window.location.origin+window.location.pathname}});
+    if(error)throw error;
+    if(!data.session||!data.user){
+      alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
+      showPlayerAuth('login');
       return;
     }
+    const saved=await window.nexusSupabase.from('profiles').upsert({id:data.user.id,gamertag:name,ea_id:metadata.ea_id,primary_position:metadata.primary_position,secondary_position:metadata.secondary_position,jersey_number:metadata.jersey_number,role:'player',coach_approved:false},{onConflict:'id'}).select('*').single();
+    if(saved.error)throw saved.error;
+    const residence=await window.nexusSupabase.rpc('set_player_residence',{p_residence_city:residenceCity,p_residence_state:residenceState,p_residence_country:residenceCountry,p_timezone:timezone});
+    if(residence.error)throw residence.error;
+    const profileData=saved.data;
+    if(!profileData)throw new Error('No se pudo completar tu perfil.');
     if(!['player','coach'].includes(profileData.role))throw new Error('El perfil no tiene un rol de jugador válido.');
     const player=nexusMapPlayer(profileData);
     await nexusSyncPlayerMembership(profileData.id,player);
