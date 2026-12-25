@@ -1085,35 +1085,8 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
 <a href="/mercado-fichajes-nexus.html">Mercado de Fichajes Nexus</a>
 </nav></section>
 <script id="nexus-navigation-controller">
-(function(){
-  const toggle=document.getElementById('nexusNavToggle');
-  const overlay=document.getElementById('nexusNavOverlay');
-  const close=document.getElementById('nexusNavClose');
-  if(!toggle||!overlay||toggle.dataset.nexusBound==='1')return;
-  function openNavigation(){
-    overlay.classList.add('open');
-    overlay.setAttribute('aria-hidden','false');
-    toggle.setAttribute('aria-expanded','true');
-    document.body.style.overflow='hidden';
-  }
-  function closeNavigation(){
-    overlay.classList.remove('open');
-    overlay.setAttribute('aria-hidden','true');
-    toggle.setAttribute('aria-expanded','false');
-    document.body.style.overflow='';
-  }
-  window.nexusOpenNavigation=openNavigation;
-  window.nexusCloseNavigation=closeNavigation;
-  toggle.addEventListener('click',openNavigation);
-  close?.addEventListener('click',closeNavigation);
-  overlay.addEventListener('click',function(event){
-    if(event.target===overlay||event.target.closest('nav button[data-view]'))closeNavigation();
-  });
-  document.addEventListener('keydown',function(event){
-    if(event.key==='Escape'&&overlay.classList.contains('open'))closeNavigation();
-  });
-  toggle.dataset.nexusBound='1';
-})();
+// The deferred nexus-app.js controller binds navigation after the document is parsed.
+// Keeping one controller avoids duplicate click/close handlers and focus/scroll races.
 </script>
 
 
