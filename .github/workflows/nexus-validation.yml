@@ -33,6 +33,7 @@ jobs:
           node --input-type=module --check < src/index.js
           node --check playwright.config.js
           node --check tests/e2e/nexus.spec.js
+          node --check tests/e2e/nexus-qa-authenticated.spec.js
       - name: Check patch whitespace
         run: git diff --check origin/main...HEAD
       - name: Verify NEXUS modules are loaded
