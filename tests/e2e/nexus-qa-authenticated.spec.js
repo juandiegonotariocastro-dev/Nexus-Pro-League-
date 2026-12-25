@@ -147,7 +147,7 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     page.once('dialog', dialog => dialog.accept());
     await page.evaluate(id => window.eval('submitDTMatchReport("' + id + '")'), matchId);
 
-    const downloaded = await page.evaluate(async id => {
+    const evidencePath = await page.evaluate(async id => {
       const auth = await window.nexusSupabase.auth.getUser();
       if (auth.error || !auth.data.user) throw new Error('No hay sesión QA autenticada.');
       const report = await window.nexusSupabase.from('match_team_reports')
@@ -156,26 +156,29 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
       if (report.error) throw report.error;
       const evidence = (report.data.evidence_files || [])[0];
       if (!evidence?.path) throw new Error('No se guardó la ruta de evidencia.');
-      const signed = await window.nexusSupabase.storage.from('match-evidence').createSignedUrl(evidence.path, 120);
-      if (signed.error) throw signed.error;
-      const response = await fetch(signed.data.signedUrl);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      return { path: evidence.path, status: response.status, size: bytes.length, type: response.headers.get('content-type') };
+      return evidence.path;
     }, matchId);
 
-    expect(downloaded.status).toBe(200);
-    expect(downloaded.size).toBeGreaterThan(20);
-    expect(downloaded.type).toContain('image/png');
-
-    const cleaned = await page.evaluate(async args => {
-      const detached = await window.nexusSupabase.rpc('nexus_attach_match_evidence', {
-        p_match_id: args.id, p_files: []
-      });
-      if (detached.error) throw detached.error;
-      const removed = await window.nexusSupabase.storage.from('match-evidence').remove([args.path]);
-      if (removed.error) throw removed.error;
-      return true;
-    }, { id: matchId, path: downloaded.path });
-    expect(cleaned).toBe(true);
+    try {
+      const downloaded = await page.evaluate(async path => {
+        const signed = await window.nexusSupabase.storage.from('match-evidence').createSignedUrl(path, 120);
+        if (signed.error) throw signed.error;
+        const response = await fetch(signed.data.signedUrl);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return { status: response.status, size: bytes.length, type: response.headers.get('content-type') };
+      }, evidencePath);
+      expect(downloaded.status).toBe(200);
+      expect(downloaded.size).toBeGreaterThan(20);
+      expect(downloaded.type).toContain('image/png');
+    } finally {
+      await page.evaluate(async args => {
+        const detached = await window.nexusSupabase.rpc('nexus_attach_match_evidence', {
+          p_match_id: args.id, p_files: []
+        });
+        if (detached.error) throw detached.error;
+        const removed = await window.nexusSupabase.storage.from('match-evidence').remove([args.path]);
+        if (removed.error) throw removed.error;
+      }, { id: matchId, path: evidencePath });
+    }
   });
 });
