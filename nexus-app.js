@@ -178,30 +178,60 @@ async function nexusRestoreAdminAfterOAuth(){
     const {data:{session:authSession},error:sessionError}=await window.nexusSupabase.auth.getSession();
     if(sessionError||!authSession?.user)return;
     const user=authSession.user;
+    if(nexusAuthRestoredUserId===user.id&&['admin','player','dt'].includes(session?.role))return;
     const googleLinked=user.app_metadata?.provider==='google'||(user.identities||[]).some(identity=>identity.provider==='google');
-    if(!googleLinked)return;
-    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('role').eq('id',user.id).maybeSingle();
+    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
     if(error)throw error;
-    if(profile?.role!=='admin'){
-      await window.nexusSupabase.auth.signOut();
-      session={role:'visitor',user:'Visitante'};
+    if(!profile)return;
+    if(googleLinked){
+      if(profile.role!=='admin'){
+        await window.nexusSupabase.auth.signOut();
+        session={role:'visitor',user:'Visitante'};
+        playerSessionId=null;
+        $('loginGate').style.display='grid';
+        $('appShell').classList.remove('hidden');
+        if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+        alert('Este acceso de Google no pertenece a la cuenta administradora. Los jugadores y DT deben entrar con correo y contraseña.');
+        return;
+      }
+      session={role:'admin',user:user.email};
       playerSessionId=null;
-      $('loginGate').style.display='grid';
+      $('loginGate').style.display='none';
       $('appShell').classList.remove('hidden');
-      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
-      alert('Este acceso de Google no pertenece a la cuenta administradora. Los jugadores y DT deben entrar con correo y contraseña.');
-      return;
+      applyPermissions();
+      await nexusLoadAdminData();
+      show('competiciones');
+    }else{
+      if(profile.role==='admin'||!['player','coach'].includes(profile.role)){
+        await window.nexusSupabase.auth.signOut();
+        session={role:'visitor',user:'Visitante'};
+        playerSessionId=null;
+        $('loginGate').style.display='grid';
+        $('appShell').classList.remove('hidden');
+        if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+        return;
+      }
+      const player=nexusMapPlayer(profile);
+      await nexusSyncPlayerMembership(user.id,player);
+      db.players=db.players.filter(p=>p.id!==player.id);
+      db.players.push(player);
+      playerSessionId=user.id;
+      session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+      $('loginGate').style.display='none';
+      $('appShell').classList.remove('hidden');
+      applyPermissions();
+      await nexusLoadPublicData();
+      if(player.isHeadCoach){
+        await nexusLoadMyTeamData();
+        show('miEquipo');
+      }else{
+        show('inicio');
+        renderPlayerProfile();
+      }
     }
-    session={role:'admin',user:user.email};
-    playerSessionId=null;
-    $('loginGate').style.display='none';
-    $('appShell').classList.remove('hidden');
-    applyPermissions();
-    await nexusLoadAdminData();
-    show('competiciones');
     if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
     nexusAuthRestoredUserId=user.id;
-  }catch(err){console.warn('NEXUS admin Google session restore:',err);}
+  }catch(err){console.warn('NEXUS authenticated session restore:',err);}
   finally{nexusAuthRestoreInFlight=false;}
 }
 function nexusInstallGoogleAccessButtons(){
@@ -1430,6 +1460,6 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
-window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
+window.nexusSupabase.auth.onAuthStateChange((event,authSession)=>{if(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED'||(event==='SIGNED_IN'&&(authSession?.user?.app_metadata?.provider==='google'||(authSession?.user?.identities||[]).some(identity=>identity.provider==='google'))))setTimeout(nexusRestoreAdminAfterOAuth,0);});
 setTimeout(nexusRestoreAdminAfterOAuth,250);
 
