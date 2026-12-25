@@ -13,7 +13,7 @@ jobs:
     env:
       CI: true
       NEXUS_QA_SUPABASE_URL: https://scekksbsbjypganheiyy.supabase.co
-      NEXUS_QA_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjZWtrc2Jzanp5cGdhbmhlaXl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNjQxMzksImV4cCI6MjExMzY0MDEzOX0.9O_gbsG6Nc_3ygEzx1HDRAtlmJNzcrSzlan-ikCiKm8
+      NEXUS_QA_SUPABASE_ANON_KEY: sb_publishable_14Pu6HHXl1nJ0SbDML65Cg_i5WMcFD9
       NEXUS_QA_PLAYER_EMAIL: ${{ secrets.NEXUS_QA_PLAYER_EMAIL }}
       NEXUS_QA_PLAYER_PASSWORD: ${{ secrets.NEXUS_QA_PLAYER_PASSWORD }}
       NEXUS_QA_DT_EMAIL: ${{ secrets.NEXUS_QA_DT_EMAIL }}
