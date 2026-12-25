@@ -68,6 +68,7 @@ jobs:
 
   browser-e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -81,6 +82,17 @@ jobs:
           npx playwright install --with-deps
           npx playwright install msedge
       - name: Run isolated read-only browser tests
+        timeout-minutes: 17
         env:
           CI: true
         run: npx playwright test tests/e2e/nexus.spec.js
+      - name: Preserve browser diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-browser-e2e-diagnostics
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
