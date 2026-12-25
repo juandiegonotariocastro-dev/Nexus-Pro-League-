@@ -108,7 +108,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#relampagos')).toHaveClass(/active/);
     // Desktop uses document scrolling; mobile uses the sticky-header view
     // alignment verified by the dedicated mobile navigation test below.
-    if (!test.info().project.name.includes('mobile')) {
+    if (!/mobile|iphone/i.test(test.info().project.name)) {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     } else {
       await expect.poll(() => page.locator('#relampagos').evaluate(el => {
