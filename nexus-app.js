@@ -720,32 +720,22 @@ function show(id){
               maxScroll=Math.max(0,pageScroller.scrollHeight-window.innerHeight);
             }
             const targetScroll=Math.max(0,Math.min(maxScroll,pageScroller.scrollTop+activeView.getBoundingClientRect().top-desiredTop));
-            window.scrollTo(0,targetScroll);
+            // Write to the browser's single canonical scroll container.
+            // Safari exposes body, documentElement and window as overlapping
+            // scroll surfaces; writing all of them in sequence can restart
+            // sticky-header compositing and keep the header hit target moving.
             pageScroller.scrollTop=targetScroll;
-            root.scrollTop=targetScroll;
-            if(document.body)document.body.scrollTop=targetScroll;
           }else{
             const delta=activeView.getBoundingClientRect().top-desiredTop;
             if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
           }
         };
-        // The drawer is closed and the body scroll lock is released before
-        // this runs. Align once immediately and twice on successive paint
-        // frames; delayed retries can fight the next tap on the fixed header
-        // in iOS Safari after the user has already opened navigation again.
-        // Keep native scrolling in instant mode until every paint-frame
-        // correction has completed. Restoring the site's smooth-scroll rule
-        // before the RAF callbacks makes WebKit animate each scrollTop write;
-        // that leaves the sticky header moving and blocks the next menu tap.
+        // Apply one synchronous correction after the drawer releases its
+        // body scroll lock. Repeated RAF writes to aliased Safari scroll
+        // surfaces can keep the sticky header moving and block the next tap.
         align();
-        requestAnimationFrame(()=>{
-          align();
-          requestAnimationFrame(()=>{
-            align();
-            root.style.scrollBehavior=previousRootBehavior;
-            document.body.style.scrollBehavior=previousBodyBehavior;
-          });
-        });
+        root.style.scrollBehavior=previousRootBehavior;
+        document.body.style.scrollBehavior=previousBodyBehavior;
       };
       positionView();
     }
