@@ -1,8 +1,6 @@
 name: NEXUS production browser health
 
 on:
-  pull_request:
-    branches: [main]
   workflow_run:
     workflows: ["NEXUS Cloudflare Pages deploy"]
     types: [completed]
