@@ -42,7 +42,7 @@ El ID del partido reservado está fijado en el workflow. La URL y la publishable
 
 En GitHub → Actions → **NEXUS authenticated QA browser tests** → selecciona la rama test/full-browser-matrix → Run workflow. El workflow verifica que estén configurados los seis secretos antes de iniciar; si falta uno, falla explícitamente en vez de reportar una suite incompleta como exitosa.
 
-La suite se ejecuta en Chromium, Firefox, WebKit y emulación móvil Pixel 7. El workflow es manual para que los secretos no se expongan a ejecuciones de pull requests externos. Si faltan credenciales, los casos correspondientes se omiten y nunca se cuentan como aprobados.
+La suite se ejecuta en Chromium, Firefox, WebKit, Microsoft Edge, emulación iPhone 13 (Safari) y Pixel 7. El workflow es manual para que los secretos no se expongan a ejecuciones de pull requests externos. Si faltan credenciales, los casos correspondientes se omiten y nunca se cuentan como aprobados.
 
 ## Cobertura
 
