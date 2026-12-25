@@ -730,11 +730,26 @@ function show(id){
             // The selected view can be a direct child of BODY. In that layout
             // the document element, not BODY, owns the page scroll position.
             const pageScroller=document.scrollingElement||root;
-            const absoluteTop=activeView.getBoundingClientRect().top+pageScroller.scrollTop;
-            const nextTop=Math.max(0,absoluteTop-desiredTop);
-            pageScroller.scrollTop=nextTop;
-            root.scrollTop=nextTop;
-            window.scrollTo(0,nextTop);
+            const currentTop=activeView.getBoundingClientRect().top;
+            if(Math.abs(currentTop-desiredTop)>2){
+              // Safari/iOS can ignore direct scrollTop writes while a drawer
+              // has just released body overflow. scrollIntoView first moves
+              // the destination into the document viewport; then compensate
+              // for the sticky header so the section begins below it.
+              activeView.scrollIntoView({block:'start',behavior:'auto'});
+              const correction=activeView.getBoundingClientRect().top-desiredTop;
+              if(Math.abs(correction)>2){
+                const nextTop=Math.max(0,pageScroller.scrollTop+correction);
+                pageScroller.scrollTop=nextTop;
+                root.scrollTop=nextTop;
+                if(document.body)document.body.scrollTop=nextTop;
+                window.scrollTo(0,nextTop);
+                // A final relative correction handles engines whose document
+                // scroller is BODY rather than the HTML element.
+                const remaining=activeView.getBoundingClientRect().top-desiredTop;
+                if(Math.abs(remaining)>2)window.scrollBy(0,remaining);
+              }
+            }
           }else{
             const delta=activeView.getBoundingClientRect().top-desiredTop;
             if(Math.abs(delta)>1)scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
