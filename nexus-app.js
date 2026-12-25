@@ -733,8 +733,10 @@ function show(id){
               // On mobile the document viewport is the real scroller. Use
               // window.scrollTo as well as scrollTop for browser consistency.
               const nextTop=Math.max(0,window.scrollY+delta);
-              window.scrollTo({top:nextTop,left:0,behavior:'instant'});
+              // Assigning scrollTop first is synchronous and avoids browsers
+              // that ignore or reject the non-standard "instant" behavior.
               scroller.scrollTop=nextTop;
+              window.scrollTo(0,nextTop);
             }else{
               scroller.scrollTop=Math.max(0,scroller.scrollTop+delta);
             }
