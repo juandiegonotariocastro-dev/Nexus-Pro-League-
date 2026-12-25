@@ -490,11 +490,12 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 /* Keep Safari hit targets stationary while the navigation is open. */
 #appShell .nexus-nav-toggle,#appShell .nexus-nav-toggle:hover,#appShell .nexus-nav-toggle:focus-visible{transform:none!important;transition:none!important}
 #nexusNavOverlay nav button{transform:none!important;transition:none!important}
-/* Use one scroll container for the drawer. Nested fixed/absolute scrolling is
-   unreliable in iOS Safari and can leave lower navigation items untappable. */
-#nexusNavOverlay{position:fixed;inset:0;z-index:80;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:rgba(0,0,0,.56)}
+/* Keep the backdrop stationary and give the drawer the only scrollport.
+   WebKit can otherwise keep moving the full-screen overlay while Playwright
+   or a user is trying to activate a lower navigation item. */
+#nexusNavOverlay{position:fixed;inset:0;z-index:80;display:none;overflow:hidden;overscroll-behavior:none;touch-action:pan-y;background:rgba(0,0,0,.56)}
 #nexusNavOverlay.open{display:block;animation:none}
-.nexus-nav-drawer{position:relative;top:auto;right:auto;margin-left:auto;width:min(82vw,460px);min-height:100%;height:auto;max-height:none;overflow:visible;padding:26px 22px 36px;background:linear-gradient(165deg,#0b241d,#061311 72%);border-left:1px solid #17634e;box-shadow:-24px 0 70px #0008;animation:none}
+.nexus-nav-drawer{position:absolute;top:0;right:0;margin:0;width:min(82vw,460px);height:100vh;height:100dvh;min-height:0;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scroll-behavior:auto!important;padding:26px 22px 36px;background:linear-gradient(165deg,#0b241d,#061311 72%);border-left:1px solid #17634e;box-shadow:-24px 0 70px #0008;animation:none}
 .nexus-nav-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 22px;border-bottom:1px solid #285343;margin-bottom:28px}
 .nexus-nav-heading h2{margin:0;color:#f4f0df;font-size:23px;letter-spacing:1px}
 #nexusNavClose{width:42px;height:42px;border:0;background:transparent;color:#f3f4ed;font-size:34px;line-height:1;cursor:pointer}
