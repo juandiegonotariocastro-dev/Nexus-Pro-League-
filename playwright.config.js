@@ -4,8 +4,10 @@ const productionBaseURL = process.env.NEXUS_BASE_URL;
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
-  fullyParallel: false,
-  workers: 1,
+  // Each test owns an isolated browser context and mocks all Supabase traffic.
+  // Two workers use the GitHub-hosted runner efficiently without overloading it.
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : undefined,
   retries: process.env.CI ? 1 : 0,
   reporter: 'line',
   use: {
