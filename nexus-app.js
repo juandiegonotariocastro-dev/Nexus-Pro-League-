@@ -726,7 +726,7 @@ function show(id){
           if(!scroller||scroller===document.body||scroller===document.documentElement){
             scroller=document.scrollingElement||document.documentElement;
           }
-          const desiredTop=(header?.getBoundingClientRect().bottom||0)+12;
+          const desiredTop=(header?.getBoundingClientRect().bottom||0)+32;
           const delta=activeView.getBoundingClientRect().top-desiredTop;
           if(Math.abs(delta)>2){
             if(scroller===(document.scrollingElement||document.documentElement)){
