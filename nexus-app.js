@@ -798,6 +798,7 @@ function nexusCloseNavigation(){
   document.body.style.overflow='';
 }
 document.getElementById('nexusNavToggle')?.addEventListener('click',nexusOpenNavigation);
+document.getElementById('nexusNavToggle')?.setAttribute('data-nexus-bound','1');
 document.getElementById('nexusNavClose')?.addEventListener('click',nexusCloseNavigation);
 document.getElementById('nexusNavOverlay')?.addEventListener('click',event=>{
   if(event.target.id==='nexusNavOverlay')nexusCloseNavigation();
