@@ -77,6 +77,42 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     });
   }
 
+
+  test('registration blocks passwords shorter than 12 characters before contacting Auth', async ({ page }) => {
+    await page.locator('#nexusHeaderCreateAccount').click();
+    await expect(page.locator('#playerRegisterScreen')).toBeVisible();
+    await page.locator('#playerRegName').fill('QA Password Validation');
+    await page.locator('#playerRegEmail').fill('qa-password-validation@example.invalid');
+    await page.locator('#playerRegPass').fill('ShortPass11');
+    await page.locator('#playerRegPass2').fill('ShortPass11');
+    page.once('dialog', dialog => {
+      expect(dialog.message()).toContain('12 caracteres');
+      dialog.accept();
+    });
+    await page.locator('#nexusPlayerRegisterSubmit').click();
+    const session = await page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session);
+    expect(session).toBeNull();
+  });
+
+  test('player account cannot authenticate through the DT role without team assignment', async ({ page }) => {
+    const account = creds('player');
+    if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA de jugador.');
+    let alertText = '';
+    page.once('dialog', async dialog => {
+      alertText = dialog.message();
+      await dialog.accept();
+    });
+    await page.locator('#nexusHeaderLogin').click();
+    await page.locator('#accessType').selectOption('dt');
+    await page.locator('#accessUser').fill(account.email);
+    await page.locator('#accessPass').fill(account.password);
+    await page.locator('#nexusPasswordLoginButton').click();
+    await expect.poll(async () => {
+      return page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session);
+    }).toBeNull();
+    expect(alertText).toContain('No tienes un equipo asignado como DT');
+  });
+
   test('Google entry point is exclusive to administrator selection', async ({ page }) => {
     await page.locator('#nexusHeaderLogin').click();
     for (const role of ['player', 'dt']) {
