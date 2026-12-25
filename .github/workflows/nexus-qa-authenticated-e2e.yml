@@ -28,6 +28,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Require dedicated QA test accounts
+        shell: bash
+        run: |
+          for name in NEXUS_QA_PLAYER_EMAIL NEXUS_QA_PLAYER_PASSWORD NEXUS_QA_DT_EMAIL NEXUS_QA_DT_PASSWORD NEXUS_QA_ADMIN_EMAIL NEXUS_QA_ADMIN_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
       - name: Install Playwright and browser engines
         run: |
           npm install --no-save --package-lock=false @playwright/test
