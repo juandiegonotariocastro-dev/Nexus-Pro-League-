@@ -84,8 +84,8 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await page.locator('#accessType').selectOption(role);
       await expect(page.locator('#nexusGoogleAccess')).toBeHidden();
       await expect(page.locator('#nexusContinueGoogle')).toBeHidden();
-      await expect(page.locator('#nexusEmail')).toBeVisible();
-      await expect(page.locator('#nexusPassword')).toBeVisible();
+      await expect(page.locator('#accessUser')).toBeVisible();
+      await expect(page.locator('#accessPass')).toBeVisible();
     }
 
     await page.locator('#accessType').selectOption('admin');
