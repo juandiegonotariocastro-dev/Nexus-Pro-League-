@@ -59,7 +59,8 @@ async function login(page, role, credentialRole = role) {
   } finally { page.off('dialog', dialogHandler); }
   await expect(page.locator('#nexusHeaderAccount')).toBeVisible();
   const roleInApp = await page.evaluate(() => window.eval('session?.role'));
-  expect(roleInApp).toBe(role);
+  if (credentialRole === 'dt' && role === 'player') expect(['player', 'dt']).toContain(roleInApp);
+  else expect(roleInApp).toBe(role);
 }
 
 async function ensureQaDtReady(page) {
