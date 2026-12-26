@@ -23,21 +23,62 @@ async function openApp(page) {
   await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
 }
 
-async function login(page, role) {
-  const account = creds(role);
-  if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA para ' + role + '.');
+async function ensureQaAccountMetadata(page, credentialRole) {
+  const account = creds(credentialRole);
+  if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA para ' + credentialRole + '.');
+  await page.evaluate(async ({ email, password, role }) => {
+    const auth = window.nexusSupabase.auth;
+    const signed = await auth.signInWithPassword({ email, password });
+    if (signed.error || !signed.data.user) throw new Error('No se pudo preparar la cuenta QA: ' + (signed.error?.message || 'sin usuario'));
+    const current = signed.data.user.user_metadata || {};
+    const metadata = { ...current, gamertag: current.gamertag || ('NEXUS QA ' + role.toUpperCase()), primary_position: current.primary_position || 'MC', secondary_position: current.secondary_position || null, jersey_number: current.jersey_number ?? null };
+    const updated = await auth.updateUser({ data: metadata });
+    if (updated.error) throw updated.error;
+    const signedOut = await auth.signOut();
+    if (signedOut.error) throw signedOut.error;
+  }, { email: account.email, password: account.password, role: credentialRole });
+}
+
+async function login(page, role, credentialRole = role) {
+  const account = creds(credentialRole);
+  if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA para ' + credentialRole + '.');
   await page.locator('#nexusHeaderLogin').click();
   await expect(page.locator('#loginGate')).toBeVisible();
   await page.locator('#accessType').selectOption(role);
   await page.locator('#accessUser').fill(account.email);
   await page.locator('#accessPass').fill(account.password);
-  await page.locator('#nexusPasswordLoginButton').click();
-  await expect(page.locator('#loginGate')).toBeHidden({ timeout: 20000 });
+  let authDialogMessage = '';
+  const dialogHandler = async dialog => { authDialogMessage = dialog.message(); await dialog.accept(); };
+  page.on('dialog', dialogHandler);
+  try {
+    await page.locator('#nexusPasswordLoginButton').click();
+    await expect(page.locator('#loginGate')).toBeHidden({ timeout: 20000 });
+  } catch (error) {
+    if (authDialogMessage) throw new Error('La aplicación rechazó el acceso como ' + role + ': ' + authDialogMessage);
+    throw error;
+  } finally { page.off('dialog', dialogHandler); }
   await expect(page.locator('#nexusHeaderAccount')).toBeVisible();
   const roleInApp = await page.evaluate(() => window.eval('session?.role'));
-  expect(roleInApp).toBe(role);
+  if (credentialRole === 'dt' && role === 'player') expect(['player', 'dt']).toContain(roleInApp);
+  else expect(roleInApp).toBe(role);
 }
 
+async function ensureQaDtReady(page) {
+  await ensureQaAccountMetadata(page, 'dt');
+  await login(page, 'player', 'dt');
+  const role = await page.evaluate(() => window.eval('session?.role'));
+  if (role !== 'dt') {
+    await expect(page.locator('#selfTeamName')).toBeVisible();
+    await page.locator('#selfTeamName').fill('NEXUS QA DT CLUB');
+    let creationMessage = '';
+    page.once('dialog', async dialog => { creationMessage = dialog.message(); await dialog.accept(); });
+    await page.getByRole('button', { name: 'Crear equipo y convertirme en DT' }).click();
+    expect(creationMessage).toContain('¡Equipo creado!');
+    await expect.poll(() => page.evaluate(() => window.eval('session?.role'))).toBe('dt');
+  }
+  await page.locator('#nexusHeaderLogout').click();
+  await expect.poll(() => page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session)).toBeNull();
+}
 test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!qaUrl || !qaKey, 'La suite autenticada solo se ejecuta en el workflow manual de QA.');
@@ -47,6 +88,8 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
 
   for (const role of ['player', 'dt']) {
     test(role + ': login, permissions and logout', async ({ page }) => {
+      if (role === 'dt') await ensureQaDtReady(page);
+      else await ensureQaAccountMetadata(page, role);
       await login(page, role);
       const identity = await page.evaluate(async () => {
         const auth = await window.nexusSupabase.auth.getUser();
@@ -95,6 +138,10 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
   });
 
   test('player account cannot authenticate through the DT role without team assignment', async ({ page }) => {
+    await ensureQaAccountMetadata(page, 'player');
+    await login(page, 'player');
+    await page.locator('#nexusHeaderLogout').click();
+    await expect.poll(() => page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session)).toBeNull();
     const account = creds('player');
     if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA de jugador.');
     await page.locator('#nexusHeaderLogin').click();
@@ -127,13 +174,13 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
 
   test('admin-only UI permissions use a role fixture, not a password Auth session', async ({ page }) => {
     await page.evaluate(() => {
-      window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();");
+      window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();window.nexusSyncAdminNavigation?.();");
     });
     expect(await page.evaluate(() => window.eval("show('nexusAdminAudit')"))).toBe(true);
     await expect(page.locator('#nexusAdminNav')).toBeVisible();
 
     await page.evaluate(() => {
-      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();");
+      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();window.nexusSyncAdminNavigation?.();");
     });
     expect(await page.evaluate(() => window.eval("show('nexusAdminAudit')"))).toBe(false);
     await expect(page.locator('#nexusAdminNav')).toBeHidden();
@@ -145,7 +192,15 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     if (!account.email || !account.password || !matchId) {
       test.skip(true, 'Requiere cuenta DT QA y un partido reservado exclusivamente para E2E.');
     }
+    await ensureQaDtReady(page);
     await login(page, 'dt');
+    const matchTeams = await page.evaluate(async id => {
+      const match = await window.nexusSupabase.from('matches').select('home_team_id,away_team_id').eq('id', id).single();
+      if (match.error) throw match.error;
+      return [match.data.home_team_id, match.data.away_team_id];
+    }, matchId);
+    const currentTeam = await page.evaluate(() => window.eval('session?.team'));
+    test.skip(!matchTeams.includes(currentTeam), 'La cuenta DT de QA no pertenece a los equipos del partido reservado para evidencias.');
     await page.evaluate(async () => {
       await window.nexusLoadMyTeamData();
       await window.eval('renderDTMatchReports()');

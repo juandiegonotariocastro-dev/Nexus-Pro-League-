@@ -40,8 +40,10 @@ jobs:
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps
           npx playwright install msedge
+      - name: Check authenticated test syntax
+        run: node --check tests/e2e/nexus-qa-authenticated.spec.js
       - name: Run authenticated browser tests against isolated Supabase QA
-        run: npx playwright test tests/e2e/nexus-qa-authenticated.spec.js
+        run: npx playwright test tests/e2e/nexus-qa-authenticated.spec.js --workers=1
       - name: Preserve QA browser diagnostics
         if: failure()
         uses: actions/upload-artifact@v4

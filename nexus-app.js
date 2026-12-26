@@ -172,36 +172,54 @@ let nexusAuthRestoreInFlight=false;
 let nexusAuthRestoredUserId=null;
 async function nexusRestoreAdminAfterOAuth(){
   if(nexusAuthRestoreInFlight)return;
+  if(session&&session.role&&session.role!=='visitor')return;
   nexusAuthRestoreInFlight=true;
   const callbackPresent=window.location.search.includes('code=')||window.location.hash.includes('access_token=');
   try{
     const {data:{session:authSession},error:sessionError}=await window.nexusSupabase.auth.getSession();
-    if(sessionError||!authSession?.user)return;
+    if(sessionError)throw sessionError;
+    if(!authSession?.user)return;
     const user=authSession.user;
+    if(nexusAuthRestoredUserId===user.id)return;
     const googleLinked=user.app_metadata?.provider==='google'||(user.identities||[]).some(identity=>identity.provider==='google');
-    if(!googleLinked)return;
-    const {data:profile,error}=await window.nexusSupabase.from('profiles').select('role').eq('id',user.id).maybeSingle();
-    if(error)throw error;
-    if(profile?.role!=='admin'){
-      await window.nexusSupabase.auth.signOut();
-      session={role:'visitor',user:'Visitante'};
-      playerSessionId=null;
-      $('loginGate').style.display='grid';
-      $('appShell').classList.remove('hidden');
+    let profileResult=await window.nexusSupabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
+    if(profileResult.error)throw profileResult.error;
+    if(!profileResult.data&&!googleLinked){
+      const meta=user.user_metadata||{};
+      if(meta.gamertag){
+        const created=await window.nexusSupabase.from('profiles').insert({id:user.id,gamertag:String(meta.gamertag).trim(),ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,role:'player',coach_approved:false}).select('*').single();
+        if(created.error){
+          const retry=await window.nexusSupabase.from('profiles').select('*').eq('id',user.id).maybeSingle();
+          if(retry.error||!retry.data)throw created.error;
+          profileResult={data:retry.data,error:null};
+        }else profileResult={data:created.data,error:null};
+      }
+    }
+    const profile=profileResult.data;
+    if(googleLinked&&profile?.role!=='admin'){
+      await window.nexusSupabase.auth.signOut();session={role:'visitor',user:'Visitante'};playerSessionId=null;
+      $('loginGate').style.display='grid';$('appShell').classList.remove('hidden');
       if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
-      alert('Este acceso de Google no pertenece a la cuenta administradora. Los jugadores y DT deben entrar con correo y contraseña.');
+      if(callbackPresent)alert('Este acceso de Google no pertenece a la cuenta administradora. Los jugadores y DT deben entrar con correo y contraseña.');
       return;
     }
-    session={role:'admin',user:user.email};
-    playerSessionId=null;
-    $('loginGate').style.display='none';
-    $('appShell').classList.remove('hidden');
-    applyPermissions();
-    await nexusLoadAdminData();
-    show('competiciones');
-    if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
-    nexusAuthRestoredUserId=user.id;
-  }catch(err){console.warn('NEXUS admin Google session restore:',err);}
+    if(profile?.role==='admin'){
+      session={role:'admin',user:user.email};playerSessionId=null;$('loginGate').style.display='none';$('appShell').classList.remove('hidden');
+      applyPermissions();await nexusLoadAdminData();show('competiciones');nexusAuthRestoredUserId=user.id;
+      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);return;
+    }
+    if(profile?.role!=='player'){
+      await window.nexusSupabase.auth.signOut();session={role:'visitor',user:'Visitante'};playerSessionId=null;
+      $('loginGate').style.display='grid';$('appShell').classList.remove('hidden');
+      if(callbackPresent)history.replaceState({},document.title,window.location.pathname);return;
+    }
+    const player=nexusMapPlayer(profile);await nexusSyncPlayerMembership(profile.id,player);
+    db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;
+    session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');applyPermissions();
+    await nexusLoadPublicData();if(player.isHeadCoach)await nexusLoadMyTeamData();show('inicio');renderPlayerProfile();
+    nexusAuthRestoredUserId=user.id;if(callbackPresent)history.replaceState({},document.title,window.location.pathname);
+  }catch(err){console.warn('NEXUS authenticated session restore:',err);}
   finally{nexusAuthRestoreInFlight=false;}
 }
 function nexusInstallGoogleAccessButtons(){
@@ -1430,6 +1448,6 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
 });
 try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
-window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
+window.nexusSupabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){nexusAuthRestoredUserId=null;return;}if(['INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
 setTimeout(nexusRestoreAdminAfterOAuth,250);
 
