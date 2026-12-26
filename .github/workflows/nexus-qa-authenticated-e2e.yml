@@ -1,0 +1,54 @@
+name: NEXUS authenticated QA browser tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  authenticated-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: true
+      NEXUS_QA_SUPABASE_URL: https://scekksbsbjypganheiyy.supabase.co
+      NEXUS_QA_SUPABASE_ANON_KEY: sb_publishable_14Pu6HHXl1nJ0SbDML65Cg_i5WMcFD9
+      NEXUS_QA_PLAYER_EMAIL: ${{ secrets.NEXUS_QA_PLAYER_EMAIL }}
+      NEXUS_QA_PLAYER_PASSWORD: ${{ secrets.NEXUS_QA_PLAYER_PASSWORD }}
+      NEXUS_QA_DT_EMAIL: ${{ secrets.NEXUS_QA_DT_EMAIL }}
+      NEXUS_QA_DT_PASSWORD: ${{ secrets.NEXUS_QA_DT_PASSWORD }}
+      NEXUS_QA_MATCH_ID: 974cb185-8505-4e2a-81de-31b4bfdbdd16
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require dedicated QA test accounts
+        shell: bash
+        run: |
+          for name in NEXUS_QA_PLAYER_EMAIL NEXUS_QA_PLAYER_PASSWORD NEXUS_QA_DT_EMAIL NEXUS_QA_DT_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+      - name: Install Playwright and browser engines
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps
+          npx playwright install msedge
+      - name: Run authenticated browser tests against isolated Supabase QA
+        run: npx playwright test tests/e2e/nexus-qa-authenticated.spec.js
+      - name: Preserve QA browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-authenticated-qa-diagnostics
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
