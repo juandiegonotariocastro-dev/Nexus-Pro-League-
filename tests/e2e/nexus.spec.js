@@ -3,7 +3,11 @@ const { test, expect } = require('@playwright/test');
 async function waitForNavigationDrawer(page) {
   await page.locator('.nexus-nav-drawer').evaluate(async drawer => {
     const overlay = drawer.parentElement;
-    const animations = [...overlay.getAnimations(), ...drawer.getAnimations()];
+    // Infinite decorative animations never settle; only await finite drawer transitions.
+    const animations = [...overlay.getAnimations(), ...drawer.getAnimations()].filter(animation => {
+      const timing = animation.effect?.getComputedTiming?.();
+      return timing && Number.isFinite(timing.endTime) && animation.playState !== 'finished';
+    });
     await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
   });
 }
