@@ -61,7 +61,7 @@ async function save(){
  if(result.error)return alert('No se pudo registrar la transmisión: '+result.error.message);
  $('nexusTransmissionUrl').value='';await load();alert('Transmisión registrada correctamente.');
 }
-document.addEventListener('click',e=>{if(e.target.closest('#nav button[data-view="transmisiones"]'))setTimeout(load,0);});
+document.addEventListener('click',e=>{if(e.target.closest('button[data-view="transmisiones"]'))setTimeout(load,0);});
 document.addEventListener('DOMContentLoaded',load);
 window.nexusMatchTransmissionsLoad=load;
 setTimeout(load,0);
