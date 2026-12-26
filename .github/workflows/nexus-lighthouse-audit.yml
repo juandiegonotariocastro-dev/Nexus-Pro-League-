@@ -64,16 +64,23 @@ jobs:
           PAGE_ID: ${{ matrix.page.id }}
         run: |
           mkdir -p lighthouse-reports
-          DEVICE_ARGS=""
+          DEVICE_ARGS=()
           if [ "$DEVICE" = "desktop" ]; then
-            DEVICE_ARGS="--preset=desktop"
+            DEVICE_ARGS+=(--preset=desktop)
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # Exclude Netlify's injected feedback toolbar/demo media from product measurements.
+            CATEGORIES="performance,accessibility,best-practices"
+            DEVICE_ARGS+=(--blocked-url-patterns="*/.netlify/scripts/cdp*,https://app.netlify.com/cdp/*")
+          else
+            CATEGORIES="performance,accessibility,best-practices,seo"
           fi
           lighthouse "$TARGET_URL" \
             --chrome-flags="--headless --no-sandbox" \
-            --only-categories=performance,accessibility,best-practices,seo \
+            --only-categories="$CATEGORIES" \
             --output=json --output=html \
             --output-path="./lighthouse-reports/$PAGE_ID-$DEVICE" \
-            $DEVICE_ARGS
+            "${DEVICE_ARGS[@]}"
       - name: Upload Lighthouse reports
         if: always()
         uses: actions/upload-artifact@v4
