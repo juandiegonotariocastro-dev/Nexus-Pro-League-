@@ -87,7 +87,9 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
 
   for (const role of ['player', 'dt']) {
     test(role + ': login, permissions and logout', async ({ page }) => {
-      if (role === 'dt') await ensureQaDtReady(page);\n      else await ensureQaAccountMetadata(page, role);\n      await login(page, role);
+      if (role === 'dt') await ensureQaDtReady(page);
+      else await ensureQaAccountMetadata(page, role);
+      await login(page, role);
       const identity = await page.evaluate(async () => {
         const auth = await window.nexusSupabase.auth.getUser();
         return { id: auth.data.user?.id || null, role: window.eval('session?.role') };
@@ -135,7 +137,11 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
   });
 
   test('player account cannot authenticate through the DT role without team assignment', async ({ page }) => {
-    await ensureQaAccountMetadata(page, 'player');\n    await login(page, 'player');\n    await page.locator('#nexusHeaderLogout').click();\n    await expect.poll(() => page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session)).toBeNull();\n    const account = creds('player');
+    await ensureQaAccountMetadata(page, 'player');
+    await login(page, 'player');
+    await page.locator('#nexusHeaderLogout').click();
+    await expect.poll(() => page.evaluate(async () => (await window.nexusSupabase.auth.getSession()).data.session)).toBeNull();
+    const account = creds('player');
     if (!account.email || !account.password) test.skip(true, 'Faltan credenciales QA de jugador.');
     await page.locator('#nexusHeaderLogin').click();
     await page.locator('#accessType').selectOption('dt');
@@ -185,7 +191,15 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     if (!account.email || !account.password || !matchId) {
       test.skip(true, 'Requiere cuenta DT QA y un partido reservado exclusivamente para E2E.');
     }
-    await ensureQaDtReady(page);\n    await login(page, 'dt');\n    const matchTeams = await page.evaluate(async id => {\n      const match = await window.nexusSupabase.from('matches').select('home_team_id,away_team_id').eq('id', id).single();\n      if (match.error) throw match.error;\n      return [match.data.home_team_id, match.data.away_team_id];\n    }, matchId);\n    const currentTeam = await page.evaluate(() => window.eval('session?.team'));\n    test.skip(!matchTeams.includes(currentTeam), 'La cuenta DT de QA no pertenece a los equipos del partido reservado para evidencias.');
+    await ensureQaDtReady(page);
+    await login(page, 'dt');
+    const matchTeams = await page.evaluate(async id => {
+      const match = await window.nexusSupabase.from('matches').select('home_team_id,away_team_id').eq('id', id).single();
+      if (match.error) throw match.error;
+      return [match.data.home_team_id, match.data.away_team_id];
+    }, matchId);
+    const currentTeam = await page.evaluate(() => window.eval('session?.team'));
+    test.skip(!matchTeams.includes(currentTeam), 'La cuenta DT de QA no pertenece a los equipos del partido reservado para evidencias.');
     await page.evaluate(async () => {
       await window.nexusLoadMyTeamData();
       await window.eval('renderDTMatchReports()');
