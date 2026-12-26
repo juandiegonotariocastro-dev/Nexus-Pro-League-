@@ -1,0 +1,63 @@
+name: NEXUS Lighthouse audit
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 8 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse - ${{ matrix.page.id }} - ${{ matrix.device }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, desktop]
+        page:
+          - { id: home, url: "https://nexus-pro-league-ewu.pages.dev/" }
+          - { id: liga, url: "https://nexus-pro-league-ewu.pages.dev/liga-nexus.html" }
+          - { id: torneos, url: "https://nexus-pro-league-ewu.pages.dev/torneos-nexus.html" }
+          - { id: jugadores, url: "https://nexus-pro-league-ewu.pages.dev/jugadores-nexus.html" }
+          - { id: fichajes, url: "https://nexus-pro-league-ewu.pages.dev/mercado-fichajes-nexus.html" }
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Lighthouse
+        run: npm install --global lighthouse
+      - name: Audit public production page
+        env:
+          TARGET_URL: ${{ matrix.page.url }}
+          DEVICE: ${{ matrix.device }}
+          PAGE_ID: ${{ matrix.page.id }}
+        run: |
+          mkdir -p lighthouse-reports
+          DEVICE_ARGS=""
+          if [ "$DEVICE" = "desktop" ]; then
+            DEVICE_ARGS="--preset=desktop"
+          fi
+          lighthouse "$TARGET_URL" \
+            --chrome-flags="--headless --no-sandbox" \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --output=json --output=html \
+            --output-path="./lighthouse-reports/$PAGE_ID-$DEVICE" \
+            $DEVICE_ARGS
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ matrix.page.id }}-${{ matrix.device }}
+          path: lighthouse-reports/
+          if-no-files-found: ignore
+          retention-days: 14
