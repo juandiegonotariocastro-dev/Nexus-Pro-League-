@@ -3,8 +3,12 @@ const { test, expect } = require('@playwright/test');
 async function waitForNavigationDrawer(page) {
   await page.locator('.nexus-nav-drawer').evaluate(async drawer => {
     const overlay = drawer.parentElement;
-    // Infinite decorative animations never settle; only await finite drawer transitions.
-    const animations = [...overlay.getAnimations(), ...drawer.getAnimations()].filter(animation => {
+    // Include descendant transitions (Safari exposes drawer child animations separately).
+    // Infinite decorative animations never settle; only await finite transitions.
+    const animations = [...new Set([
+      ...overlay.getAnimations({ subtree: true }),
+      ...drawer.getAnimations({ subtree: true }),
+    ])].filter(animation => {
       const timing = animation.effect?.getComputedTiming?.();
       return timing && Number.isFinite(timing.endTime) && animation.playState !== 'finished';
     });
@@ -17,7 +21,8 @@ async function waitForStableControl(locator) {
     const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
     let previous = null;
     let stableFrames = 0;
-    for (let frame = 0; frame < 20 && stableFrames < 3; frame++) {
+    // Smooth scrolling and sticky-header reflow can last longer in WebKit.
+    for (let frame = 0; frame < 120 && stableFrames < 3; frame++) {
       await nextFrame();
       const rect = element.getBoundingClientRect();
       const current = [rect.x, rect.y, rect.width, rect.height].map(value => Math.round(value * 10) / 10);
@@ -310,8 +315,10 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     });
     expect(coachLeague).toBe(false);
 
-    const coachTeam = await page.evaluate(() => window.eval("show('miEquipo')"));
-    expect(coachTeam).toBe(true);
+    // "miEquipo" was removed from the current navigation; "bajas" is the
+    // supported DT-only destination and remains available to coaches.
+    const coachWithdrawals = await page.evaluate(() => window.eval("show('bajas')"));
+    expect(coachWithdrawals).toBe(true);
 
     const adminLeague = await page.evaluate(() => {
       window.eval("session = { role: 'admin' }");
