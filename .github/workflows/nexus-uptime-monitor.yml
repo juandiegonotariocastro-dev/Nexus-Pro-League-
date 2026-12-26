@@ -1,0 +1,74 @@
+name: NEXUS uptime monitor and incident alerts
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nexus-uptime-monitor
+  cancel-in-progress: true
+
+jobs:
+  check-public-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public homepage (read-only)
+        id: probe
+        shell: bash
+        run: |
+          set +e
+          code=$(curl --location --silent --show-error --output /tmp/nexus-home.html --write-out "%{http_code}" --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 3 --retry-all-errors https://nexus-pro-league-ewu.pages.dev)
+          result=$?
+          echo "curl_exit=$result" >> "$GITHUB_OUTPUT"
+          echo "http_status=${code:-000}" >> "$GITHUB_OUTPUT"
+          if [ "$result" -ne 0 ] || [ "$code" != "200" ] || [ ! -s /tmp/nexus-home.html ]; then
+            echo "::error::NEXUS public homepage probe failed (HTTP ${code:-000}, curl exit $result)"
+            exit 1
+          fi
+          echo "NEXUS homepage returned HTTP 200 and a non-empty response."
+      - name: Open or update a single incident issue
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "[MONITOR] NEXUS public homepage unavailable";
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const runsUrl = "https://github.com/" + owner + "/" + repo + "/actions/runs/" + context.runId;
+            const status = "${{ steps.probe.outputs.http_status }}" || "unknown";
+            const exitCode = "${{ steps.probe.outputs.curl_exit }}" || "unknown";
+            const body = [
+              "## Automated uptime alert",
+              "",
+              "- Component: Cloudflare Pages public homepage",
+              "- URL: https://nexus-pro-league-ewu.pages.dev",
+              "- Observed (UTC): " + new Date().toISOString(),
+              "- HTTP status: " + status,
+              "- curl exit: " + exitCode,
+              "- Workflow run: " + runsUrl,
+              "",
+              "The read-only probe did not receive HTTP 200 with a non-empty response after retries.",
+              "",
+              "### Safe investigation",
+              "1. Check Cloudflare Pages deployment status and recent deployment events.",
+              "2. Open the workflow run and inspect the probe output.",
+              "3. Compare the production URL with the latest successful deployment preview.",
+              "4. Inspect Cloudflare and application logs before proposing a code change.",
+              "",
+              "No production writes, mutations, configuration changes, or deployments were performed by this monitor."
+            ].join("\n");
+            const existing = await github.rest.issues.listForRepo({ owner, repo, state: "open", per_page: 100 });
+            const incident = existing.data.find(issue => issue.title === title && !issue.pull_request);
+            if (incident) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: incident.number, body: "Repeated availability failure detected.\n\n" + body });
+              core.info("Updated existing incident #" + incident.number);
+            } else {
+              const created = await github.rest.issues.create({ owner, repo, title, body });
+              core.warning("Opened incident #" + created.data.number);
+            }
