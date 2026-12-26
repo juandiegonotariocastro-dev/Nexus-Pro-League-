@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   static-validation:
@@ -79,84 +79,3 @@ jobs:
           CI: true
         run: npx playwright test tests/e2e/nexus.spec.js
 
-  image-optimization:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    needs: [static-validation, browser-e2e]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out the pull request branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          fetch-depth: 0
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install image optimizer
-        run: npm install --no-save --package-lock=false sharp@0.34.5
-      - name: Optimize raster assets conservatively
-        run: |
-          node --input-type=module <<'NODE'
-          import sharp from 'sharp';
-          import fs from 'node:fs/promises';
-
-          const files = [
-            'nexus-tournament-relampago.webp',
-            'nexus-tournament-midnight.webp',
-            'nexus-brand-crest.webp',
-            'nexus-home-crest.jpg',
-            'nexus-shared-bg.jpg'
-          ];
-          const rows = [];
-          for (const file of files) {
-            try {
-              const input = await fs.readFile(file);
-              const meta = await sharp(input).metadata();
-              let pipeline = sharp(input);
-              if (meta.format === 'webp') {
-                pipeline = pipeline.webp({ quality: 90, alphaQuality: 100, effort: 6, smartSubsample: true });
-              } else if (meta.format === 'jpeg') {
-                pipeline = pipeline.jpeg({ quality: 88, mozjpeg: true, progressive: true });
-              } else {
-                rows.push({ file, status: 'skipped: unsupported format', before: input.length, after: input.length });
-                continue;
-              }
-              const output = await pipeline.toBuffer();
-              const outMeta = await sharp(output).metadata();
-              if (outMeta.width !== meta.width || outMeta.height !== meta.height) {
-                throw new Error(`Dimension mismatch for ${file}`);
-              }
-              if (output.length <= input.length * 0.95) {
-                const temp = file + '.optimized';
-                await fs.writeFile(temp, output);
-                await fs.rename(temp, file);
-                rows.push({ file, status: 'optimized', before: input.length, after: output.length, width: meta.width, height: meta.height });
-              } else {
-                rows.push({ file, status: 'kept original: savings below 5%', before: input.length, after: input.length, width: meta.width, height: meta.height });
-              }
-            } catch (error) {
-              if (error.code === 'ENOENT') rows.push({ file, status: 'not present' });
-              else throw error;
-            }
-          }
-          const fmt = n => n == null ? '—' : (n / 1024).toFixed(1) + ' KB';
-          const lines = ['| Asset | Result | Before | After |', '|---|---|---:|---:|'];
-          for (const r of rows) lines.push(`| ${r.file} | ${r.status} | ${fmt(r.before)} | ${fmt(r.after)} |`);
-          await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, '\\n## Image optimization\\n\\n' + lines.join('\\n') + '\\n');
-          console.log(rows);
-          NODE
-      - name: Commit optimized assets when savings are meaningful
-        env:
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          if git diff --quiet -- '*.webp' '*.jpg'; then
-            echo "No raster assets met the 5% savings threshold."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -u -- '*.webp' '*.jpg'
-          git commit -m "Optimize NEXUS raster assets"
-          git push origin "HEAD:$BRANCH"
