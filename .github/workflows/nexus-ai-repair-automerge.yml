@@ -1,0 +1,51 @@
+name: NEXUS safe repair auto-merge
+
+on:
+  workflow_run:
+    workflows: ["NEXUS validation"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: nexus-repair-automerge-${{ github.event.workflow_run.id }}
+  cancel-in-progress: true
+
+jobs:
+  merge-verified-repair:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'ai-repair/nexus-run-') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Merge only the repair PR whose validation passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PR_JSON="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$HEAD_BRANCH" --json number,headRefOid,baseRefName,files)"
+          PR_COUNT="$(jq 'length' <<< "$PR_JSON")"
+          if [ "$PR_COUNT" -ne 1 ]; then
+            echo "Expected exactly one open repair PR; found $PR_COUNT."
+            exit 1
+          fi
+          PR_NUMBER="$(jq -r '.[0].number' <<< "$PR_JSON")"
+          PR_SHA="$(jq -r '.[0].headRefOid' <<< "$PR_JSON")"
+          BASE="$(jq -r '.[0].baseRefName' <<< "$PR_JSON")"
+          if [ "$PR_SHA" != "$HEAD_SHA" ] || [ "$BASE" != "main" ]; then
+            echo "PR head or base does not match the validated commit."
+            exit 1
+          fi
+          if ! jq -e '.[0].files | length > 0 and all(.[]; (.path | endswith(".js") or endswith(".html") or endswith(".css")))' <<< "$PR_JSON" >/dev/null; then
+            echo "PR contains a path outside the application-source allowlist."
+            exit 1
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
