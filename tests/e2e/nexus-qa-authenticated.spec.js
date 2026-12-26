@@ -40,6 +40,7 @@ async function login(page, role) {
 
 test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
   test.beforeEach(async ({ page }) => {
+    test.skip(!qaUrl || !qaKey, 'La suite autenticada solo se ejecuta en el workflow manual de QA.');
     await prepareQa(page);
     await openApp(page);
   });
