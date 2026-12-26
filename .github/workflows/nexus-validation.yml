@@ -151,12 +151,12 @@ jobs:
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          if git diff --quiet -- '*.webp' '*.jpg' '*.jpeg'; then
+          if git diff --quiet -- '*.webp' '*.jpg'; then
             echo "No raster assets met the 5% savings threshold."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- '*.webp' '*.jpg' '*.jpeg'
+          git add -u -- '*.webp' '*.jpg'
           git commit -m "Optimize NEXUS raster assets"
           git push origin "HEAD:$BRANCH"
