@@ -13,10 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  production-browser-smoke:
+  production-browser-matrix:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - name: Checkout current production source
         uses: actions/checkout@v4
@@ -27,12 +27,13 @@ jobs:
       - name: Install Playwright
         run: |
           npm install --no-save --package-lock=false @playwright/test
-          npx playwright install --with-deps chromium
-      - name: Run read-only browser checks against Cloudflare Pages
+          npx playwright install --with-deps
+          npx playwright install msedge
+      - name: Run read-only browser checks across desktop and mobile profiles
         env:
           CI: true
           NEXUS_BASE_URL: https://nexus-pro-league-ewu.pages.dev
-        run: npx playwright test
+        run: npx playwright test tests/e2e/nexus.spec.js
       - name: Preserve browser diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4

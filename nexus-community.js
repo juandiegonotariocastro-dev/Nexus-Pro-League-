@@ -144,5 +144,10 @@
   $('nexusScoutPositionFilter')?.addEventListener('change',renderScouting);$('nexusScoutPlatformFilter')?.addEventListener('change',renderScouting);$('nexusScoutSearch')?.addEventListener('input',renderScouting);
   window.nexusCommunitySaveProfile=saveProfile;window.nexusCommunityPauseProfile=pauseProfile;window.nexusCommunityRequestTryout=requestTryout;window.nexusCommunityRespond=respond;window.nexusCommunityPublishMedia=publishMedia;window.nexusCommunityLoad=load;
   document.querySelectorAll('#nav button[data-view]').forEach(b=>{if(viewIds.includes(b.dataset.view)){const use=b.querySelector('use');if(use)use.setAttribute('href','#npl-icon-'+({scouting:'players',noticias:'league',transmisiones:'cup',prensa:'league'}[b.dataset.view]));}});
-  load();
+  // Defer the community's initial multi-query fetch until the main app has rendered.
+  const scheduleCommunityLoad=callback=>{
+    if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(callback,{timeout:1800});
+    else window.setTimeout(callback,900);
+  };
+  scheduleCommunityLoad(load);
 })();

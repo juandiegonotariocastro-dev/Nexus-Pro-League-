@@ -53,6 +53,7 @@ function renderTabs(){
  el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selectedKey=b.dataset.league;selectedSeasonId=null;renderTabs();renderSelected();}));
 }
 async function load(force){
+ if(!$('nexusLeagueHub'))return;
  notice('nexusLeagueStatus','Actualizando competiciones oficiales…');
  try{
   const r=await supabase.from('competitions').select('id,name,nexus_league_key,status,season_id,competition_policy,champion_team_id').not('nexus_league_key','is',null);
@@ -258,7 +259,12 @@ async function generateSchedule(season){
  try{const r=await supabase.rpc('nexus_generate_league_fixtures',{p_season_id:season.season_id});if(r.error)throw r.error;alert('Calendario creado: '+r.data+' partidos.');await renderSelected();}
  catch(e){alert('No se pudo generar el calendario: '+(e.message||e));}
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+// Build the league hub after the initial render; the user can still open it immediately.
+function scheduleLeagueInit(){
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(init,{timeout:1400});
+ else window.setTimeout(init,650);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleLeagueInit,{once:true});else scheduleLeagueInit();
 const nexusOldRenderAll=renderAll;
 renderAll=function(){nexusOldRenderAll();if(document.querySelector('#appShell main .view.active')?.id==='competiciones')load();};
 window.nexusLeaguesInit=init;

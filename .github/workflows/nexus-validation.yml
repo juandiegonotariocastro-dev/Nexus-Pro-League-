@@ -1,10 +1,17 @@
 name: NEXUS validation
 
+# Browser and static checks remain read-only; image processing runs in its own guarded PR workflow.
+
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main, feature/nexus-platform-completion]
+
+# Keep only the newest validation run for a branch; older browser matrices are redundant.
+concurrency:
+  group: nexus-validation-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -28,6 +35,7 @@ jobs:
           node --input-type=module --check < src/index.js
           node --check playwright.config.js
           node --check tests/e2e/nexus.spec.js
+          node --check tests/e2e/nexus-qa-authenticated.spec.js
       - name: Check patch whitespace
         run: git diff --check origin/main...HEAD
       - name: Verify NEXUS modules are loaded
@@ -66,8 +74,9 @@ jobs:
       - name: Install Playwright
         run: |
           npm install --no-save --package-lock=false @playwright/test
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps
+          npx playwright install msedge
       - name: Run isolated read-only browser tests
         env:
           CI: true
-        run: npx playwright test
+        run: npx playwright test tests/e2e/nexus.spec.js

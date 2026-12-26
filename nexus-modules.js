@@ -333,6 +333,11 @@ window.nexusSyncAdminNavigation=function(){
  });
  adminGroup.querySelectorAll('button[data-view]').forEach(b=>b.style.display=isAdmin?'':'none');
 };
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
+// Register secondary views and their controls after the first paint.
+function scheduleModuleSetup(){
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(setup,{timeout:1200});
+ else window.setTimeout(setup,450);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleModuleSetup,{once:true});else scheduleModuleSetup();
 // nexus-leagues.js se carga una sola vez desde index.html.
 })();
