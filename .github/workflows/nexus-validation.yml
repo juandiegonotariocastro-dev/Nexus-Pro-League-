@@ -80,4 +80,3 @@ jobs:
         env:
           CI: true
         run: npx playwright test tests/e2e/nexus.spec.js
-
