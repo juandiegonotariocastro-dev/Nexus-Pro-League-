@@ -18,17 +18,17 @@ jobs:
   lighthouse:
     name: Lighthouse - ${{ matrix.page.id }} - ${{ matrix.device }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         device: [mobile, desktop]
         page:
-          - { id: home, url: "https://nexus-pro-league-ewu.pages.dev/" }
-          - { id: liga, url: "https://nexus-pro-league-ewu.pages.dev/liga-nexus.html" }
-          - { id: torneos, url: "https://nexus-pro-league-ewu.pages.dev/torneos-nexus.html" }
-          - { id: jugadores, url: "https://nexus-pro-league-ewu.pages.dev/jugadores-nexus.html" }
-          - { id: fichajes, url: "https://nexus-pro-league-ewu.pages.dev/mercado-fichajes-nexus.html" }
+          - { id: home, path: "/" }
+          - { id: liga, path: "/liga-nexus.html" }
+          - { id: torneos, path: "/torneos-nexus.html" }
+          - { id: jugadores, path: "/jugadores-nexus.html" }
+          - { id: fichajes, path: "/mercado-fichajes-nexus.html" }
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -36,9 +36,30 @@ jobs:
           node-version: 22
       - name: Install Lighthouse
         run: npm install --global lighthouse
-      - name: Audit public production page
+      - name: Wait for the correct audit target
         env:
-          TARGET_URL: ${{ matrix.page.url }}
+          PAGE_PATH: ${{ matrix.page.path }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            BASE_URL="https://deploy-preview-$PR_NUMBER--glittering-granita-052ca8.netlify.app"
+          else
+            BASE_URL="https://nexus-pro-league-ewu.pages.dev"
+          fi
+          TARGET_URL="${BASE_URL}${PAGE_PATH}"
+          for attempt in $(seq 1 18); do
+            if curl --silent --show-error --fail "$TARGET_URL" -o /dev/null; then
+              echo "Auditing $TARGET_URL"
+              echo "TARGET_URL=$TARGET_URL" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "Preview not ready yet (attempt $attempt/18)"
+            sleep 10
+          done
+          echo "Audit target did not become available: $TARGET_URL"
+          exit 1
+      - name: Audit target page
+        env:
           DEVICE: ${{ matrix.device }}
           PAGE_ID: ${{ matrix.page.id }}
         run: |
