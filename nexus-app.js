@@ -748,6 +748,14 @@ function show(id){
   }
   return true;
 }
+// Render the navigation overlay as a direct child of <body>.
+// #appShell has animated/positioned stacking contexts; keeping a fixed drawer
+// inside it can let active page sections intercept taps in Safari/Chromium.
+const nexusNavigationOverlay=document.getElementById('nexusNavOverlay');
+if(nexusNavigationOverlay&&nexusNavigationOverlay.parentElement!==document.body){
+  document.body.appendChild(nexusNavigationOverlay);
+}
+
 function nexusOpenNavigation(){
   const overlay=document.getElementById('nexusNavOverlay');
   const toggle=document.getElementById('nexusNavToggle');
