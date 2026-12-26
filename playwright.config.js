@@ -13,6 +13,9 @@ module.exports = defineConfig({
   use: {
     baseURL: productionBaseURL || 'http://127.0.0.1:4173',
     headless: true,
+    // The suite validates layout and interaction, not motion; reduced motion
+    // prevents smooth-scroll animations from making WebKit pointer targets unstable.
+    reducedMotion: 'reduce',
     actionTimeout: 10000,
     navigationTimeout: 20000,
     trace: 'retain-on-failure',
