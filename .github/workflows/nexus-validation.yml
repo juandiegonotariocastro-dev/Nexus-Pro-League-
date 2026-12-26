@@ -1,5 +1,7 @@
 name: NEXUS validation
 
+# Browser and static checks remain read-only; image processing runs in its own guarded PR workflow.
+
 on:
   pull_request:
     branches: [main]
