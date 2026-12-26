@@ -131,6 +131,6 @@ $LOG" --argjson max 2200 '{model:$model,input:$input,max_output_tokens:$max}' > 
           git add -- '*.js' '*.html' '*.css'
           git commit -m "Propose minimal NEXUS repair for failed CI run $RUN_ID"
           git push origin "$BRANCH"
-          gh pr create --draft --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
             --title "AI repair proposal for NEXUS CI failure #$RUN_ID" \
             --body "## Automated repair proposal\n\nThis draft was generated from the failed NEXUS validation logs using the OpenAI Responses API.\n\n- Failed run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID\n- Changes are limited to existing .js, .html, and .css source files.\n- Generated code was not executed by the agent.\n- No production deployment, merge, database, authentication, authorization, or secret changes were performed.\n\n**Human review and passing CI are required. Do not merge without reviewing the diff and verifying the root cause.**"
