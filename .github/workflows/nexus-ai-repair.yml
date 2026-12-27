@@ -19,12 +19,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  push-trigger-check:
-    if: ${{ github.event_name == 'push' }}
+  workflow-health-check:
     runs-on: ubuntu-latest
     steps:
       - name: Confirm automatic repair workflow is armed
+        if: ${{ github.event_name == 'push' }}
         run: echo "NEXUS AI repair workflow is active; repair execution waits for a failed NEXUS validation run."
+      - name: Confirm validation completion event
+        if: ${{ github.event_name == 'workflow_run' }}
+        run: echo "Received completion event from NEXUS validation."
 
   propose-safe-repair:
     if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' }}
