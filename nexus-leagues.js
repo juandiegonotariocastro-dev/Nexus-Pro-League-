@@ -41,6 +41,31 @@ function init(){
   }
   emblem.replaceChildren(img);
  });
+ // Insert the final league-card layout after legacy page styles so it wins the cascade.
+ let emblemStyle=$('nexus-league-emblem-responsive-css');
+ if(!emblemStyle){
+  emblemStyle=document.createElement('style');emblemStyle.id='nexus-league-emblem-responsive-css';
+  emblemStyle.textContent=`
+   html body #appShell main #competiciones .nexus-league-emblem{width:clamp(118px,12vw,154px)!important;height:clamp(138px,14vw,180px)!important;margin:0 auto 18px!important}
+   html body #appShell main #competiciones .nexus-league-emblem img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
+   @media(max-width:700px){
+    html body #appShell main #competiciones .nexus-league-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+    html body #appShell main #competiciones .nexus-league-card{display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;grid-template-rows:auto auto 1fr auto!important;column-gap:14px!important;align-items:center!important;min-height:0!important;padding:13px 14px!important;text-align:left!important}
+    html body #appShell main #competiciones .nexus-league-emblem{grid-column:1!important;grid-row:1/5!important;width:100px!important;height:120px!important;margin:0!important}
+    html body #appShell main #competiciones .nexus-league-card .eyebrow,html body #appShell main #competiciones .nexus-league-card h2,html body #appShell main #competiciones .nexus-league-card p{text-align:left!important}
+    html body #appShell main #competiciones .nexus-league-card h2{font-size:clamp(14px,4vw,17px)!important;line-height:1.2!important}
+    html body #appShell main #competiciones .nexus-league-card p{font-size:12px!important;line-height:1.4!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:3!important;overflow:hidden!important}
+    html body #appShell main #competiciones .nexus-league-tag{grid-column:2!important;justify-self:start!important;margin:7px 0 0!important}
+   }
+   @media(max-width:380px){
+    html body #appShell main #competiciones .nexus-league-card{grid-template-columns:88px minmax(0,1fr)!important;column-gap:10px!important;padding:11px!important}
+    html body #appShell main #competiciones .nexus-league-emblem{width:86px!important;height:106px!important}
+    html body #appShell main #competiciones .nexus-league-card p{font-size:11px!important}
+   }
+   @media(prefers-reduced-motion:reduce){html body #appShell main #competiciones .nexus-league-emblem img{animation:none!important;transition:none!important;filter:none!important}}
+  `;
+  document.head.appendChild(emblemStyle);
+ }
  if($('nexusLeagueHub'))return;
  const hub=document.createElement('section');hub.id='nexusLeagueHub';hub.className='card';hub.innerHTML=
  '<div class="row"><div><div class="eyebrow">CENTRO DE COMPETICIONES</div><h2>Panel de las ligas oficiales</h2><p class="muted">Cada campeonato conserva su propia temporada, inscripciones, jornadas y clasificación.</p></div><button class="btn" id="nexusLeagueRefresh">Actualizar</button></div>'+
