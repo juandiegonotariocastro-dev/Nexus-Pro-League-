@@ -723,7 +723,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <div class="wide"><label>Gamertag / nombre</label><input id="pName" placeholder="Ej. GR2 Pulseras"></div>
 <div><label>Posición</label><select id="pPos"><option>PO</option><option>DFC</option><option>LI</option><option>LD</option><option>MCD</option><option>MC</option><option>MCO</option><option>MI</option><option>MD</option><option>DC</option></select></div>
 <div><label>Dorsal</label><input id="pNumber" type="number" min="0" max="99" placeholder="13"></div>
-<div><label>Nivel / valoración</label><input id="pRating" type="number" min="1" max="99" placeholder="80"></div>
+
 <div class="wide"><button class="btn primary" onclick="addPlayer()">Agregar jugador</button></div></div></div>
 <div class="card"><h2>Importación rápida</h2><p class="muted">Pega un jugador por línea: <b>Gamertag, posición, dorsal</b>.</p><textarea id="bulk" rows="5" style="width:100%;background:#0b1423;color:white;border:1px solid var(--line);border-radius:8px;padding:10px" placeholder="Jugador1, DC, 9&#10;Jugador2, PO, 13"></textarea><button class="btn" style="margin-top:9px" onclick="bulkAdd()">Importar lista</button></div></div>
 <div class="card"><div class="row"><h2>Base de jugadores</h2><input id="playerSearch" placeholder="Buscar..." style="max-width:220px" oninput="renderPlayers()"></div><div id="playerTable" class="tablewrap"></div></div>
