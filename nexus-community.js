@@ -20,11 +20,11 @@
       const action=session?.role==='dt'&&session.team?'<button class="btn primary small" onclick="nexusCommunityRequestTryout(\''+p.id+'\')">Solicitar prueba</button>':'';
       const availability={trial_only:'Solo pruebas',weekends:'Fines de semana',evenings:'Por las noches',available:'Disponible'}[p.availability]||'Disponible';
       const avatar=safeUrl(player.avatar_url);const photo=avatar?'<img class="npl-scout-avatar" src="'+eh(avatar)+'" alt="Avatar de '+eh(player.gamertag||'jugador')+'" loading="lazy">':'';
-      return card(player.gamertag||'Jugador NEXUS',p.position+' · '+String(p.platform||'').toUpperCase()+' · '+availability,'<div class="npl-scout-player">'+photo+'<p>'+eh(p.bio||'Jugador disponible para ser observado por clubes NEXUS.')+'</p></div><p class="muted">'+eh(p.level_note||'Nivel por confirmar')+' '+team+'</p>',action);
+      return card(player.gamertag||'Jugador NEXUS',p.position+' · '+String(p.platform||'').toUpperCase()+' · '+availability,'<div class="npl-scout-player">'+photo+'<p>'+eh(p.bio||'Jugador disponible para ser observado por clubes NEXUS.')+'</p></div><p class="muted">'+team+'</p>',action);
     }).join('')||'<div class="empty">Todavía no hay perfiles de scouting activos. Los jugadores pueden publicar su ficha desde su cuenta.</div>';
     const form=$('nexusScoutingForm');if(form)form.style.display=state.userId&&['player','dt'].includes(session?.role)?'':'none';
     if(state.ownProfile){
-      $('nexusScoutPosition').value=state.ownProfile.position||'MC';$('nexusScoutPlatform').value=state.ownProfile.platform||'crossplay';$('nexusScoutAvailability').value=state.ownProfile.availability||'available';$('nexusScoutLevel').value=state.ownProfile.level_note||'';$('nexusScoutBio').value=state.ownProfile.bio||'';
+      $('nexusScoutPosition').value=state.ownProfile.position||'MC';$('nexusScoutPlatform').value=state.ownProfile.platform||'crossplay';$('nexusScoutAvailability').value=state.ownProfile.availability||'available';$('nexusScoutBio').value=state.ownProfile.bio||'';
       $('nexusScoutStatus').textContent='Tu ficha está publicada. Puedes actualizarla o pausarla cuando quieras.';
     }else if($('nexusScoutStatus'))$('nexusScoutStatus').textContent='Completa tu ficha para aparecer en el directorio de scouting.';
     const requests=$('nexusScoutRequests');if(requests){
@@ -85,7 +85,7 @@
     try{
       const auth=await supabase.auth.getUser();state.userId=auth.data?.user?.id||null;
       const results=await Promise.all([
-        supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,level_note,bio,status,updated_at,created_at').eq('status','active').order('updated_at',{ascending:false}),
+        supabase.from('scouting_profiles').select('id,profile_id,position,platform,availability,bio,status,updated_at,created_at').eq('status','active').order('updated_at',{ascending:false}),
         supabase.from('competition_media').select('id,competition_id,media_type,provider,title,description,url,scheduled_at,published,created_at').eq('published',true).order('created_at',{ascending:false}).limit(100),
         supabase.from('competition_announcements').select('id,competition_id,title,body,announcement_type,pinned,created_at').eq('published',true).order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(100),
         supabase.from('competitions').select('id,name').order('created_at',{ascending:false}).limit(100),
@@ -104,7 +104,7 @@
   }
   async function saveProfile(){
     if(!state.userId||!['player','dt'].includes(session?.role))return alert('Inicia sesión con tu cuenta de jugador para publicar tu ficha.');
-    const payload={profile_id:state.userId,position:$('nexusScoutPosition').value,platform:$('nexusScoutPlatform').value,availability:$('nexusScoutAvailability').value,level_note:$('nexusScoutLevel').value.trim()||null,bio:$('nexusScoutBio').value.trim()||null,status:'active',updated_at:new Date().toISOString()};
+    const payload={profile_id:state.userId,position:$('nexusScoutPosition').value,platform:$('nexusScoutPlatform').value,availability:$('nexusScoutAvailability').value,bio:$('nexusScoutBio').value.trim()||null,status:'active',updated_at:new Date().toISOString()};
     if(payload.bio&&payload.bio.length>1000)return alert('La descripción no puede superar 1,000 caracteres.');
     const result=await supabase.from('scouting_profiles').upsert(payload,{onConflict:'profile_id'});
     if(result.error)return alert('No se pudo guardar tu ficha: '+result.error.message);
