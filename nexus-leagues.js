@@ -33,7 +33,12 @@ function init(){
   const img=document.createElement('img');
   img.src=data.src;img.alt=data.alt;img.loading='eager';img.decoding='async';
   img.width=160;img.height=188;
-  img.style.cssText='display:block;width:100%;height:100%;max-width:180px;max-height:190px;object-fit:contain;margin:auto;filter:drop-shadow(0 8px 14px #0009)';
+  img.style.cssText='display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;margin:auto;filter:drop-shadow(0 8px 14px #0009)';
+  // Apply motion to the real crest node, not only its wrapper; respect reduced-motion.
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   img.style.setProperty('animation','nplLeagueCrestFloat 5.2s ease-in-out infinite,nplLeagueCrestGlow 4.2s ease-in-out infinite','important');
+   img.style.setProperty('will-change','transform,filter','important');
+  }
   emblem.replaceChildren(img);
  });
  if($('nexusLeagueHub'))return;
