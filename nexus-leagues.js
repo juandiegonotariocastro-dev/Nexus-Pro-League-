@@ -46,6 +46,7 @@ function init(){
  if(!emblemStyle){
   emblemStyle=document.createElement('style');emblemStyle.id='nexus-league-emblem-responsive-css';
   emblemStyle.textContent=`
+   html body #appShell main #competiciones .nexus-league-card{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
    html body #appShell main #competiciones .nexus-league-emblem{width:clamp(118px,12vw,154px)!important;height:clamp(138px,14vw,180px)!important;margin:0 auto 18px!important}
    html body #appShell main #competiciones .nexus-league-emblem img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
    @media(max-width:700px){
