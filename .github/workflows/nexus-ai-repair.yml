@@ -1,6 +1,8 @@
 name: NEXUS AI repair proposal engine
 
 on:
+  push:
+    branches: [fix/nexus-ai-repair-workflow-execution]
   workflow_run:
     workflows:
       - "NEXUS validation"
@@ -29,6 +31,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  workflow-structure-smoke-test:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm GitHub parsed and scheduled this workflow
+        run: |
+          test -f .github/workflows/nexus-ai-repair.yml
+          echo "NEXUS AI repair workflow parsed and started successfully."
+
   propose-safe-repair:
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main') || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
