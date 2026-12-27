@@ -9,7 +9,7 @@ const creds = role => ({
 
 async function prepareQa(page) {
   if (!qaUrl || !qaKey) throw new Error('Falta la configuración del proyecto QA.');
-  await page.route('**/nexus-app.js', async route => {
+  await page.route('**/nexus-app.js*', async route => {
     const response = await route.fetch();
     const source = (await response.text())
       .replace('https://phokjrbkdtmkpwqxrjte.supabase.co', qaUrl)
@@ -21,6 +21,7 @@ async function prepareQa(page) {
 async function openApp(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+  await expect.poll(() => page.evaluate(() => window.nexusSupabase.supabaseUrl)).toBe(qaUrl);
 }
 
 async function login(page, role) {
@@ -121,7 +122,7 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await page.locator('#accessType').selectOption('admin');
     await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
-    await expect(page.locator('#nexusVerifyAdminEmail')).toHaveCount(0);
+    await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
     await expect(page.locator('#nexusPasswordLoginButton')).toBeHidden();
   });
 
