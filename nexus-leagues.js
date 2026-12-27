@@ -20,6 +20,22 @@ const statusLabel=s=>({registration:'Altas exclusivas de administración',active
 const notice=(id,msg,bad=false)=>{const e=$(id);if(e){e.textContent=msg;e.classList.toggle('nexus-module-error',bad);}};
 function init(){
  const root=$('competiciones');if(!root||typeof supabase==='undefined')return;
+ // Sustituir los SVG genéricos de las tarjetas por los escudos oficiales.
+ const leagueEmblems={
+  liga_mexicana_nexus:{src:'./nexus-liga-mexicana.svg',alt:'Escudo Liga Mexicana Nexus: águila, corona y colores nacionales'},
+  nexus_premier_league:{src:'./nexus-premier-league.svg',alt:'Escudo Nexus Premier League: león coronado púrpura y oro'},
+  nexus_mundial:{src:'./nexus-mundial.svg',alt:'Escudo Nexus Mundial: globo terráqueo azul y plata'}
+ };
+ document.querySelectorAll('[data-nexus-league-card]').forEach(card=>{
+  const emblem=card.querySelector('.nexus-league-emblem');
+  const data=leagueEmblems[card.dataset.nexusLeagueCard];
+  if(!emblem||!data)return;
+  const img=document.createElement('img');
+  img.src=data.src;img.alt=data.alt;img.loading='eager';img.decoding='async';
+  img.width=160;img.height=188;
+  img.style.cssText='display:block;width:100%;height:100%;max-width:180px;max-height:190px;object-fit:contain;margin:auto;filter:drop-shadow(0 8px 14px #0009)';
+  emblem.replaceChildren(img);
+ });
  if($('nexusLeagueHub'))return;
  const hub=document.createElement('section');hub.id='nexusLeagueHub';hub.className='card';hub.innerHTML=
  '<div class="row"><div><div class="eyebrow">CENTRO DE COMPETICIONES</div><h2>Panel de las ligas oficiales</h2><p class="muted">Cada campeonato conserva su propia temporada, inscripciones, jornadas y clasificación.</p></div><button class="btn" id="nexusLeagueRefresh">Actualizar</button></div>'+
