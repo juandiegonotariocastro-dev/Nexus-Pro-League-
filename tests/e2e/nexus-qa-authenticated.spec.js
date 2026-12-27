@@ -9,7 +9,7 @@ const creds = role => ({
 
 async function prepareQa(page) {
   if (!qaUrl || !qaKey) throw new Error('Falta la configuración del proyecto QA.');
-  await page.route('**/nexus-app.js', async route => {
+  await page.route('**/nexus-app.js*', async route => {
     const response = await route.fetch();
     const source = (await response.text())
       .replace('https://phokjrbkdtmkpwqxrjte.supabase.co', qaUrl)
@@ -21,6 +21,7 @@ async function prepareQa(page) {
 async function openApp(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+  await expect.poll(() => page.evaluate(() => window.nexusSupabase.supabaseUrl)).toBe(qaUrl);
 }
 
 async function ensureQaAccountMetadata(page, credentialRole) {
