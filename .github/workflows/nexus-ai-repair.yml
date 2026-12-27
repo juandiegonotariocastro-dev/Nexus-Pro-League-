@@ -41,6 +41,16 @@ jobs:
         run: |
           test -f .github/workflows/nexus-ai-repair.yml
           echo "NEXUS AI repair workflow parsed and started successfully."
+      - name: Check OpenAI key availability without exposing its value
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          if [ -n "${OPENAI_API_KEY:-}" ]; then
+            echo "OPENAI_API_KEY is configured."
+          else
+            echo "::warning::OPENAI_API_KEY is not configured; AI proposals will remain disabled."
+          fi
 
   propose-safe-repair:
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main') || github.event_name == 'workflow_dispatch' }}
