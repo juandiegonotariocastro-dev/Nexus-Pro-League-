@@ -7,6 +7,8 @@ on:
   workflow_run:
     workflows:
       - "NEXUS validation"
+      - "NEXUS Cloudflare Pages deploy"
+      - "NEXUS security code scanning"
       - "NEXUS production browser health"
       - "NEXUS uptime monitor and incident alerts"
       - "NEXUS authenticated QA browser tests"
