@@ -167,6 +167,72 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#nexusMediaPublisher')).toBeHidden();
   });
 
+  test('home content starts below the mobile header without a blank vertical gap', async ({ page }) => {
+    for (const width of [360, 390, 420]) {
+      await page.setViewportSize({ width, height: 844 });
+      const geometry = await page.evaluate(() => {
+        const header = document.querySelector('#appShell > header');
+        const hero = document.querySelector('#inicio .npl-hero');
+        const intro = document.querySelector('#inicio .home-intro');
+        const firstContent = document.querySelector('#inicio .module-cards, #inicio .tournament-heading, #inicio .tournament-grid');
+        const box = element => {
+          const rect = element.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom, height: rect.height };
+        };
+        return { header: box(header), hero: box(hero), intro: box(intro), firstContent: firstContent ? box(firstContent) : null };
+      });
+      expect(geometry.hero.height).toBeGreaterThan(40);
+      expect(geometry.hero.top - geometry.header.bottom).toBeGreaterThanOrEqual(0);
+      expect(geometry.hero.top - geometry.header.bottom).toBeLessThan(36);
+      expect(geometry.intro.top - geometry.hero.bottom).toBeLessThan(36);
+      expect(geometry.firstContent).not.toBeNull();
+      expect(geometry.firstContent.top - geometry.intro.bottom).toBeLessThan(48);
+    }
+  });
+
+  test('official league crests load, animate and stay legible on mobile', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(() => page.locator('link[href*="nexus-motion.css"]').getAttribute('href')).toContain('v=3');
+    await expect.poll(() => page.locator('script[src*="nexus-leagues.js"]').getAttribute('src')).toContain('v=4');
+    await page.evaluate(() => show('competiciones'));
+    const emblems = page.locator('#competiciones [data-nexus-league-card] .nexus-league-emblem img');
+    await expect(emblems).toHaveCount(3);
+    await expect.poll(() => emblems.evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0))).toBe(true);
+    await expect(page.locator('#nexus-league-emblem-responsive-css')).toHaveCount(1);
+
+    const desktopMotion = await emblems.first().evaluate(img => ({
+      animationName: getComputedStyle(img).animationName,
+      width: img.getBoundingClientRect().width,
+      height: img.getBoundingClientRect().height,
+    }));
+    expect(desktopMotion.animationName).toContain('nplLeagueCrestFloat');
+    expect(desktopMotion.width).toBeGreaterThan(100);
+    expect(desktopMotion.height).toBeGreaterThan(120);
+
+    for (const width of [360, 390, 420]) {
+      await page.setViewportSize({ width, height: 844 });
+      const mobile = await page.locator('#competiciones [data-nexus-league-card]').first().evaluate(card => {
+        const emblem = card.querySelector('.nexus-league-emblem');
+        const image = emblem.querySelector('img');
+        const style = getComputedStyle(card);
+        const rect = emblem.getBoundingClientRect();
+        return {
+          display: style.display,
+          columns: style.gridTemplateColumns,
+          emblemWidth: rect.width,
+          emblemHeight: rect.height,
+          animationName: getComputedStyle(image).animationName,
+          horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      expect(mobile.display).toBe('grid');
+      expect(mobile.emblemWidth).toBeGreaterThanOrEqual(80);
+      expect(mobile.emblemHeight).toBeGreaterThanOrEqual(100);
+      expect(mobile.animationName).toContain('nplLeagueCrestFloat');
+      expect(mobile.horizontalOverflow).toBe(false);
+    }
+  });
+
   test('league participants see top-three standings, scorers, assists and MVPs', async ({ page }) => {
     const competitionId = '10000000-0000-4000-8000-000000000001';
     const seasonId = '20000000-0000-4000-8000-000000000001';
@@ -354,7 +420,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   for (const width of [360, 390, 420, 768, 1024, 1440]) {
     test(`has no horizontal overflow at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await expect(page.locator('#nexusNavToggle')).toBeVisible();
       await expect(page.locator('#nexusHeaderLogin')).toBeVisible();
       await expect(page.locator('#nexusHeaderCreateAccount')).toBeVisible();

@@ -38,17 +38,20 @@ jobs:
           ! grep -q 'cdn.jsdelivr.net/npm/@supabase/supabase-js' index.html
           python3 - <<'PY'
           from pathlib import Path
+          import re
           html = Path('index.html').read_text()
           script = '<script defer src="./vendor/supabase.js"></script>'
           pos = html.index(script)
+          app_script = re.search(r'<script defer src="./nexus-app.js(?:\\?[^"]*)?"></script>', html)
           assert pos > html.rfind('</style>', 0, pos), 'Supabase script must be outside CSS style blocks'
-          assert html.index(script) < html.index('<script defer src="./nexus-app.js"></script>'), 'Supabase must load before app scripts'
+          assert app_script is not None, 'NEXUS app script must be present (cache-busting query is allowed)'
+          assert pos < app_script.start(), 'Supabase must load before app scripts'
           PY
       - name: Verify player profile persistence and single league script load
         run: |
           grep -q "async function savePlayerProfile" nexus-app.js
           grep -q "window.nexusSupabase.from('profiles').update" nexus-app.js
-          test "$(grep -o 'src="./nexus-leagues.js"' index.html | wc -l)" -eq 1
+          test "$(grep -oE 'src="./nexus-leagues.js(\\?[^"]*)?"' index.html | wc -l)" -eq 1
           ! grep -q "nexusLeagueScript.src" nexus-modules.js
           grep -q "'womens-world-cup'" nexus-app.js
           grep -q "window.NEXUS_EVENT_CALENDAR" nexus-modules.js
