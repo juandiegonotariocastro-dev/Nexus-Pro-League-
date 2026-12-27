@@ -322,13 +322,19 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   test('mobile navigation keeps the selected view below the header', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.evaluate(() => {
-      window.eval("session = { role: 'visitor' }; window.scrollTo(0, 500); show('competiciones')");
+    await expect.poll(() => page.evaluate(() => typeof window.show)).toBe('function');
+    const navigated = await page.evaluate(() => {
+      window.eval("session = { role: 'admin' }");
+      window.scrollTo(0, 500);
+      return show('competiciones');
     });
+    expect(navigated).toBe(true);
+    await expect(page.locator('#competiciones')).toHaveClass(/active/);
     const layout = await page.evaluate(() => {
       const header = document.querySelector('#appShell > header');
       const main = document.querySelector('#appShell main');
-      const active = main.querySelector('.view.active');
+      const active = document.querySelector('.view.active');
+      if (!header || !main || !active) throw new Error('No se encontró el encabezado, el contenido principal o la vista activa.');
       return {
         headerPosition: getComputedStyle(header).position,
         headerBottom: header.getBoundingClientRect().bottom,
