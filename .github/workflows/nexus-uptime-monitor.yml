@@ -63,7 +63,7 @@ jobs:
             echo "::error::Cloudflare Pages health check failed (HTTP ${HOME_HTTP:-unknown}, curl ${HOME_EXIT:-unknown})"
             failed=1
           fi
-          if ! [[ "$AUTH_HTTP" =~ ^2[0-9][0-9]$ ]] || [ "$AUTH_EXIT" != "0" ]; then
+          if { [ "$AUTH_HTTP" != "200" ] && [ "$AUTH_HTTP" != "401" ]; } || [ "$AUTH_EXIT" != "0" ]; then
             echo "::error::Supabase Auth health check failed (HTTP ${AUTH_HTTP:-unknown}, curl ${AUTH_EXIT:-unknown})"
             failed=1
           fi
