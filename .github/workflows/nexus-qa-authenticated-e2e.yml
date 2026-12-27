@@ -1,6 +1,8 @@
 name: NEXUS authenticated QA browser tests
 
 on:
+  push:
+    branches: [fix/qa-auth-onboarding-e2e]
   workflow_dispatch:
 
 permissions:
