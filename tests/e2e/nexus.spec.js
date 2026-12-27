@@ -197,6 +197,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     const emblems = page.locator('#competiciones [data-nexus-league-card] .nexus-league-emblem img');
     await expect(emblems).toHaveCount(3);
     await expect.poll(() => emblems.evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0))).toBe(true);
+    await expect(page.locator('#nexus-league-emblem-responsive-css')).toHaveCount(1);
 
     const desktopMotion = await emblems.first().evaluate(img => ({
       animationName: getComputedStyle(img).animationName,
