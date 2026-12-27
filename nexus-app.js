@@ -224,62 +224,56 @@ function toggleDTRegister(){
   $('loginFields').style.display=$('dtRegisterFields').style.display==='none'?'':'none';
 }
 async function requestDT(){const gamertag=$('dtRequestName').value.trim(),email=$('dtRequestEmail').value.trim(),password=$('dtRequestPass').value,teamId=$('dtRequestTeam').value;if(!gamertag||!email||!password||!teamId)return alert('Completa gamertag, correo, contraseña y equipo.');try{const auth=await window.nexusSupabase.auth.signInWithPassword({email,password});if(auth.error||!auth.data.user)return alert('No se pudo validar tu cuenta de jugador: '+(auth.error?.message||''));const profile=await window.nexusSupabase.from('profiles').select('id,gamertag,role').eq('id',auth.data.user.id).single();if(profile.error)throw profile.error;if(profile.data.gamertag.toLowerCase()!==gamertag.toLowerCase())throw new Error('El gamertag no coincide con tu perfil.');const existing=await window.nexusSupabase.from('coach_applications').select('id,status').eq('profile_id',profile.data.id).eq('status','pending').maybeSingle();if(existing.error)throw existing.error;if(existing.data)throw new Error('Ya tienes una solicitud pendiente.');const saved=await window.nexusSupabase.from('coach_applications').insert({profile_id:profile.data.id,team_id:teamId,requested_membership_role:'head_coach',status:'pending'});if(saved.error)throw saved.error;await window.nexusSupabase.auth.signOut();$('dtRequestPass').value='';alert('Solicitud enviada a NEXUS. Quedará pendiente hasta que administración la apruebe.');}catch(err){console.error('NEXUS DT request:',err);alert('No se pudo enviar la solicitud: '+(err.message||err));}}
+let nexusRoleLoginInFlight=false;
 async function loginByRole(){
+  if(nexusRoleLoginInFlight)return;
   const type=$('accessType').value,user=$('accessUser').value.trim(),pass=$('accessPass').value;
   if(!user||!pass)return alert('Completa usuario y contraseña.');
-  if(type==='admin'){
+  const button=$('nexusPasswordLoginButton'),originalLabel=button?.textContent||'Iniciar sesión';
+  nexusRoleLoginInFlight=true;
+  if(button){button.disabled=true;button.textContent='Verificando acceso…';button.setAttribute('aria-busy','true');}
+  try{
     const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
-    if(error||!data.user)return alert('No se pudo iniciar sesión. Revisa el correo y la contraseña de administrador.');
-    const {data:profile,error:profileError}=await window.nexusSupabase.from('profiles').select('role').eq('id',data.user.id).single();
-    if(profileError||profile?.role!=='admin'){await window.nexusSupabase.auth.signOut();return alert('Esta cuenta no tiene permisos de administrador.');}
-    session={role:'admin',user:data.user.email};
-    $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
-    $('accessPass').value='';applyPermissions();
-    await nexusLoadAdminData();show('competiciones');
-    return;
-  }
-  if(type==='dt'){
-    const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
-    if(error||!data.user)return alert('Correo o contraseña incorrectos.');
-    const profile=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).single();
-    if(profile.error||!profile.data){await window.nexusSupabase.auth.signOut();return alert('No se encontró tu perfil de jugador.');}
-    const membership=await window.nexusSupabase.from('team_members').select('team_id,membership_role').eq('profile_id',data.user.id).in('membership_role',['head_coach','co_coach']).limit(1).maybeSingle();
-    if(membership.error||!membership.data){await window.nexusSupabase.auth.signOut();return alert('No tienes un equipo asignado como DT.');}
-    const player=nexusMapPlayer(profile.data);await nexusSyncPlayerMembership(profile.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);session={role:'dt',user:profile.data.gamertag,team:membership.data.team_id};playerSessionId=player.id;await nexusLoadPublicData();await nexusLoadMyTeamData();enterApp('miEquipo');return;
-  }
-  const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email:user,password:pass});
-  if(error||!data.user)return alert('Correo o contraseña incorrectos.');
-  let profileResult=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
-  if(profileResult.error)return alert('No se pudo consultar el perfil: '+profileResult.error.message);
-  if(!profileResult.data){
-    const meta=data.user.user_metadata||{};
-    if(!meta.gamertag){
-      await window.nexusSupabase.auth.signOut();
-      return alert('Esta cuenta todavía no tiene datos de registro de jugador. Vuelve a crear tu cuenta desde “Crear cuenta” o contacta con administración.');
+    if(error)throw error;
+    if(!data?.user)throw new Error('No se recibió una sesión válida.');
+    if(type==='admin'){
+      const {data:profile,error:profileError}=await window.nexusSupabase.from('profiles').select('role').eq('id',data.user.id).single();
+      if(profileError)throw profileError;
+      if(profile?.role!=='admin'){await window.nexusSupabase.auth.signOut();throw new Error('Esta cuenta no tiene permisos de administrador.');}
+      session={role:'admin',user:data.user.email};$('accessPass').value='';
+      enterApp('competiciones');void nexusLoadAdminData();return;
     }
-    const created=await window.nexusSupabase.from('profiles').insert({
-      id:data.user.id,
-      gamertag:String(meta.gamertag).trim(),
-      ea_id:meta.ea_id||null,
-      primary_position:meta.primary_position||null,
-      secondary_position:meta.secondary_position||null,
-      jersey_number:meta.jersey_number??null,
-      role:'player',
-      coach_approved:false
-    }).select('*').single();
-    if(created.error){
-      // Si otro inicio de sesión creó el perfil al mismo tiempo, recupera ese registro.
-      const retry=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
-      if(retry.error||!retry.data)return alert('Tu cuenta está autenticada, pero no se pudo completar el perfil: '+(created.error.message||'Error desconocido')+'. Inténtalo de nuevo o contacta con administración.');
-      profileResult={data:retry.data,error:null};
-    }else profileResult={data:created.data,error:null};
+    const {data:profile,error:profileError}=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
+    if(profileError)throw profileError;
+    if(!profile){
+      await window.nexusSupabase.auth.signOut();
+      throw new Error('No se encontró tu perfil. Comprueba que la cuenta se haya registrado desde NEXUS.');
+    }
+    const player=nexusMapPlayer(profile);
+    await nexusSyncPlayerMembership(profile.id,player);
+    db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
+    playerSessionId=player.id;
+    if(type==='dt'){
+      const membership=await window.nexusSupabase.from('team_members').select('team_id,membership_role').eq('profile_id',data.user.id).in('membership_role',['head_coach','co_coach']).limit(1).maybeSingle();
+      if(membership.error)throw membership.error;
+      if(!membership.data){await window.nexusSupabase.auth.signOut();throw new Error('No tienes un equipo asignado como DT.');}
+      session={role:'dt',user:profile.gamertag,team:membership.data.team_id};
+      enterApp('miEquipo');void Promise.all([nexusLoadPublicData(),nexusLoadMyTeamData()]).catch(err=>console.warn('NEXUS DT data load:',err));
+      return;
+    }
+    if(profile.role!=='player'&&profile.role!=='coach'){
+      await window.nexusSupabase.auth.signOut();throw new Error('Esta cuenta no está registrada como jugador.');
+    }
+    session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+    $('accessPass').value='';enterApp(player.isHeadCoach?'miEquipo':'inicio');renderPlayerProfile();
+    if(player.isHeadCoach)void Promise.all([nexusLoadPublicData(),nexusLoadMyTeamData()]).catch(err=>console.warn('NEXUS team data load:',err));
+  }catch(err){
+    console.error('NEXUS role login:',err);
+    alert('No se pudo iniciar sesión: '+(err?.message||'Error inesperado. Inténtalo de nuevo.'));
+  }finally{
+    nexusRoleLoginInFlight=false;
+    if(button){button.disabled=false;button.textContent=originalLabel;button.removeAttribute('aria-busy');}
   }
-  if(profileResult.data.role!=='player'){
-    await window.nexusSupabase.auth.signOut();
-    return alert('Esta cuenta no está registrada con el rol de jugador. Usa el acceso correspondiente o contacta con administración.');
-  }
-    const player=nexusMapPlayer(profileResult.data);await nexusSyncPlayerMembership(profileResult.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
-  playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};if(player.isHeadCoach){await nexusLoadPublicData();await nexusLoadMyTeamData();}enterApp('inicio');renderPlayerProfile();
 }
 function enterApp(view){
   $('loginGate').style.display='none';$('appShell').classList.remove('hidden');
@@ -904,20 +898,47 @@ async function registerPlayerAccount(){
     if(button){button.disabled=false;button.textContent=originalLabel;}
   }
 }
+let nexusPlayerLoginInFlight=false;
 async function loginPlayerAccount(){
+  if(nexusPlayerLoginInFlight)return;
   const email=$('playerLoginName').value.trim(),pass=$('playerLoginPass').value;
   if(!email||!pass)return alert('Escribe tu correo y contraseña.');
-  const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email,password:pass});
-  if(error||!data.user)return alert('Correo o contraseña incorrectos: '+(error?.message||''));
-  let result=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
-  if(result.error)return alert('No se pudo consultar tu perfil: '+result.error.message);
-  if(!result.data){
-    const meta=data.user.user_metadata||{};
-    if(!meta.gamertag)return alert('Tu cuenta no tiene un gamertag registrado. Contacta con administración.');
-    result=await window.nexusSupabase.from('profiles').insert({id:data.user.id,gamertag:meta.gamertag,ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,role:'player',coach_approved:false}).select('*').single();
-    if(result.error)return alert('No se pudo completar tu perfil: '+result.error.message);
+  const button=document.querySelector('#playerLoginScreen button.auth-submit');
+  const originalLabel=button?.textContent||'Iniciar sesión';
+  nexusPlayerLoginInFlight=true;
+  if(button){button.disabled=true;button.textContent='Verificando acceso…';button.setAttribute('aria-busy','true');}
+  try{
+    const {data,error}=await window.nexusSupabase.auth.signInWithPassword({email,password:pass});
+    if(error)throw error;
+    if(!data?.user)throw new Error('Supabase no devolvió una sesión válida.');
+    let result=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
+    if(result.error)throw new Error('No se pudo consultar tu perfil: '+result.error.message);
+    if(!result.data){
+      const meta=data.user.user_metadata||{};
+      if(!meta.gamertag)throw new Error('Tu cuenta no tiene un gamertag asociado. Contacta con administración para recuperar tu perfil.');
+      result=await window.nexusSupabase.from('profiles').insert({id:data.user.id,gamertag:String(meta.gamertag).trim(),ea_id:meta.ea_id||null,primary_position:meta.primary_position||null,secondary_position:meta.secondary_position||null,jersey_number:meta.jersey_number??null,role:'player',coach_approved:false}).select('*').single();
+      if(result.error)throw new Error('La cuenta se autenticó, pero no se pudo completar el perfil: '+result.error.message);
+    }
+    if(!['player','coach'].includes(result.data.role)){
+      await window.nexusSupabase.auth.signOut();
+      throw new Error('Esta cuenta no tiene un perfil de jugador. Usa el acceso correspondiente.');
+    }
+    const player=nexusMapPlayer(result.data);
+    await nexusSyncPlayerMembership(result.data.id,player);
+    db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
+    playerSessionId=player.id;
+    session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
+    $('playerLoginPass').value='';
+    enterApp(player.isHeadCoach?'miEquipo':'inicio');
+    renderPlayerProfile();
+    if(player.isHeadCoach)void nexusLoadMyTeamData().catch(err=>console.warn('NEXUS team panel load:',err));
+  }catch(err){
+    console.error('NEXUS player login:',err);
+    alert('No se pudo iniciar sesión: '+(err?.message||'Error inesperado. Inténtalo de nuevo.'));
+  }finally{
+    nexusPlayerLoginInFlight=false;
+    if(button){button.disabled=false;button.textContent=originalLabel;button.removeAttribute('aria-busy');}
   }
-    const player=nexusMapPlayer(result.data);await nexusSyncPlayerMembership(result.data.id,player);db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);playerSessionId=player.id;session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};$('playerLoginPass').value='';if(player.isHeadCoach)await nexusLoadMyTeamData();enterApp('inicio');renderPlayerProfile();
 }
 
 let nexusViewedPlayerId=null;
