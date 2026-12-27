@@ -193,6 +193,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   test('official league crests load, animate and stay legible on mobile', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect.poll(() => page.locator('link[href*="nexus-motion.css"]').getAttribute('href')).toContain('v=3');
+    await expect.poll(() => page.locator('script[src*="nexus-leagues.js"]').getAttribute('src')).toContain('v=3');
     await page.evaluate(() => show('competiciones'));
     const emblems = page.locator('#competiciones [data-nexus-league-card] .nexus-league-emblem img');
     await expect(emblems).toHaveCount(3);
