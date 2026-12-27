@@ -224,6 +224,13 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
           horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
         };
       });
+      console.log('NEXUS_MOBILE_LEAGUE_LAYOUT', width, JSON.stringify({
+        measured: mobile,
+        innerWidth: await page.evaluate(() => window.innerWidth),
+        media700: await page.evaluate(() => matchMedia('(max-width:700px)').matches),
+        styleInjected: await page.locator('#nexus-league-emblem-responsive-css').count(),
+        selectorMatches: await page.locator('#appShell main #competiciones .nexus-league-card').count()
+      }));
       expect(mobile.display).toBe('grid');
       expect(mobile.emblemWidth).toBeGreaterThanOrEqual(80);
       expect(mobile.emblemHeight).toBeGreaterThanOrEqual(100);
