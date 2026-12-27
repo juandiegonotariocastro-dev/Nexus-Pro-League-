@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, fix/nexus-event-driven-repair]
   schedule:
     - cron: "7 */4 * * *"
   workflow_dispatch:
