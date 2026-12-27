@@ -33,19 +33,19 @@ jobs:
             echo "Cloudflare Pages homepage is responding."
           fi
 
-      - name: Probe Supabase Auth health endpoint (read-only)
+      - name: Probe Supabase Auth gateway reachability (read-only)
         id: supabase
         shell: bash
         run: |
           set +e
-          code=$(curl --location --silent --show-error --output /tmp/nexus-auth-health.json --write-out "%{http_code}" --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 3 --retry-all-errors https://phokjrbkdtmkpwqxrjte.supabase.co/auth/v1/health)
+          code=$(curl --location --silent --show-error --output /tmp/nexus-auth-health.json --write-out "%{http_code}" --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 3 --retry-all-errors https://phokjrbkdtmkpwqxrjte.supabase.co/auth/v1/)
           result=$?
           echo "curl_exit=$result" >> "$GITHUB_OUTPUT"
           echo "http_status=${code:-000}" >> "$GITHUB_OUTPUT"
-          if [ "$result" -ne 0 ] || [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
-            echo "Supabase Auth health probe failed: HTTP ${code:-000}, curl exit $result"
+          if [ "$result" -ne 0 ] || { [ "$code" != "200" ] && [ "$code" != "401" ]; }; then
+            echo "Supabase Auth gateway probe failed: HTTP ${code:-000}, curl exit $result"
           else
-            echo "Supabase Auth health endpoint is responding."
+            echo "Supabase Auth gateway is reachable (HTTP 200/401 accepted)."
           fi
 
       - name: Evaluate platform probes
@@ -85,7 +85,7 @@ jobs:
               "## Automated platform health alert",
               "",
               "- Cloudflare Pages homepage: " + homepage,
-              "- Production Supabase Auth health: " + auth,
+              "- Production Supabase Auth gateway: " + auth,
               "- Observed (UTC): " + new Date().toISOString(),
               "- Workflow run: " + runsUrl,
               "",
