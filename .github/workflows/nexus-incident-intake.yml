@@ -1,0 +1,105 @@
+name: NEXUS autonomous incident intake
+
+on:
+  workflow_run:
+    workflows:
+      - "NEXUS validation"
+      - "NEXUS Cloudflare Pages deploy"
+      - "NEXUS security code scanning"
+      - "NEXUS production browser health"
+      - "NEXUS uptime monitor and incident alerts"
+      - "NEXUS authenticated QA browser tests"
+      - "NEXUS autonomous specialist team"
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: nexus-incident-intake
+  cancel-in-progress: false
+
+jobs:
+  register-incidents:
+    if: >-
+      ${{ github.event_name != 'workflow_run' ||
+          (github.event.workflow_run.conclusion == 'failure' &&
+           github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find recent failed production workflows
+        id: failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
+          FAILED_RUN_NAME: ${{ github.event.workflow_run.name }}
+          FAILED_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          FAILED_RUN_CREATED: ${{ github.event.workflow_run.created_at }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            jq -n --arg id "$FAILED_RUN_ID" --arg name "$FAILED_RUN_NAME" --arg url "$FAILED_RUN_URL" --arg created "$FAILED_RUN_CREATED" '[{id:($id|tonumber),name:$name,url:$url,created_at:$created}]' > /tmp/nexus-failures.json
+          else
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" > /tmp/nexus-runs.json
+            cutoff="$(date -u -d '24 hours ago' +%s)"
+            jq --argjson cutoff "$cutoff" --arg own "NEXUS autonomous incident intake" '
+              [.workflow_runs[]
+               | select(.status == "completed" and .conclusion == "failure")
+               | select(.name != $own)
+               | select(.head_branch == "main")
+               | select((.created_at | fromdateiso8601) >= $cutoff)
+               | {id, name, html_url, created_at}]
+            ' /tmp/nexus-runs.json > /tmp/nexus-failures.json
+          fi
+          echo "count=$(jq 'length' /tmp/nexus-failures.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Open one deduplicated incident per failed run
+        if: steps.failures.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r item; do
+            run_id="$(jq -r '.id' <<< "$item")"
+            run_name="$(jq -r '.name' <<< "$item")"
+            run_url="$(jq -r '.html_url // .url' <<< "$item")"
+            created="$(jq -r '.created_at' <<< "$item")"
+            title="[NEXUS incident] $run_name (run-$run_id)"
+            existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "run-$run_id in:title" --json number --jq '.[0].number // empty')"
+            if [ -n "$existing" ]; then
+              echo "Incident already tracked in issue #$existing for run $run_id."
+              continue
+            fi
+            body="$(mktemp)"
+            cat > "$body" <<EOF
+          ## Automated incident record
+
+          A monitored NEXUS production workflow failed.
+
+          - **Workflow:** $run_name
+          - **Run ID:** $run_id
+          - **Created:** $created
+          - **Evidence:** $run_url
+
+          ### Required response
+          1. Inspect the failed job logs and identify the root cause.
+          2. Propose the smallest safe correction on an isolated branch.
+          3. Run static, browser, regression, and security checks relevant to the change.
+          4. Attach evidence and a pull request when a safe fix is available.
+          5. Verify production health after an authorized deployment.
+
+          **Safety boundary:** this intake workflow does not modify application code, production data, authentication, OAuth, RLS, roles, permissions, secrets, or infrastructure. It does not merge or deploy.
+          EOF
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"
+            rm -f "$body"
+          done < <(jq -c '.[]' /tmp/nexus-failures.json)
