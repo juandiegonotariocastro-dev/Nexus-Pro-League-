@@ -22,9 +22,9 @@ function init(){
  const root=$('competiciones');if(!root||typeof supabase==='undefined')return;
  // Sustituir los SVG genéricos de las tarjetas por los escudos oficiales.
  const leagueEmblems={
-  liga_mexicana_nexus:{src:'./nexus-liga-mexicana.svg?v=2',alt:'Escudo Liga Mexicana Nexus: águila, corona y colores nacionales'},
-  nexus_premier_league:{src:'./nexus-premier-league.svg?v=2',alt:'Escudo Nexus Premier League: león coronado púrpura y oro'},
-  nexus_mundial:{src:'./nexus-mundial.svg?v=2',alt:'Escudo Nexus Mundial: globo terráqueo azul y plata'}
+  liga_mexicana_nexus:{src:'./nexus-liga-mexicana.svg?v=3',alt:'Escudo Liga Mexicana Nexus: águila, corona y colores nacionales'},
+  nexus_premier_league:{src:'./nexus-premier-league.svg?v=3',alt:'Escudo Nexus Premier League: león coronado púrpura y oro'},
+  nexus_mundial:{src:'./nexus-mundial.svg?v=3',alt:'Escudo Nexus Mundial: globo terráqueo azul y plata'}
  };
  document.querySelectorAll('[data-nexus-league-card]').forEach(card=>{
   const emblem=card.querySelector('.nexus-league-emblem');
