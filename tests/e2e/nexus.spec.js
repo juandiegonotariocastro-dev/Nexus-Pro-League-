@@ -167,6 +167,29 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#nexusMediaPublisher')).toBeHidden();
   });
 
+  test('home content starts below the mobile header without a blank vertical gap', async ({ page }) => {
+    for (const width of [360, 390, 420]) {
+      await page.setViewportSize({ width, height: 844 });
+      const geometry = await page.evaluate(() => {
+        const header = document.querySelector('#appShell > header');
+        const hero = document.querySelector('#inicio .npl-hero');
+        const intro = document.querySelector('#inicio .home-intro');
+        const firstContent = document.querySelector('#inicio .module-cards, #inicio .tournament-heading, #inicio .tournament-grid');
+        const box = element => {
+          const rect = element.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom, height: rect.height };
+        };
+        return { header: box(header), hero: box(hero), intro: box(intro), firstContent: firstContent ? box(firstContent) : null };
+      });
+      expect(geometry.hero.height).toBeGreaterThan(40);
+      expect(geometry.hero.top - geometry.header.bottom).toBeGreaterThanOrEqual(0);
+      expect(geometry.hero.top - geometry.header.bottom).toBeLessThan(36);
+      expect(geometry.intro.top - geometry.hero.bottom).toBeLessThan(36);
+      expect(geometry.firstContent).not.toBeNull();
+      expect(geometry.firstContent.top - geometry.intro.bottom).toBeLessThan(48);
+    }
+  });
+
   test('official league crests load, animate and stay legible on mobile', async ({ page }) => {
     await page.evaluate(() => show('competiciones'));
     const emblems = page.locator('#competiciones [data-nexus-league-card] .nexus-league-emblem img');
