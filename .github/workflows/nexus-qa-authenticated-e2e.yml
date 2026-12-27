@@ -3,6 +3,11 @@ name: NEXUS authenticated QA browser tests
 on:
   push:
     branches: [fix/qa-auth-onboarding-e2e]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/e2e/nexus-qa-authenticated.spec.js'
+      - '.github/workflows/nexus-qa-authenticated-e2e.yml'
   workflow_dispatch:
 
 permissions:
