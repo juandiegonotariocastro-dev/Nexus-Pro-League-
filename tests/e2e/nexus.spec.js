@@ -416,7 +416,16 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   for (const width of [360, 390, 420, 768, 1024, 1440]) {
     test(`has no horizontal overflow at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      offenders: [...document.querySelectorAll('body *')].map(el => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return { tag: el.tagName, id: el.id, className: String(el.className || '').slice(0,100), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), position: s.position, overflowX: s.overflowX };
+      }).filter(x => x.width > 0 && (x.right > innerWidth + 1 || x.left < -1)).sort((a,b) => b.right-a.right).slice(0,12)
+    }));
+    console.log('NEXUS_OVERFLOW_DIAGNOSTIC', width, JSON.stringify(overflow));
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await expect(page.locator('#nexusNavToggle')).toBeVisible();
       await expect(page.locator('#nexusHeaderLogin')).toBeVisible();
       await expect(page.locator('#nexusHeaderCreateAccount')).toBeVisible();
