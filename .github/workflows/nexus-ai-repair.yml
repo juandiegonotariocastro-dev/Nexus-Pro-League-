@@ -35,6 +35,8 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout workflow branch
+        uses: actions/checkout@v4
       - name: Confirm GitHub parsed and scheduled this workflow
         run: |
           test -f .github/workflows/nexus-ai-repair.yml
