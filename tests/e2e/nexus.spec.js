@@ -167,6 +167,45 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await expect(page.locator('#nexusMediaPublisher')).toBeHidden();
   });
 
+  test('official league crests load, animate and stay legible on mobile', async ({ page }) => {
+    await page.evaluate(() => show('competiciones'));
+    const emblems = page.locator('#competiciones [data-nexus-league-card] .nexus-league-emblem img');
+    await expect(emblems).toHaveCount(3);
+    await expect.poll(() => emblems.evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0))).toBe(true);
+
+    const desktopMotion = await emblems.first().evaluate(img => ({
+      animationName: getComputedStyle(img).animationName,
+      width: img.getBoundingClientRect().width,
+      height: img.getBoundingClientRect().height,
+    }));
+    expect(desktopMotion.animationName).toContain('nplLeagueCrestFloat');
+    expect(desktopMotion.width).toBeGreaterThan(100);
+    expect(desktopMotion.height).toBeGreaterThan(120);
+
+    for (const width of [360, 390, 420]) {
+      await page.setViewportSize({ width, height: 844 });
+      const mobile = await page.locator('#competiciones [data-nexus-league-card]').first().evaluate(card => {
+        const emblem = card.querySelector('.nexus-league-emblem');
+        const image = emblem.querySelector('img');
+        const style = getComputedStyle(card);
+        const rect = emblem.getBoundingClientRect();
+        return {
+          display: style.display,
+          columns: style.gridTemplateColumns,
+          emblemWidth: rect.width,
+          emblemHeight: rect.height,
+          animationName: getComputedStyle(image).animationName,
+          horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      expect(mobile.display).toBe('grid');
+      expect(mobile.emblemWidth).toBeGreaterThanOrEqual(80);
+      expect(mobile.emblemHeight).toBeGreaterThanOrEqual(100);
+      expect(mobile.animationName).toContain('nplLeagueCrestFloat');
+      expect(mobile.horizontalOverflow).toBe(false);
+    }
+  });
+
   test('league participants see top-three standings, scorers, assists and MVPs', async ({ page }) => {
     const competitionId = '10000000-0000-4000-8000-000000000001';
     const seasonId = '20000000-0000-4000-8000-000000000001';
