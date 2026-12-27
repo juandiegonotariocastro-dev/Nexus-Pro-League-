@@ -1,13 +1,19 @@
-name: NEXUS AI repair proposal
+name: NEXUS AI repair and incident response
 
 on:
-  # Keep push-triggered runs observable; actual repair waits for failed validation.
-  push:
+  pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_run:
-    workflows: ["NEXUS validation"]
+    workflows:
+      - "NEXUS validation"
+      - "NEXUS production browser health"
+      - "NEXUS uptime monitor and incident alerts"
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 
 permissions:
   actions: read
@@ -15,19 +21,19 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: nexus-ai-repair-${{ github.event.workflow_run.id }}
-  cancel-in-progress: true
+  group: nexus-ai-repair-${{ github.event.workflow_run.id || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   workflow-health-check:
     runs-on: ubuntu-latest
     steps:
-      - name: Confirm automatic repair workflow is armed
-        if: ${{ github.event_name == 'push' }}
-        run: echo "NEXUS AI repair workflow is active; repair execution waits for a failed NEXUS validation run."
-      - name: Confirm validation completion event
+      - name: Confirm event-driven repair workflow is armed
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: echo "NEXUS incident response workflow is active. Failed validation, browser-health, and uptime workflows trigger the repair path."
+      - name: Confirm monitored workflow completion event
         if: ${{ github.event_name == 'workflow_run' }}
-        run: echo "Received completion event from NEXUS validation."
+        run: echo "Received completion event from ${{ github.event.workflow_run.name }} with conclusion ${{ github.event.workflow_run.conclusion }}."
 
   propose-safe-repair:
     if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' }}
@@ -46,6 +52,7 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         shell: bash
         run: |
+          set -euo pipefail
           gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > /tmp/nexus-failure.log || true
           if [ ! -s /tmp/nexus-failure.log ]; then
             echo "No failed-step logs were available." > /tmp/nexus-failure.log
@@ -147,4 +154,13 @@ $LOG" --argjson max 2200 '{model:$model,input:$input,max_output_tokens:$max}' > 
           git push origin "$BRANCH"
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
             --title "AI repair proposal for NEXUS CI failure #$RUN_ID" \
-            --body "## Automated repair proposal\n\nThis draft was generated from the failed NEXUS validation logs using the OpenAI Responses API.\n\n- Failed run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID\n- Changes are limited to existing .js, .html, and .css source files.\n- Generated code was not executed by the agent.\n- No production deployment, merge, database, authentication, authorization, or secret changes were performed.\n\n**Human review and passing CI are required. Do not merge without reviewing the diff and verifying the root cause.**"
+            --body "## Automated repair proposal
+
+This draft was generated from the failed NEXUS workflow logs using the OpenAI Responses API.
+
+- Failed run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID
+- Changes are limited to existing .js, .html, and .css source files.
+- Generated code was not executed by the agent.
+- No production deployment, merge, database, authentication, authorization, or secret changes were performed.
+
+**Human review and passing CI are required. Do not merge without reviewing the diff and verifying the root cause.**"
