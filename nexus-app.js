@@ -868,8 +868,16 @@ async function registerPlayerAccount(){
     const metadata={gamertag:name,ea_id:eaId||null,primary_position:$('playerRegPos').value,secondary_position:$('playerRegSec').value,jersey_number:$('playerRegNum').value?Number($('playerRegNum').value):null,residence_city:residenceCity,residence_state:residenceState,residence_country:residenceCountry,timezone};
     const {data,error}=await window.nexusSupabase.auth.signUp({email,password:pass,options:{data:metadata,emailRedirectTo:window.location.origin+window.location.pathname}});
     if(error)throw error;
-    if(!data.session||!data.user){
-      alert('La cuenta se creó. Revisa tu correo y confirma la dirección. Después inicia sesión con tu correo y contraseña para terminar de crear tu perfil.');
+    if(!data.user)throw new Error('El servicio de autenticación no devolvió los datos de la cuenta.');
+    if(!data.session){
+      const identities=Array.isArray(data.user.identities)?data.user.identities:null;
+      $('playerRegPass').value='';
+      $('playerRegPass2').value='';
+      if(identities&&identities.length===0){
+        alert('No se creó una cuenta nueva con ese correo. Si ya tienes una cuenta, ve a “Iniciar sesión” e ingresa con tu contraseña. Si no puedes acceder, utiliza la recuperación de contraseña.');
+      }else{
+        alert('El registro fue recibido, pero todavía no hay una sesión iniciada. Si es una cuenta nueva y se requiere confirmar el correo, revisa también spam y correo no deseado. Si ya tienes cuenta, ve a “Iniciar sesión”. No podemos confirmar desde aquí que el mensaje haya sido entregado.');
+      }
       showPlayerAuth('login');
       return;
     }
