@@ -1,0 +1,49 @@
+/* NEXUS MOTION SYSTEM — cinematic, visible, performance-aware */
+:root{--npl-motion-cyan:rgba(56,174,255,.22);--npl-motion-gold:rgba(245,194,92,.16)}
+html{scroll-behavior:smooth}
+body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease-in-out infinite alternate!important}
+@keyframes nplStadiumBackground{0%{background-position:0% 20%}50%{background-position:100% 70%}100%{background-position:20% 100%}}
+#npl-motion-atmosphere{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;contain:strict}
+#npl-motion-atmosphere .npl-orb{position:absolute;width:34vw;height:34vw;max-width:520px;max-height:520px;border-radius:50%;filter:blur(75px);opacity:.22;mix-blend-mode:screen;will-change:transform}
+#npl-motion-atmosphere .npl-orb:nth-child(1){left:-12%;top:12%;background:var(--npl-motion-cyan);animation:nplOrbOne 17s ease-in-out infinite alternate}
+#npl-motion-atmosphere .npl-orb:nth-child(2){right:-13%;top:35%;background:var(--npl-motion-gold);animation:nplOrbTwo 21s ease-in-out infinite alternate}
+#npl-motion-atmosphere .npl-orb:nth-child(3){left:34%;bottom:-24%;background:rgba(74,112,255,.16);animation:nplOrbThree 19s ease-in-out infinite alternate}
+@keyframes nplOrbOne{to{transform:translate(28vw,18vh) scale(1.22)}}
+@keyframes nplOrbTwo{to{transform:translate(-25vw,-15vh) scale(1.3)}}
+@keyframes nplOrbThree{to{transform:translate(12vw,-22vh) scale(.82)}}
+#appShell{isolation:isolate}
+#appShell header,#appShell main,#appShell nav,#appShell .view{position:relative;z-index:1}
+#appShell .view.active{animation:nplViewEntrance .62s cubic-bezier(.16,.78,.22,1) both}
+@keyframes nplViewEntrance{from{opacity:0;transform:translateY(18px) scale(.992);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+#appShell .card,#appShell .panel,#appShell .home-feature,#appShell .tournament-card,#appShell .stat-card,#appShell .award-card,#appShell .team-card{
+ position:relative;overflow:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),border-color .32s,box-shadow .32s,filter .32s
+}
+#appShell .card:after,#appShell .panel:after,#appShell .home-feature:after,#appShell .tournament-card:after{
+ content:"";position:absolute;inset:-120% -55%;pointer-events:none;z-index:0;
+ background:linear-gradient(105deg,transparent 42%,rgba(117,203,255,.12) 49%,rgba(255,220,151,.13) 51%,transparent 58%);
+ transform:translateX(-65%) rotate(8deg);transition:transform .85s cubic-bezier(.2,.7,.2,1)
+}
+#appShell .card:hover:after,#appShell .panel:hover:after,#appShell .home-feature:hover:after,#appShell .tournament-card:hover:after{transform:translateX(65%) rotate(8deg)}
+#appShell .card:hover,#appShell .panel:hover,#appShell .home-feature:hover,#appShell .tournament-card:hover,#appShell .stat-card:hover,#appShell .award-card:hover,#appShell .team-card:hover{
+ transform:translateY(-6px) scale(1.012);border-color:rgba(91,190,255,.58);
+ box-shadow:0 16px 38px rgba(0,0,0,.28),0 0 24px rgba(53,159,235,.15);filter:brightness(1.045)
+}
+#appShell .crest,#appShell .brand-crest-img,#appShell .brand-crest-svg,#appShell .home-crest,#appShell .section-brand img,#appShell img.teamlogo{
+ animation:nplCrestOrbit 4.8s ease-in-out infinite,nplCrestRadiance 3.8s ease-in-out infinite!important;transform-origin:50% 55%;will-change:transform,filter
+}
+@keyframes nplCrestOrbit{0%,100%{transform:translateY(0) rotate(-1.5deg) scale(1)}50%{transform:translateY(-9px) rotate(1.5deg) scale(1.035)}}
+@keyframes nplCrestRadiance{0%,100%{filter:drop-shadow(0 0 5px rgba(70,174,255,.2))}50%{filter:drop-shadow(0 0 17px rgba(70,174,255,.62))}}
+#appShell .view.active .card,#appShell .view.active .panel,#appShell .view.active .home-feature,#appShell .view.active .tournament-card,#appShell .view.active .stat-card{
+ animation:nplCardImpact .68s cubic-bezier(.16,.78,.22,1) both
+}
+#appShell .view.active .card:nth-child(3n+2),#appShell .view.active .panel:nth-child(3n+2){animation-delay:.08s}
+#appShell .view.active .card:nth-child(3n),#appShell .view.active .panel:nth-child(3n){animation-delay:.16s}
+@keyframes nplCardImpact{from{opacity:0;transform:translateY(24px) scale(.975);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:none}}
+#appShell nav button.active{position:relative;animation:nplActiveNav 2.6s ease-in-out infinite}
+@keyframes nplActiveNav{0%,100%{box-shadow:0 0 0 rgba(60,174,255,0)}50%{box-shadow:0 0 18px rgba(60,174,255,.24)}}
+#appShell .btn.primary,#appShell button.primary{box-shadow:0 0 0 rgba(56,164,255,0);animation:nplButtonAura 3.2s ease-in-out infinite}
+@keyframes nplButtonAura{0%,100%{box-shadow:0 0 0 rgba(56,164,255,0)}50%{box-shadow:0 0 19px rgba(56,164,255,.25)}}
+#appShell .npl-hero,#appShell .hero,#appShell .home-hero{isolation:isolate}
+@media(hover:hover) and (pointer:fine){#appShell button:hover,#appShell .btn:hover{transform:translateY(-3px) scale(1.025);filter:brightness(1.12)}}
+@media(max-width:700px){#npl-motion-atmosphere .npl-orb{filter:blur(48px);opacity:.17}#appShell .card:hover,#appShell .panel:hover,#appShell .home-feature:hover,#appShell .tournament-card:hover{transform:translateY(-3px) scale(1.005)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,#npl-motion-atmosphere .npl-orb,#appShell .view.active,#appShell .card,#appShell .panel,#appShell .home-feature,#appShell .tournament-card,#appShell .crest,#appShell .brand-crest-img,#appShell .brand-crest-svg,#appShell .home-crest,#appShell .section-brand img,#appShell img.teamlogo,#appShell nav button.active,#appShell .btn.primary{animation:none!important;transition:none!important;filter:none!important;transform:none!important}#npl-motion-atmosphere{display:none}}
