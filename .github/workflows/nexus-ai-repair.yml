@@ -1,12 +1,16 @@
 name: NEXUS AI repair proposal
 
 on:
+  # Keep push-triggered runs observable; actual repair waits for failed validation.
+  push:
+    branches: [main]
   workflow_run:
     workflows: ["NEXUS validation"]
     types: [completed]
     branches: [main]
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
@@ -15,8 +19,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  push-trigger-check:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm automatic repair workflow is armed
+        run: echo "NEXUS AI repair workflow is active; repair execution waits for a failed NEXUS validation run."
+
   propose-safe-repair:
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main'
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
