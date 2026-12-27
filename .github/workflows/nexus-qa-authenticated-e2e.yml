@@ -2,9 +2,15 @@ name: NEXUS authenticated QA browser tests
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
 
 permissions:
   contents: read
+
+concurrency:
+  group: nexus-authenticated-qa
+  cancel-in-progress: false
 
 jobs:
   authenticated-qa:
@@ -13,7 +19,7 @@ jobs:
     env:
       CI: true
       NEXUS_QA_SUPABASE_URL: https://scekksbsbjypganheiyy.supabase.co
-      NEXUS_QA_SUPABASE_ANON_KEY: sb_publishable_14Pu6HHXl1nJ0SbDML65Cg_i5WMcFD9
+      NEXUS_QA_SUPABASE_ANON_KEY: ${{ secrets.NEXUS_QA_SUPABASE_ANON_KEY }}
       NEXUS_QA_PLAYER_EMAIL: ${{ secrets.NEXUS_QA_PLAYER_EMAIL }}
       NEXUS_QA_PLAYER_PASSWORD: ${{ secrets.NEXUS_QA_PLAYER_PASSWORD }}
       NEXUS_QA_DT_EMAIL: ${{ secrets.NEXUS_QA_DT_EMAIL }}
@@ -26,10 +32,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Require dedicated QA test accounts
+      - name: Require dedicated QA credentials and publishable key
         shell: bash
         run: |
-          for name in NEXUS_QA_PLAYER_EMAIL NEXUS_QA_PLAYER_PASSWORD NEXUS_QA_DT_EMAIL NEXUS_QA_DT_PASSWORD; do
+          for name in NEXUS_QA_SUPABASE_ANON_KEY NEXUS_QA_PLAYER_EMAIL NEXUS_QA_PLAYER_PASSWORD NEXUS_QA_DT_EMAIL NEXUS_QA_DT_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing required GitHub Actions secret: $name"
               exit 1
