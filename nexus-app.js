@@ -901,7 +901,17 @@ async function registerPlayerAccount(){
     alert('Cuenta y perfil creados correctamente.');
   }catch(err){
     console.error('NEXUS player registration:',err);
-    alert('No se pudo completar el registro: '+(err?.message||'Error inesperado. Inténtalo de nuevo.'));
+    const authMessage=String(err?.message||'').toLowerCase();
+    let friendlyMessage='No se pudo completar el registro en este momento. Verifica tus datos e inténtalo nuevamente.';
+    if(/already registered|already exists|user exists|duplicate/i.test(authMessage)){
+      friendlyMessage='Este correo electrónico ya está asociado a una cuenta de NEXUS PRO LEAGUE. Inicia sesión con tu contraseña o utiliza la opción “Recuperar contraseña” si no puedes acceder.';
+      showPlayerAuth('login');
+    }else if(/password should contain|password.*(uppercase|lowercase|character of each)|weak password|password.*too short/i.test(authMessage)){
+      friendlyMessage='La contraseña debe tener al menos 12 caracteres e incluir una letra mayúscula, una minúscula, un número y un carácter especial.';
+    }else if(/invalid email|email address.*invalid/i.test(authMessage)){
+      friendlyMessage='El correo electrónico no tiene un formato válido. Revísalo e inténtalo nuevamente.';
+    }
+    alert(friendlyMessage);
   }finally{
     if(button){button.disabled=false;button.textContent=originalLabel;}
   }
@@ -942,7 +952,14 @@ async function loginPlayerAccount(){
     if(player.isHeadCoach)void nexusLoadMyTeamData().catch(err=>console.warn('NEXUS team panel load:',err));
   }catch(err){
     console.error('NEXUS player login:',err);
-    alert('No se pudo iniciar sesión: '+(err?.message||'Error inesperado. Inténtalo de nuevo.'));
+    const authMessage=String(err?.message||'').toLowerCase();
+    let friendlyMessage='No se pudo iniciar sesión en este momento. Inténtalo nuevamente.';
+    if(/invalid login credentials|invalid credentials|email not confirmed|user not found|invalid password/i.test(authMessage)){
+      friendlyMessage='El correo electrónico o la contraseña no coinciden con una cuenta. Verifica tus datos. Si todavía no tienes cuenta, regístrate; si olvidaste tu contraseña, recupérala.';
+    }else if(/too many requests|rate limit/i.test(authMessage)){
+      friendlyMessage='Se realizaron demasiados intentos. Espera unos minutos antes de volver a intentarlo.';
+    }
+    alert(friendlyMessage);
   }finally{
     nexusPlayerLoginInFlight=false;
     if(button){button.disabled=false;button.textContent=originalLabel;button.removeAttribute('aria-busy');}
