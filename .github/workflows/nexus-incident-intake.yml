@@ -10,6 +10,7 @@ on:
       - "NEXUS uptime monitor and incident alerts"
       - "NEXUS authenticated QA browser tests"
       - "NEXUS autonomous specialist team"
+      - "NEXUS AI repair proposal engine"
     types: [completed]
     branches: [main]
   schedule:
