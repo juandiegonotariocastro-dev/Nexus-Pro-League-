@@ -11,15 +11,15 @@ permissions:
 
 concurrency:
   group: nexus-uptime-monitor
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  check-public-site:
+  check-platform-health:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
-      - name: Check public homepage (read-only)
-        id: probe
+      - name: Probe Cloudflare Pages homepage
+        id: homepage
         shell: bash
         run: |
           set +e
@@ -28,47 +28,83 @@ jobs:
           echo "curl_exit=$result" >> "$GITHUB_OUTPUT"
           echo "http_status=${code:-000}" >> "$GITHUB_OUTPUT"
           if [ "$result" -ne 0 ] || [ "$code" != "200" ] || [ ! -s /tmp/nexus-home.html ]; then
-            echo "::error::NEXUS public homepage probe failed (HTTP ${code:-000}, curl exit $result)"
-            exit 1
+            echo "Homepage probe failed: HTTP ${code:-000}, curl exit $result"
+          else
+            echo "Cloudflare Pages homepage is responding."
           fi
-          echo "NEXUS homepage returned HTTP 200 and a non-empty response."
-      - name: Open or update a single incident issue
+
+      - name: Probe Supabase Auth health endpoint (read-only)
+        id: supabase
+        shell: bash
+        run: |
+          set +e
+          code=$(curl --location --silent --show-error --output /tmp/nexus-auth-health.json --write-out "%{http_code}" --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 3 --retry-all-errors https://phokjrbkdtmkpwqxrjte.supabase.co/auth/v1/health)
+          result=$?
+          echo "curl_exit=$result" >> "$GITHUB_OUTPUT"
+          echo "http_status=${code:-000}" >> "$GITHUB_OUTPUT"
+          if [ "$result" -ne 0 ] || [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "Supabase Auth health probe failed: HTTP ${code:-000}, curl exit $result"
+          else
+            echo "Supabase Auth health endpoint is responding."
+          fi
+
+      - name: Evaluate platform probes
+        if: always()
+        env:
+          HOME_HTTP: ${{ steps.homepage.outputs.http_status }}
+          HOME_EXIT: ${{ steps.homepage.outputs.curl_exit }}
+          AUTH_HTTP: ${{ steps.supabase.outputs.http_status }}
+          AUTH_EXIT: ${{ steps.supabase.outputs.curl_exit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          if [ "$HOME_HTTP" != "200" ] || [ "$HOME_EXIT" != "0" ]; then
+            echo "::error::Cloudflare Pages health check failed (HTTP ${HOME_HTTP:-unknown}, curl ${HOME_EXIT:-unknown})"
+            failed=1
+          fi
+          if ! [[ "$AUTH_HTTP" =~ ^2[0-9][0-9]$ ]] || [ "$AUTH_EXIT" != "0" ]; then
+            echo "::error::Supabase Auth health check failed (HTTP ${AUTH_HTTP:-unknown}, curl ${AUTH_EXIT:-unknown})"
+            failed=1
+          fi
+          if [ "$failed" -ne 0 ]; then exit 1; fi
+          echo "All public platform health probes passed."
+
+      - name: Open or update a single platform incident
         if: failure()
         uses: actions/github-script@v7
         with:
           script: |
-            const title = "[MONITOR] NEXUS public homepage unavailable";
+            const title = "[MONITOR] NEXUS platform availability issue";
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const runsUrl = "https://github.com/" + owner + "/" + repo + "/actions/runs/" + context.runId;
-            const status = "${{ steps.probe.outputs.http_status }}" || "unknown";
-            const exitCode = "${{ steps.probe.outputs.curl_exit }}" || "unknown";
+            const homepage = "HTTP ${{ steps.homepage.outputs.http_status }} (curl ${{ steps.homepage.outputs.curl_exit }})";
+            const auth = "HTTP ${{ steps.supabase.outputs.http_status }} (curl ${{ steps.supabase.outputs.curl_exit }})";
             const body = [
-              "## Automated uptime alert",
+              "## Automated platform health alert",
               "",
-              "- Component: Cloudflare Pages public homepage",
-              "- URL: https://nexus-pro-league-ewu.pages.dev",
+              "- Cloudflare Pages homepage: " + homepage,
+              "- Production Supabase Auth health: " + auth,
               "- Observed (UTC): " + new Date().toISOString(),
-              "- HTTP status: " + status,
-              "- curl exit: " + exitCode,
               "- Workflow run: " + runsUrl,
               "",
-              "The read-only probe did not receive HTTP 200 with a non-empty response after retries.",
+              "At least one read-only availability probe failed after retries.",
               "",
-              "### Safe investigation",
-              "1. Check Cloudflare Pages deployment status and recent deployment events.",
-              "2. Open the workflow run and inspect the probe output.",
-              "3. Compare the production URL with the latest successful deployment preview.",
-              "4. Inspect Cloudflare and application logs before proposing a code change.",
+              "### Safe response",
+              "1. Inspect the failed probe and latest deployment status.",
+              "2. Inspect Cloudflare Pages and Supabase service status/logs.",
+              "3. Compare against the latest known-good deployment and recent commits.",
+              "4. Trigger the NEXUS AI incident response workflow; it will investigate and may open a restricted repair PR.",
               "",
-              "No production writes, mutations, configuration changes, or deployments were performed by this monitor."
+              "This monitor performs no production writes, database mutations, configuration changes, or deployments."
             ].join("\n");
             const existing = await github.rest.issues.listForRepo({ owner, repo, state: "open", per_page: 100 });
             const incident = existing.data.find(issue => issue.title === title && !issue.pull_request);
             if (incident) {
-              await github.rest.issues.createComment({ owner, repo, issue_number: incident.number, body: "Repeated availability failure detected.\n\n" + body });
-              core.info("Updated existing incident #" + incident.number);
+              await github.rest.issues.createComment({ owner, repo, issue_number: incident.number, body: "Repeated platform health failure detected.\n\n" + body });
+              core.warning("Updated existing platform incident #" + incident.number);
             } else {
               const created = await github.rest.issues.create({ owner, repo, title, body });
-              core.warning("Opened incident #" + created.data.number);
+              core.warning("Opened platform incident #" + created.data.number);
             }
