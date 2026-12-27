@@ -76,3 +76,57 @@ body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease
 }
 @media(max-width:380px){#appShell .nexus-league-card{grid-template-columns:88px minmax(0,1fr);column-gap:10px;padding:11px!important}#appShell .nexus-league-emblem{width:86px;height:106px}#appShell .nexus-league-card p{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#appShell .nexus-league-emblem:before,#appShell .nexus-league-emblem:after,#appShell .nexus-league-emblem img,#appShell .nexus-league-emblem svg{animation:none!important;transition:none!important}}
+
+
+/* NEXUS hotfix: final responsive cascade, after legacy league styles. */
+#appShell>header{
+ left:0!important;right:0!important;width:auto!important;
+ box-sizing:border-box!important;max-width:none!important;
+}
+#npl-motion-atmosphere{max-width:100vw!important;clip-path:inset(0)!important}
+#appShell #competiciones .nexus-league-emblem{
+ width:clamp(118px,12vw,154px)!important;
+ height:clamp(138px,14vw,180px)!important;
+ margin:0 auto 18px!important;
+ overflow:visible!important;
+}
+#appShell #competiciones .nexus-league-emblem img,
+#appShell #competiciones .nexus-league-emblem svg{
+ display:block!important;width:100%!important;height:100%!important;
+ max-width:none!important;max-height:none!important;object-fit:contain!important;
+ animation:nplLeagueCrestFloat 5.2s ease-in-out infinite,nplLeagueCrestGlow 4.2s ease-in-out infinite!important;
+ will-change:transform,filter!important;
+}
+#appShell #competiciones .nexus-league-emblem:before{animation:nplLeagueOrbit 13s linear infinite!important}
+#appShell #competiciones .nexus-league-emblem:after{animation:nplLeagueAura 3.8s ease-in-out infinite!important}
+@media(max-width:700px){
+ #appShell #competiciones .nexus-league-grid{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ #appShell #competiciones .nexus-league-card{
+  display:grid!important;grid-template-columns:104px minmax(0,1fr)!important;
+  grid-template-rows:auto auto 1fr auto!important;column-gap:14px!important;
+  align-items:center!important;min-height:0!important;padding:13px 14px!important;text-align:left!important;
+ }
+ #appShell #competiciones .nexus-league-emblem{
+  grid-column:1!important;grid-row:1/5!important;
+  width:100px!important;height:120px!important;margin:0!important;
+ }
+ #appShell #competiciones .nexus-league-card .eyebrow,
+ #appShell #competiciones .nexus-league-card h2,
+ #appShell #competiciones .nexus-league-card p{text-align:left!important}
+ #appShell #competiciones .nexus-league-card h2{font-size:clamp(14px,4vw,17px)!important;line-height:1.2!important}
+ #appShell #competiciones .nexus-league-card p{font-size:12px!important;line-height:1.4!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:3!important;overflow:hidden!important}
+ #appShell #competiciones .nexus-league-tag{grid-column:2!important;justify-self:start!important;margin:7px 0 0!important}
+}
+@media(max-width:380px){
+ #appShell #competiciones .nexus-league-card{grid-template-columns:88px minmax(0,1fr)!important;column-gap:10px!important;padding:11px!important}
+ #appShell #competiciones .nexus-league-emblem{width:86px!important;height:106px!important}
+ #appShell #competiciones .nexus-league-card p{font-size:11px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #appShell #competiciones .nexus-league-emblem:before,
+ #appShell #competiciones .nexus-league-emblem:after,
+ #appShell #competiciones .nexus-league-emblem img,
+ #appShell #competiciones .nexus-league-emblem svg{
+  animation:none!important;transition:none!important;filter:none!important;transform:none!important;
+ }
+}
