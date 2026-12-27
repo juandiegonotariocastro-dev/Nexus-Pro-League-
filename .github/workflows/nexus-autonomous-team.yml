@@ -1,0 +1,181 @@
+name: NEXUS autonomous specialist team
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, fix/nexus-event-driven-repair]
+  schedule:
+    - cron: "7 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: nexus-autonomous-team-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  operations-availability:
+    name: "Worker 1 - Operations and availability"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production website and Supabase Auth gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          home=$(curl -L -sS -o /tmp/home.html -w "%{http_code}" --connect-timeout 10 --max-time 30 --retry 2 --retry-all-errors https://nexus-pro-league-ewu.pages.dev)
+          test "$home" = "200"
+          test -s /tmp/home.html
+          auth=$(curl -L -sS -o /tmp/auth.json -w "%{http_code}" --connect-timeout 10 --max-time 30 --retry 2 --retry-all-errors https://phokjrbkdtmkpwqxrjte.supabase.co/auth/v1/)
+          test "$auth" = "200" || test "$auth" = "401"
+          echo "Production homepage HTTP $home; Supabase Auth gateway HTTP $auth."
+
+  quality-engineering:
+    name: "Worker 2 - Software quality engineer"
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax and application structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in nexus-app.js nexus-core.js nexus-modules.js nexus-leagues.js nexus-community.js vendor/supabase.js; do
+            test -s "$file"
+            node --check "$file"
+          done
+          node --input-type=module --check < src/index.js
+          grep -q './nexus-leagues.js' index.html
+          grep -q './nexus-modules.js' index.html
+          grep -q './vendor/supabase.js' index.html
+          ! grep -q 'cdn.jsdelivr.net/npm/@supabase/supabase-js' index.html
+          git diff --check
+          echo "Source syntax and critical application entrypoints passed."
+
+  browser-quality-assurance:
+    name: "Worker 3 - Browser QA engineer"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run read-only end-to-end tests
+        env:
+          CI: true
+        run: npx playwright test
+      - name: Save browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-team-browser-diagnostics
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  performance-accessibility:
+    name: "Worker 4 - Performance and accessibility analyst"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Lighthouse against production
+        run: |
+          mkdir -p artifacts
+          npx --yes lighthouse@12 https://nexus-pro-league-ewu.pages.dev --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+      - name: Publish performance and accessibility scores
+        if: always()
+        run: |
+          if [ -s artifacts/nexus-lighthouse.json ]; then
+            node -e "const r=require('./artifacts/nexus-lighthouse.json'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
+          else
+            echo "Lighthouse did not produce a report."
+            exit 1
+          fi
+      - name: Store Lighthouse evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-team-lighthouse
+          path: artifacts/nexus-lighthouse.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  security-review:
+    name: "Worker 5 - Security configuration reviewer"
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked source for exposed credentials and private keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          patterns='(sk-[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})'
+          if git grep -nEI "$patterns" -- . ':!*.lock' ':!*.map' ':!vendor/**'; then
+            echo "::error::Potential credential or private key found in tracked source. Review the matching lines and rotate any exposed secret."
+            exit 1
+          fi
+          echo "No high-confidence credential or private-key patterns found in tracked source."
+      - name: Review repository security-sensitive configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RInE 'Access-Control-Allow-Origin: \\*|dangerouslySetInnerHTML|eval\\(' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
+            echo "::warning::Review potentially risky browser or server configuration matches above."
+          else
+            echo "No flagged high-risk patterns found by the lightweight configuration review."
+          fi
+
+  team-report:
+    name: "Operations director - Consolidated team report"
+    if: always()
+    needs:
+      - operations-availability
+      - quality-engineering
+      - browser-quality-assurance
+      - performance-accessibility
+      - security-review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish specialist results
+        env:
+          OPS: ${{ needs.operations-availability.result }}
+          QUALITY: ${{ needs.quality-engineering.result }}
+          QA: ${{ needs.browser-quality-assurance.result }}
+          PERF: ${{ needs.performance-accessibility.result }}
+          SECURITY: ${{ needs.security-review.result }}
+        run: |
+          {
+            echo "## NEXUS specialist team report"
+            echo
+            echo "| Specialist | Result |"
+            echo "|---|---|"
+            echo "| Operations and availability | $OPS |"
+            echo "| Software quality | $QUALITY |"
+            echo "| Browser QA | $QA |"
+            echo "| Performance and accessibility | $PERF |"
+            echo "| Security review | $SECURITY |"
+            echo
+            echo "All specialists run as isolated, read-only GitHub Actions jobs. Failed checks require investigation; no production data or configuration is changed."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OPS" != "success" ] || [ "$QUALITY" != "success" ] || [ "$QA" != "success" ] || [ "$PERF" != "success" ] || [ "$SECURITY" != "success" ]; then
+            echo "::warning::One or more NEXUS specialist checks need attention."
+          fi
