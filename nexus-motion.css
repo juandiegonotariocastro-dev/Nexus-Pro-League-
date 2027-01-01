@@ -196,3 +196,13 @@ body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease
     contain-intrinsic-size: auto 190px;
   }
 }
+
+/* First viewport: do not animate the primary competition card during LCP. */
+@media (max-width: 700px) {
+  #appShell #inicio.view.active > .module-cards .card {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
+}
