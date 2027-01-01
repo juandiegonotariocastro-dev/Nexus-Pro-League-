@@ -21,6 +21,7 @@
 </script>
 <meta name="theme-color" content="#050b16">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preload" as="image" href="/assets/nexus-hero-crest.jpg" fetchpriority="high">
 
 <style>
 :root{--bg:#080d18;--panel:#111a2b;--panel2:#172238;--line:#263650;--text:#eef4ff;--muted:#91a2bd;--cyan:#43d6c5;--gold:#f5c45e;--red:#ff687d;--npl-shared-bg:url("/assets/nexus-shared-bg.jpg")}
@@ -539,6 +540,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 </style>
 <style id="npl-community-hub-css">.npl-scout-player{display:flex;gap:10px;align-items:flex-start}.npl-scout-avatar{width:58px;height:58px;object-fit:cover;border-radius:50%;border:1px solid var(--line);flex:0 0 auto}.npl-media-embed{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:#050b12;margin:10px 0}.npl-media-embed iframe{width:100%;height:100%;border:0;display:block}#nexusScoutingList,#nexusCommunityNewsList,#nexusLiveList,#nexusPressList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}.npl-community-card{min-width:0;margin:0}.npl-community-card h3{margin:8px 0}.npl-community-card p{overflow-wrap:anywhere}.npl-community-card a{display:inline-flex;margin-top:8px}@media(max-width:600px){#nexusScoutingList,#nexusCommunityNewsList,#nexusLiveList,#nexusPressList{grid-template-columns:1fr}}</style>
 <link rel="stylesheet" href="/nexus-motion.css?v=3">
+<style id="npl-accessible-discovery-links">#npl-search-discovery nav a{color:#8fcaff!important;text-decoration:underline;text-underline-offset:2px}</style>
 </head>
 <body>
 
@@ -633,7 +635,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 </nav></div></div>
 <main>
 <section id="inicio" class="view active">
-<div class="npl-hero"><img class="home-crest" src="/assets/nexus-hero-crest.jpg" alt="Escudo oficial NEXUS PRO LEAGUE"><div><p class="hero-tagline">Compite · Demuestra · Haz historia</p>
+<div class="npl-hero"><img class="home-crest" src="/assets/nexus-hero-crest.jpg" fetchpriority="high" decoding="async" alt="Escudo oficial NEXUS PRO LEAGUE"><div><p class="hero-tagline">Compite · Demuestra · Haz historia</p>
 <p class="game-version">COMPETICIÓN OFICIAL · CLUBES PRO</p></div></div><div class="home-intro"><h1>Bienvenido a NEXUS PRO LEAGUE</h1><p>La plataforma competitiva de NEXUS PRO LEAGUE. Compite en temporadas, torneos relámpago y eventos especiales.</p></div>
 <div class="two module-cards nexus-single-module">
   <div class="card" style="border-color:#315778;background:linear-gradient(145deg,#102237,#111a2b)">
@@ -848,11 +850,11 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <script id="npl-approved-christmas-logo">
 (function(){const src="/assets/nexus-hero-crest.jpg";
 function apply(){const hero=document.querySelector('#inicio .npl-hero img.home-crest');const box=document.querySelector('#appShell > header .brand .crest');
-if(hero){const w=hero.closest('.npl-xmas-logo-wrap');if(w){w.parentNode.insertBefore(hero,w);w.remove();}hero.src=src;hero.removeAttribute('srcset');hero.alt='NEXUS PRO LEAGUE – Edición Navidad';}
-if(box){box.replaceChildren();const img=document.createElement('img');img.className='npl-header-full-logo';img.src=src;img.alt='NEXUS PRO LEAGUE – Edición Navidad';img.decoding='async';box.appendChild(img);}
+if(hero){const w=hero.closest('.npl-xmas-logo-wrap');if(w){w.parentNode.insertBefore(hero,w);w.remove();}if(hero.getAttribute('src')!==src)hero.src=src;hero.removeAttribute('srcset');hero.alt='NEXUS PRO LEAGUE – Edición Navidad';}
+if(box&&!box.querySelector('.npl-header-full-logo')){box.replaceChildren();const img=document.createElement('img');img.className='npl-header-full-logo';img.src=src;img.alt='NEXUS PRO LEAGUE – Edición Navidad';img.decoding='async';box.appendChild(img);}
 /* Los logos de módulo conservan su archivo individual aprobado; solo el escudo de marca usa el arte estacional. */
 document.documentElement.dataset.nplApprovedChristmasLogo='active';}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();window.addEventListener('load',apply,{once:true});setTimeout(apply,250);setTimeout(apply,900);})();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();})();
 </script><style id="npl-approved-christmas-logo-layout-fix">
 #appShell header .brand .crest{background-image:url("/assets/nexus-brand-bg.webp")!important;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important;border-radius:8px!important;overflow:hidden!important}
 #appShell header .brand .crest svg,#appShell header .brand .crest img{display:none!important}
