@@ -160,7 +160,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -RInE 'Access-Control-Allow-Origin:[[:space:]]*\\*|dangerouslySetInnerHTML|eval\\(' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
+          if grep -RInE 'Access-Control-Allow-Origin:[[:space:]]*[*]|dangerouslySetInnerHTML|eval[(]' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
             echo "::warning::Review potentially risky browser or server configuration matches above."
           else
             result=$?
