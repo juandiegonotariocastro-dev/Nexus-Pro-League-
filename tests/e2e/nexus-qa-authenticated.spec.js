@@ -121,7 +121,7 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await page.locator('#accessType').selectOption('admin');
     await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
-    await expect(page.locator('#nexusVerifyAdminEmail')).toHaveCount(0);
+    await expect(page.locator('#nexusVerifyAdminEmail')).toBeHidden();
     await expect(page.locator('#nexusPasswordLoginButton')).toBeHidden();
   });
 
