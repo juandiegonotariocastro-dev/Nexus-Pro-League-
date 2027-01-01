@@ -10,9 +10,26 @@ const msg=(id,s,bad)=>{const e=document.getElementById(id);if(e){e.textContent=s
 const empty=s=>'<div class="empty">'+esc(s)+'</div>';
 const card=(title,body,tag)=>'<article class="card nexus-module-card"><div class="nexus-module-card-head"><b>'+esc(title)+'</b>'+(tag?'<span class="pill">'+esc(tag)+'</span>':'')+'</div>'+body+'</article>';
 const user=async()=>{const r=await supabase.auth.getUser();if(r.error)throw r.error;if(!r.data.user)throw new Error('Inicia sesión para continuar.');return r.data.user;};
-function addView(id,title,sub,html){const main=document.querySelector('#appShell main');if(!main||document.getElementById(id))return;const s=document.createElement('section');s.id=id;s.className='view';s.innerHTML='<h1>'+esc(title)+'</h1><p class="sub">'+esc(sub)+'</p>'+html;main.appendChild(s);}
+const moduleViewTemplates=new Map();
+function addView(id,title,sub,html){
+ const main=document.querySelector('#appShell main');if(!main||document.getElementById(id))return;
+ const s=document.createElement('section');s.id=id;s.className='view';s.dataset.nexusLazyView='1';
+ const heading=document.createElement('h1');heading.textContent=title;
+ const description=document.createElement('p');description.className='sub';description.textContent=sub;
+ s.append(heading,description);moduleViewTemplates.set(id,html);main.appendChild(s);
+}
+function ensureModuleView(id){
+ const html=moduleViewTemplates.get(id);if(html===undefined)return;
+ const section=document.getElementById(id);if(!section||section.dataset.nexusLazyView!=='1')return;
+ section.insertAdjacentHTML('beforeend',html);delete section.dataset.nexusLazyView;moduleViewTemplates.delete(id);
+}
 function setup(){
  if(typeof supabase==='undefined'||typeof NEXUS_PUBLIC_VIEWS==='undefined')return;
+ if(typeof window.show==='function'&&!window.show.__nexusLazyModuleViews){
+  const originalShow=window.show;
+  const lazyShow=function(id,...args){ensureModuleView(id);return originalShow.apply(this,[id,...args]);};
+  lazyShow.__nexusLazyModuleViews=true;window.show=lazyShow;
+ }
  const nav=document.getElementById('nav');if(!nav)return;
  const style=document.createElement('style');style.id='nexus-modules-styles';style.textContent='.nexus-module-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}.nexus-module-card{min-width:0}.nexus-module-card-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.nexus-module-error{color:#ff8795!important}.nexus-player-card{min-height:230px;border:1px solid rgba(220,184,105,.5);background:radial-gradient(circle at 85% 10%,rgba(70,133,190,.25),transparent 42%),linear-gradient(145deg,#15243b,#091321)!important;overflow:hidden}.nexus-card-top,.nexus-card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}.nexus-card-rating{font-size:30px;font-weight:900;color:#f5c45e}.nexus-card-avatar{display:block;width:100%;height:112px;object-fit:cover;object-position:center 25%;border-radius:8px;margin:8px 0;background:#0b1625}.nexus-card-avatar-placeholder{height:112px;display:grid;place-items:center;margin:8px 0;border-radius:8px;background:linear-gradient(135deg,#132d4b,#081321);color:#e9c46a;font-weight:900;letter-spacing:4px}.nexus-card-position{font-size:23px;font-weight:800;color:#55d7c7}.nexus-card-footer img{max-width:34px;max-height:34px;object-fit:contain}.nexus-notification-unread{border-left:3px solid #f5c45e!important;background:rgba(245,196,94,.07)!important}';document.head.appendChild(style);
  const group=document.createElement('div');group.id='nexusModulesNav';group.className='nav-group';group.dataset.group='nexus';
