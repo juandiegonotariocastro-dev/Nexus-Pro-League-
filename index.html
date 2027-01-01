@@ -1078,6 +1078,14 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
  #appShell .view.active .card,#appShell .view.active .panel{animation:none!important;will-change:auto}
  #appShell .btn,#appShell button{transition:none!important}
 }
+
+/* Professional, per-module vector identity system */
+#appShell .npl-brand-crest{width:42px;height:48px;flex:0 0 42px;overflow:visible;filter:drop-shadow(0 3px 8px rgba(9,18,31,.55));}
+#appShell .npl-module-crest{width:44px;height:50px;margin-right:4px;}
+#appShell .teamlogo-fallback{padding:0;background:transparent;border:0;border-radius:0;}
+#appShell .teamlogo-fallback text{paint-order:stroke;stroke:#071321;stroke-width:.7px;}
+@media(max-width:520px){#appShell .npl-module-crest{width:36px;height:42px;flex-basis:36px}}
+@media(prefers-reduced-motion:reduce){#appShell .npl-brand-crest{animation:none!important}}
 </style>
 <section id="npl-search-discovery" aria-label="Explora NEXUS PRO LEAGUE" style="max-width:1200px;margin:32px auto;padding:24px 18px;border-top:1px solid rgba(125,157,197,.22);color:#aebbd0">
 <h2 style="font-size:18px;color:#e9f0fc;margin:0 0 12px">Explora NEXUS PRO LEAGUE</h2>
@@ -1123,10 +1131,3 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
 
 <script src="/nexus-motion.js?v=1" defer></script>
 </body></html>
-/* Professional, per-module vector identity system */
-#appShell .npl-brand-crest{width:42px;height:48px;flex:0 0 42px;overflow:visible;filter:drop-shadow(0 3px 8px rgba(9,18,31,.55));}
-#appShell .npl-module-crest{width:44px;height:50px;margin-right:4px;}
-#appShell .teamlogo-fallback{padding:0;background:transparent;border:0;border-radius:0;}
-#appShell .teamlogo-fallback text{paint-order:stroke;stroke:#071321;stroke-width:.7px;}
-@media(max-width:520px){#appShell .npl-module-crest{width:36px;height:42px;flex-basis:36px}}
-@media(prefers-reduced-motion:reduce){#appShell .npl-brand-crest{animation:none!important}}
