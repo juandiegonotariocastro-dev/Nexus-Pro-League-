@@ -136,7 +136,7 @@ function switchAccess(){
   const passwordLoginButton=$('nexusPasswordLoginButton');
   if(passwordLoginButton)passwordLoginButton.style.display=type==='admin'?'none':'';
   const googlePanel=$('nexusGoogleAccess');
-  if(googlePanel)googlePanel.style.display='grid';
+  if(googlePanel)googlePanel.style.display=type==='admin'?'grid':'none';
   const verifyAdminEmailButton=$('nexusVerifyAdminEmail');
   if(verifyAdminEmailButton)verifyAdminEmailButton.style.display=type==='admin'?'':'none';
   fillDTRequestTeams();
