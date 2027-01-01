@@ -96,33 +96,45 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Lighthouse against pull-request preview
+      - name: Run Lighthouse against preview and production
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          set -euo pipefail
           mkdir -p artifacts
+          production="https://nexus-pro-league-ewu.pages.dev"
           if [ -n "${PR_NUMBER:-}" ]; then
-            target="https://deploy-preview-${PR_NUMBER}--nexus-pro-league.netlify.app"
+            preview="https://deploy-preview-${PR_NUMBER}--nexus-pro-league.netlify.app"
           else
-            target="https://nexus-pro-league-ewu.pages.dev"
+            preview="$production"
           fi
-          echo "Running Lighthouse against ${target}"
-          npx --yes lighthouse@12 "${target}" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
-      - name: Publish performance and accessibility scores
+          echo "Running Lighthouse against preview: ${preview}"
+          npx --yes lighthouse@12 "${preview}" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-preview-lighthouse.json
+          if [ "$preview" != "$production" ]; then
+            echo "Running separate production SEO and baseline audit: ${production}"
+            npx --yes lighthouse@12 "${production}" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-production-lighthouse.json
+          else
+            cp ./artifacts/nexus-preview-lighthouse.json ./artifacts/nexus-production-lighthouse.json
+          fi
+      - name: Publish separate preview and production scores
         if: always()
         run: |
-          if [ -s artifacts/nexus-lighthouse.json ]; then
-            node -e "const r=require('./artifacts/nexus-lighthouse.json'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
-          else
-            echo "Lighthouse did not produce a report."
-            exit 1
-          fi
+          set -euo pipefail
+          for report in artifacts/nexus-preview-lighthouse.json artifacts/nexus-production-lighthouse.json; do
+            if [ -s "$report" ]; then
+              echo "## $report"
+              node -e "const r=require('./$report'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
+            else
+              echo "Missing Lighthouse report: $report"
+              exit 1
+            fi
+          done
       - name: Store Lighthouse evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nexus-team-lighthouse
-          path: artifacts/nexus-lighthouse.json
+          path: artifacts/*-lighthouse.json
           if-no-files-found: ignore
           retention-days: 14
 
