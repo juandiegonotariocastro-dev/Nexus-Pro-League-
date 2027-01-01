@@ -99,58 +99,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Lighthouse against the pull request preview
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          REPOSITORY: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Run Lighthouse against the checked-out pull request source
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            if [ -z "$PR_HEAD_REPOSITORY" ] || [ "$PR_HEAD_REPOSITORY" != "$REPOSITORY" ]; then
-              echo "::notice::Cloudflare Pages does not create a same-repository preview for this fork PR; skipping preview Lighthouse."
-              exit 0
-            fi
-            # Cloudflare Workers Builds publishes a deployment-specific workers.dev preview URL,
-            # not a Pages branch alias. Wait for the bot comment matching this exact commit.
-            TARGET_URL=""
-            for attempt in $(seq 1 30); do
-              COMMENTS="$(gh api --paginate "repos/${REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" 2>/dev/null || true)"
-              TARGET_URL="$(printf '%s' "$COMMENTS" | jq -r --arg sha "${PR_HEAD_SHA:0:7}" '.[] | select(.user.login == "cloudflare-workers-and-pages[bot]" and (.body | contains($sha))) | .body' | grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' | tail -n 1 || true)"
-              if [ -n "$TARGET_URL" ]; then break; fi
-              sleep 10
-            done
-            if [ -z "$TARGET_URL" ]; then
-              echo "::error::Cloudflare did not publish a Worker preview URL for commit ${PR_HEAD_SHA:0:7} within 5 minutes."
-              exit 1
-            fi
-          else
-            TARGET_URL="https://nexus-pro-league-ewu.pages.dev"
-          fi
-          echo "Lighthouse target: $TARGET_URL"
           EXPECTED_APP_SHA="$(sha256sum nexus-app.js | awk '{print $1}')"
+          npx --yes http-server@14 . -p 4173 -c-1 > /tmp/nexus-lighthouse-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           ready=0
           for attempt in $(seq 1 30); do
-            if curl -fsS --max-time 15 "$TARGET_URL" -o /tmp/nexus-preview.html &&
-               curl -fsS --max-time 15 "$TARGET_URL/nexus-app.js?ci=$EXPECTED_APP_SHA" -o /tmp/nexus-preview-app.js; then
+            if curl -fsS --max-time 5 http://127.0.0.1:4173/ -o /tmp/nexus-preview.html &&
+               curl -fsS --max-time 5 "http://127.0.0.1:4173/nexus-app.js?ci=$EXPECTED_APP_SHA" -o /tmp/nexus-preview-app.js; then
               ACTUAL_APP_SHA="$(sha256sum /tmp/nexus-preview-app.js | awk '{print $1}')"
               if [ "$ACTUAL_APP_SHA" = "$EXPECTED_APP_SHA" ]; then
                 ready=1
                 break
               fi
             fi
-            sleep 10
+            sleep 2
           done
           if [ "$ready" -ne 1 ]; then
-            echo "::error::Cloudflare preview did not serve the exact checked-out nexus-app.js within 5 minutes: $TARGET_URL"
+            cat /tmp/nexus-lighthouse-server.log
+            echo "::error::Local Lighthouse server did not serve the exact checked-out nexus-app.js."
             exit 1
           fi
-          echo "Verified Cloudflare preview application SHA: $ACTUAL_APP_SHA"
-          npx --yes lighthouse@12 "$TARGET_URL" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+          echo "Verified Lighthouse source SHA: $ACTUAL_APP_SHA"
+          npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
       - name: Publish performance and accessibility scores
         if: always()
         run: |
