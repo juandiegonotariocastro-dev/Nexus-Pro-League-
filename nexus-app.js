@@ -23,7 +23,7 @@ let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
 function nexusTeamBadgeMarkup(teamName){
- const words=String(teamName||'CLUB').trim().split(/\\s+/).filter(Boolean);
+ const words=String(teamName||'CLUB').trim().split(/\s+/).filter(Boolean);
  const initials=words.slice(0,2).map(x=>x[0]).join('').toUpperCase()||'FC';
  return '<svg class="teamlogo teamlogo-fallback" viewBox="0 0 96 112" role="img" aria-label="Escudo provisional de '+esc(teamName||'equipo')+'"><defs><linearGradient id="clubGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0bd"/><stop offset=".5" stop-color="#d5a94d"/><stop offset="1" stop-color="#80501c"/></linearGradient></defs><path d="M48 4 88 18v34c0 26-15 44-40 56C23 96 8 78 8 52V18Z" fill="#0b1a2c" stroke="url(#clubGold)" stroke-width="4"/><path d="M48 15 78 25v27c0 20-12 35-30 45-18-10-30-25-30-45V25Z" fill="none" stroke="#5b7895" stroke-width="2"/><text x="48" y="61" text-anchor="middle" fill="#f3d58e" font-family="Arial,sans-serif" font-size="27" font-weight="900" letter-spacing="1">'+esc(initials)+'</text><path d="M27 78h42" stroke="#d5a94d" stroke-width="3" stroke-linecap="round"/></svg>';
 }
@@ -1131,7 +1131,7 @@ function renderPlayerProfile(){
       <div class="wide"><button class="btn primary" type="button" onclick="savePlayerProfile()">Guardar cambios</button></div>
     </div>
   </section>
-  ${p.isHeadCoach?'<div class="notice">También eres DT principal de '+esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')+'.</div>':!p.team?'<section class="nexus-profile-section"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT</h3><p class="muted">Crea tu equipo para asumir el cargo de DT principal.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div class="wide"><label>Escudo del equipo (opcional)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></section>':''}
+  ${p.isHeadCoach?'<div class="notice">También eres DT principal de '+esc(db.teams.find(t=>t.id===p.coachTeamId)?.name||'tu equipo')+'.</div>':!p.team?'<section class="nexus-profile-section"><div class="eyebrow">CREA TU CLUB</div><h3>Conviértete en DT</h3><p class="muted">Crea tu equipo para asumir el cargo de DT principal.</p><div class="formgrid"><div class="wide"><label>Nombre del equipo</label><input id="selfTeamName" maxlength="60" placeholder="Nombre de tu club"></div><div class="wide"><label>Escudo oficial del equipo (obligatorio)</label><input id="selfTeamBadge" type="file" accept="image/png,image/jpeg,image/webp" required></div><div class="wide"><button class="btn primary" onclick="createTeamFromPlayer()">Crear equipo y convertirme en DT</button></div></div></section>':''}
   <section class="nexus-profile-section"><div class="nexus-section-heading"><h3>Mi cuenta</h3></div>${p.status==='picked'?' <button class="btn danger" onclick="requestTeamExit()">Solicitar salida del equipo</button>':''} <button class="btn" onclick="playerLogout()">Cerrar sesión</button></section>`;
   nexusLoadPlayerSocialCounts(p.id);
   nexusLoadOwnGlobalRank(p.id);
