@@ -176,3 +176,23 @@ body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease
   #appShell .view.active .tournament-card,
   #appShell .view.active .stat-card { animation: none !important; }
 }
+
+/* Mobile first-render optimization: defer off-screen home sections until needed. */
+@media (max-width: 700px) {
+  #appShell #inicio > .tournament-heading,
+  #appShell #inicio > .tournament-grid,
+  #appShell #inicio > #npl-approved-modules,
+  #appShell #inicio > .npl-approved-head,
+  #appShell #inicio > .npl-approved-grid,
+  #appShell #inicio > .npl-home-secondary {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+  }
+  #appShell #inicio > .tournament-grid { contain-intrinsic-size: auto 560px; }
+  #appShell #inicio > #npl-approved-modules { contain-intrinsic-size: auto 760px; }
+  #appShell #inicio .tournament-card,
+  #appShell #inicio .npl-approved-tile {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 190px;
+  }
+}
