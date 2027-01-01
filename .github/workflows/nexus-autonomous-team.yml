@@ -96,10 +96,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Lighthouse against production
+      - name: Run Lighthouse against pull-request preview
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           mkdir -p artifacts
-          npx --yes lighthouse@12 https://nexus-pro-league-ewu.pages.dev --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+          if [ -n "${PR_NUMBER:-}" ]; then
+            target="https://deploy-preview-${PR_NUMBER}--nexus-pro-league.netlify.app"
+          else
+            target="https://nexus-pro-league-ewu.pages.dev"
+          fi
+          echo "Running Lighthouse against ${target}"
+          npx --yes lighthouse@12 "${target}" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
       - name: Publish performance and accessibility scores
         if: always()
         run: |
