@@ -168,7 +168,20 @@ jobs:
         if: always()
         run: |
           if [ -s artifacts/nexus-lighthouse.json ]; then
-            node -e "const r=require('./artifacts/nexus-lighthouse.json'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
+            node <<'NODE'
+          const report = require('./artifacts/nexus-lighthouse.json');
+          const names = ['performance','accessibility','best-practices','seo'];
+          for (const name of names) {
+            const score = Math.round((report.categories[name]?.score ?? 0) * 100);
+            console.log(name + ': ' + score + '/100');
+            console.log('| ' + name + ' | ' + score + '/100 |' >> process.env.GITHUB_STEP_SUMMARY);
+          }
+          const performance = Math.round((report.categories.performance?.score ?? 0) * 100);
+          if (performance < 90) {
+            console.error('::error::Lighthouse Performance is below the NEXUS target of 90/100.');
+            process.exit(1);
+          }
+          NODE
           else
             echo "Lighthouse did not produce a report."
             exit 1
