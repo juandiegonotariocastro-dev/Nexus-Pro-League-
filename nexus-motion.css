@@ -222,3 +222,21 @@ body.npl-theme-womens-world-cup{
   #appShell button.primary,
   #appShell nav button.active{animation:none!important;box-shadow:none!important}
 }
+
+
+/* Keep the first mobile paint free of header compositing work. */
+@media(max-width:850px){
+  #appShell>header{
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    box-shadow:none!important;
+  }
+  #appShell>header .brand,
+  #appShell>header .brand .crest,
+  #appShell>header .brand .crest img{
+    animation:none!important;
+    filter:none!important;
+    box-shadow:none!important;
+    will-change:auto!important;
+  }
+}
