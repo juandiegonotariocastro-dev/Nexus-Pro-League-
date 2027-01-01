@@ -174,7 +174,7 @@ jobs:
           for (const name of names) {
             const score = Math.round((report.categories[name]?.score ?? 0) * 100);
             console.log(name + ': ' + score + '/100');
-            require('node:fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, '| ' + name + ' | ' + score + '/100 |\\n');
+            require('node:fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, '| ' + name + ' | ' + score + '/100 |\n');
           }
           const performance = Math.round((report.categories.performance?.score ?? 0) * 100);
           if (performance < 90) {
