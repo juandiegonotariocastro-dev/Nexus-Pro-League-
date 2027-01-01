@@ -849,17 +849,19 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <script id="nexus-noncritical-script-loader">
 (function(){
  const files=['./nexus-leagues.js?v=4','./nexus-modules.js','./nexus-community.js','./nexus-transmissions.js?v=20261227-perf1'];
- function loadNext(index){
-  if(index>=files.length)return;
-  const script=document.createElement('script');
-  script.src=files[index];
-  script.onload=()=>loadNext(index+1);
-  script.onerror=()=>{console.warn('NEXUS optional module failed to load:',files[index]);loadNext(index+1);};
-  document.body.appendChild(script);
- }
- const afterFirstPaint=()=>setTimeout(()=>loadNext(0),180);
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(afterFirstPaint);
- else setTimeout(()=>loadNext(0),250);
+ window.nexusScriptsReady=new Promise(resolve=>{
+  function loadNext(index){
+   if(index>=files.length){resolve();return;}
+   const script=document.createElement('script');
+   script.src=files[index];
+   script.onload=()=>loadNext(index+1);
+   script.onerror=()=>{console.warn('NEXUS optional module failed to load:',files[index]);loadNext(index+1);};
+   document.body.appendChild(script);
+  }
+  const afterFirstPaint=()=>setTimeout(()=>loadNext(0),180);
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(afterFirstPaint);
+  else setTimeout(()=>loadNext(0),250);
+ });
 })();
 </script>
 <script id="npl-approved-christmas-logo">
