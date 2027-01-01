@@ -1527,7 +1527,16 @@ document.querySelectorAll('nav button[data-view]').forEach(b=>{
   b.style.display='';
   b.classList.toggle('active',b.dataset.view==='inicio');
 });
-try { setRelampagoDefaultTimes(); renderAll(); nexusLoadPublicData(); } catch(err) { console.warn('Render público parcial:',err); }
+try {
+ setRelampagoDefaultTimes();
+ // Let the browser paint the static hero and critical shell before the full multi-view render.
+ const renderInitialApp=()=>setTimeout(()=>{
+  try { renderAll(); void nexusLoadPublicData(); }
+  catch(err) { console.warn('Render público parcial:',err); }
+ },0);
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(renderInitialApp);
+ else setTimeout(renderInitialApp,0);
+} catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
 window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
 setTimeout(nexusRestoreAdminAfterOAuth,250);
