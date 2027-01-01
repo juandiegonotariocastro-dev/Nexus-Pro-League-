@@ -45,6 +45,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => page.evaluate(() => typeof window.supabase)).toBe('object');
     await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+    await page.evaluate(() => window.nexusScriptsReady);
   });
 
   test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
