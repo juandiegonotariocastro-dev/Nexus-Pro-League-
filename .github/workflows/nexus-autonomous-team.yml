@@ -98,13 +98,20 @@ jobs:
           node-version: 22
       - name: Run Lighthouse against the pull request preview
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            TARGET_URL="https://deploy-preview-$PR_NUMBER--nexus-pro-league.netlify.app"
+            if [ -z "$PR_HEAD_REPOSITORY" ] || [ "$PR_HEAD_REPOSITORY" != "$REPOSITORY" ]; then
+              echo "::notice::Cloudflare Pages does not create a same-repository preview for this fork PR; skipping preview Lighthouse."
+              exit 0
+            fi
+            BRANCH_SLUG="$(printf '%s' "$PR_BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g')"
+            TARGET_URL="https://${BRANCH_SLUG}.nexus-pro-league-ewu.pages.dev"
           else
             TARGET_URL="https://nexus-pro-league-ewu.pages.dev"
           fi
