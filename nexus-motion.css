@@ -240,3 +240,17 @@ body.npl-theme-womens-world-cup{
     will-change:auto!important;
   }
 }
+
+
+/* Prevent the global shell fade-up from delaying the first mobile LCP paint. */
+@media(max-width:850px){
+  #appShell,
+  #appShell>header,
+  #appShell>header .brand,
+  #appShell .npl-hero{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+    filter:none!important;
+  }
+}
