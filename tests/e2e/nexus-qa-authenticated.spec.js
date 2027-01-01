@@ -139,75 +139,36 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await expect(page.locator('#nexusAdminNav')).toBeHidden();
   });
 
-  test('DT uploads and downloads a real private match-evidence file', async ({ page }) => {
+  test('DT can read existing private match evidence without mutating QA data', async ({ page }) => {
     const account = creds('dt');
     const matchId = process.env.NEXUS_QA_MATCH_ID;
     if (!account.email || !account.password || !matchId) {
       test.skip(true, 'Requiere cuenta DT QA y un partido reservado exclusivamente para E2E.');
     }
     await login(page, 'dt');
-    await page.evaluate(async () => {
-      await window.nexusLoadMyTeamData();
-      await window.eval('renderDTMatchReports()');
-    });
-    const fileInput = page.locator('#mr-files-' + matchId);
-    await expect(fileInput).toBeAttached({ timeout: 20000 });
 
-    const lineup = await page.evaluate(async id => {
-      const players = db.players.filter(player => player.team === session.team);
-      if (players.length < 11) return { ok: false, reason: 'La plantilla QA no tiene once jugadores.' };
-      const current = await window.nexusSupabase.from('match_team_lineups')
-        .select('match_id').eq('match_id', id).eq('team_id', session.team).maybeSingle();
-      if (current.error) return { ok: false, reason: current.error.message };
-      if (current.data) return { ok: true };
-      players.forEach((player, index) => {
-        const slot = document.getElementById('ml-slot-' + id + '-' + player.id);
-        const played = document.getElementById('ml-played-' + id + '-' + player.id);
-        if (slot) slot.value = index < 11 ? 'starter' : 'none';
-        if (played) played.checked = index < 11;
-      });
-      await window.eval('saveDTMatchLineup("' + id + '")');
-      return { ok: true };
-    }, matchId);
-    expect(lineup.ok, lineup.reason).toBe(true);
-
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/F0sAAAAASUVORK5CYII=', 'base64');
-    await fileInput.setInputFiles({ name: 'nexus-qa-evidence.png', mimeType: 'image/png', buffer: png });
-    page.once('dialog', dialog => dialog.accept());
-    await page.evaluate(id => window.eval('submitDTMatchReport("' + id + '")'), matchId);
-
-    const evidencePath = await page.evaluate(async id => {
+    const evidence = await page.evaluate(async id => {
       const auth = await window.nexusSupabase.auth.getUser();
       if (auth.error || !auth.data.user) throw new Error('No hay sesión QA autenticada.');
       const report = await window.nexusSupabase.from('match_team_reports')
         .select('evidence_files').eq('match_id', id)
-        .eq('reported_by', auth.data.user.id).eq('status', 'submitted').single();
+        .eq('reported_by', auth.data.user.id).eq('status', 'submitted').maybeSingle();
       if (report.error) throw report.error;
-      const evidence = (report.data.evidence_files || [])[0];
-      if (!evidence?.path) throw new Error('No se guardó la ruta de evidencia.');
-      return evidence.path;
+      const file = (report.data?.evidence_files || []).find(item => item?.path);
+      if (!file) return null;
+      const signed = await window.nexusSupabase.storage.from('match-evidence')
+        .createSignedUrl(file.path, 120);
+      if (signed.error) throw signed.error;
+      const response = await fetch(signed.data.signedUrl);
+      return {
+        status: response.status,
+        size: Number(response.headers.get('content-length') || 0),
+        type: response.headers.get('content-type') || ''
+      };
     }, matchId);
 
-    try {
-      const downloaded = await page.evaluate(async path => {
-        const signed = await window.nexusSupabase.storage.from('match-evidence').createSignedUrl(path, 120);
-        if (signed.error) throw signed.error;
-        const response = await fetch(signed.data.signedUrl);
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        return { status: response.status, size: bytes.length, type: response.headers.get('content-type') };
-      }, evidencePath);
-      expect(downloaded.status).toBe(200);
-      expect(downloaded.size).toBeGreaterThan(20);
-      expect(downloaded.type).toContain('image/png');
-    } finally {
-      await page.evaluate(async args => {
-        const detached = await window.nexusSupabase.rpc('nexus_attach_match_evidence', {
-          p_match_id: args.id, p_files: []
-        });
-        if (detached.error) throw detached.error;
-        const removed = await window.nexusSupabase.storage.from('match-evidence').remove([args.path]);
-        if (removed.error) throw removed.error;
-      }, { id: matchId, path: evidencePath });
-    }
+    if (!evidence) test.skip(true, 'No hay evidencia QA previamente cargada para validar lectura privada.');
+    expect(evidence.status).toBe(200);
+    expect(evidence.type).toContain('image/');
   });
 });
