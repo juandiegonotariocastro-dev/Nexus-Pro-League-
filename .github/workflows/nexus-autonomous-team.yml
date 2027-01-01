@@ -110,7 +110,7 @@ jobs:
               echo "::notice::Cloudflare Pages does not create a same-repository preview for this fork PR; skipping preview Lighthouse."
               exit 0
             fi
-            BRANCH_SLUG="$(printf '%s' "$PR_BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g')"
+            BRANCH_SLUG="$(printf '%s' "$PR_BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | cut -c1-28)"
             TARGET_URL="https://${BRANCH_SLUG}.nexus-pro-league-ewu.pages.dev"
           else
             TARGET_URL="https://nexus-pro-league-ewu.pages.dev"
