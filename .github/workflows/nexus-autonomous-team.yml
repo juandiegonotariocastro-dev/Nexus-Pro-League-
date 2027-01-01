@@ -160,9 +160,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -RInE 'Access-Control-Allow-Origin: \\*|dangerouslySetInnerHTML|eval\\(' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
+          if grep -RInE 'Access-Control-Allow-Origin:[[:space:]]*[*]|dangerouslySetInnerHTML|eval[(]' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
             echo "::warning::Review potentially risky browser or server configuration matches above."
           else
+            result=$?
+            if [ "$result" -ne 1 ]; then
+              echo "::error::Security configuration scan failed with grep exit code $result."
+              exit "$result"
+            fi
             echo "No flagged high-risk patterns found by the lightweight configuration review."
           fi
 
