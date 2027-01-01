@@ -867,8 +867,8 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 <script id="npl-approved-christmas-logo">
 (function(){const src="/nexus-home-crest.jpg";
 function apply(){const hero=document.querySelector('#inicio .npl-hero img.home-crest');const box=document.querySelector('#appShell > header .brand .crest');
-if(hero){const w=hero.closest('.npl-xmas-logo-wrap');if(w){w.parentNode.insertBefore(hero,w);w.remove();}hero.src=src;hero.removeAttribute('srcset');hero.alt='NEXUS PRO LEAGUE – Edición Navidad';}
-if(box){box.replaceChildren();const img=document.createElement('img');img.className='npl-header-full-logo';img.src=src;img.alt='NEXUS PRO LEAGUE – Edición Navidad';img.decoding='async';box.appendChild(img);}
+if(hero){const w=hero.closest('.npl-xmas-logo-wrap');if(w){w.parentNode.insertBefore(hero,w);w.remove();}if(hero.getAttribute('src')!==src)hero.src=src;if(hero.hasAttribute('srcset'))hero.removeAttribute('srcset');if(hero.alt!=='NEXUS PRO LEAGUE – Edición Navidad')hero.alt='NEXUS PRO LEAGUE – Edición Navidad';}
+if(box){let img=box.querySelector('img.npl-header-full-logo');if(!img||img.getAttribute('src')!==src){box.replaceChildren();img=document.createElement('img');img.className='npl-header-full-logo';img.src=src;img.alt='NEXUS PRO LEAGUE – Edición Navidad';img.decoding='async';box.appendChild(img);}}
 /* Los logos de módulo conservan su archivo individual aprobado; solo el escudo de marca usa el arte estacional. */
 document.documentElement.dataset.nplApprovedChristmasLogo='active';}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();window.addEventListener('load',apply,{once:true});setTimeout(apply,250);setTimeout(apply,900);})();
