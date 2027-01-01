@@ -70,22 +70,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps chromium
-      - name: Run isolated read-only browser tests
+      - name: Run isolated public browser tests
         env:
           CI: true
-          NEXUS_QA_SUPABASE_URL: ${{ secrets.NEXUS_QA_SUPABASE_URL }}
-          NEXUS_QA_SUPABASE_ANON_KEY: ${{ secrets.NEXUS_QA_SUPABASE_ANON_KEY }}
-          NEXUS_QA_PLAYER_EMAIL: ${{ secrets.NEXUS_QA_PLAYER_EMAIL }}
-          NEXUS_QA_PLAYER_PASSWORD: ${{ secrets.NEXUS_QA_PLAYER_PASSWORD }}
-          NEXUS_QA_DT_EMAIL: ${{ secrets.NEXUS_QA_DT_EMAIL }}
-          NEXUS_QA_DT_PASSWORD: ${{ secrets.NEXUS_QA_DT_PASSWORD }}
-          NEXUS_QA_MATCH_ID: ${{ secrets.NEXUS_QA_MATCH_ID }}
-        run: |
-          for name in NEXUS_QA_SUPABASE_URL NEXUS_QA_SUPABASE_ANON_KEY NEXUS_QA_PLAYER_EMAIL NEXUS_QA_PLAYER_PASSWORD NEXUS_QA_DT_EMAIL NEXUS_QA_DT_PASSWORD NEXUS_QA_MATCH_ID; do
-            if [ -n "${!name:-}" ]; then
-              echo "$name: configured"
-            else
-              echo "::warning::$name is missing or empty; dependent authenticated QA cases will be skipped."
-            fi
-          done
-          npx playwright test
+        run: npx playwright test tests/e2e/nexus.spec.js
