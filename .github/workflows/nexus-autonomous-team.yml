@@ -108,15 +108,20 @@ jobs:
           # Keep Lighthouse read-only and deterministic: route Supabase traffic to local empty fixtures.
           python3 - <<'PY'
           from pathlib import Path
+          import re
           source = Path("nexus-app.js").read_text()
           production_url = "https://phokjrbkdtmkpwqxrjte.supabase.co"
           if source.count(production_url) != 1:
               raise SystemExit("Expected exactly one production Supabase URL in the checked-out app.")
           source = source.replace(production_url, "http://127.0.0.1:4173/supabase", 1)
           if source.count("function nexusStartRealtime(){") != 1:
-              raise SystemExit("Expected exactly one realtime subscription function in the checked-out app.")
-          realtime_scheduler = 'if(typeof requestIdleCallback===\'function\')requestIdleCallback(nexusStartRealtime,{timeout:3000});\nelse setTimeout(nexusStartRealtime,3000);'
-          if source.count(realtime_scheduler) != 1:
+          source, scheduler_count = re.subn(
+              r"if\\(typeof requestIdleCallback===['\"]function['\"]\\)requestIdleCallback\\(nexusStartRealtime,\\{timeout:\\d+\\}\\);\\s*else setTimeout\\(nexusStartRealtime,\\d+\\);",
+              "/* realtime disabled in isolated Lighthouse harness */",
+              source,
+              count=1,
+          )
+          if scheduler_count != 1:
               raise SystemExit("Expected exactly one deferred realtime scheduler in the checked-out app.")
           source = source.replace(realtime_scheduler, "/* realtime disabled in isolated Lighthouse harness */", 1)
           if "requestIdleCallback(nexusStartRealtime" in source or "setTimeout(nexusStartRealtime" in source:
