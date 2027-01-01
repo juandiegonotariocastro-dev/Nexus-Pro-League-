@@ -130,19 +130,16 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
   });
 
   test('admin-only UI permissions use a role fixture, not a password Auth session', async ({ page }) => {
-    await page.evaluate(() => {
-      window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();");
-    });
-    const adminCanOpen = await page.evaluate(() => {
-      window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();show('nexusAdminAudit');");
-      return document.querySelector('#nexusAdminAudit')?.classList.contains('active') === true;
-    });
+    // Mirror the public role-permission fixture: the role alone is sufficient for this UI gate.
+    await page.evaluate(() => window.eval("session = { role: 'admin' }; applyPermissions();"));
+    const adminCanOpen = await page.evaluate(() => show('nexusAdminAudit'));
     expect(adminCanOpen).toBe(true);
+    await expect(page.locator('#nexusAdminAudit')).toHaveClass(/active/);
 
     const playerIsBlocked = await page.evaluate(() => {
-      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();show('inicio');");
+      window.eval("session = { role: 'player' }; applyPermissions(); show('inicio');");
       const before = document.querySelector('#nexusAdminAudit')?.classList.contains('active') === true;
-      const opened = window.eval("show('nexusAdminAudit')");
+      const opened = show('nexusAdminAudit');
       const after = document.querySelector('#nexusAdminAudit')?.classList.contains('active') === true;
       return !before && opened === false && !after;
     });
