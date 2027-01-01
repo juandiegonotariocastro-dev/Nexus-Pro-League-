@@ -32,6 +32,9 @@ async function login(page, role) {
   await page.locator('#accessUser').fill(account.email);
   await page.locator('#accessPass').fill(account.password);
   await page.locator('#nexusPasswordLoginButton').click();
+  // Clear credentials immediately after the handler captures them so failure snapshots never retain them.
+  await page.locator('#accessPass').fill('');
+  await page.locator('#accessUser').fill('');
   await expect(page.locator('#loginGate')).toBeHidden({ timeout: 20000 });
   await expect(page.locator('#nexusHeaderAccount')).toBeVisible();
   const roleInApp = await page.evaluate(() => window.eval('session?.role'));
@@ -103,6 +106,9 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await page.locator('#accessPass').fill(account.password);
     const dialogPromise = page.waitForEvent('dialog');
     await page.locator('#nexusPasswordLoginButton').click();
+    // Playwright failure artifacts must not contain QA credentials.
+    await page.locator('#accessPass').fill('');
+    await page.locator('#accessUser').fill('');
     const dialog = await dialogPromise;
     expect(dialog.message()).toContain('No tienes un equipo asignado como DT');
     await dialog.accept();
