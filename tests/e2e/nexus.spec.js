@@ -112,6 +112,9 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await expect(header).toHaveCSS('position', 'sticky');
       await page.evaluate(() => window.nexusOpenNavigation());
       await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('position', 'static');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('max-height', 'none');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('overflow-y', 'visible');
       await expect.poll(() => page.locator('#nexusNavOverlay').evaluate(el => el.parentElement === document.body)).toBe(true);
       const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
         [...new Set(buttons.map(button => button.dataset.view))]
@@ -516,6 +519,9 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.nexusOpenNavigation());
     await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('position', 'static');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('max-height', 'none');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('overflow-y', 'visible');
     const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
       [...new Set(buttons.map(button => button.dataset.view))]
     );
