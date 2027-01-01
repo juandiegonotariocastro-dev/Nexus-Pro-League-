@@ -83,7 +83,15 @@ jobs:
           NEXUS_QA_DT_EMAIL: ${{ secrets.NEXUS_QA_DT_EMAIL }}
           NEXUS_QA_DT_PASSWORD: ${{ secrets.NEXUS_QA_DT_PASSWORD }}
           NEXUS_QA_MATCH_ID: ${{ secrets.NEXUS_QA_MATCH_ID }}
-        run: npx playwright test
+        run: |
+          for name in NEXUS_QA_SUPABASE_URL NEXUS_QA_SUPABASE_ANON_KEY NEXUS_QA_PLAYER_EMAIL NEXUS_QA_PLAYER_PASSWORD NEXUS_QA_DT_EMAIL NEXUS_QA_DT_PASSWORD NEXUS_QA_MATCH_ID; do
+            if [ -n "${!name:-}" ]; then
+              echo "$name: configured"
+            else
+              echo "::warning::$name is missing or empty; dependent authenticated QA cases will be skipped."
+            fi
+          done
+          npx playwright test
       - name: Save browser diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
