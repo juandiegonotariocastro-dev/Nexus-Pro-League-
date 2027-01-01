@@ -21,6 +21,9 @@ async function prepareQa(page) {
 async function openApp(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => typeof window.nexusSupabase)).toBe('object');
+  // Wait for the sequenced noncritical modules before asserting module-owned views or permissions.
+  await page.evaluate(() => window.nexusScriptsReady);
+  await expect(page.locator('#nexusAdminAudit')).toBeAttached();
 }
 
 async function login(page, role) {
