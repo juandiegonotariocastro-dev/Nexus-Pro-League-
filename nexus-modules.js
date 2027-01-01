@@ -30,7 +30,7 @@ function setup(){
  '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleCalendar()">Actualizar</button><span id="nexusCalendarStatus" class="muted">Cargando agenda…</span></div><div class="two"><div><h2>Competiciones</h2><div id="nexusCompetitionCalendar"></div></div><div><h2>Eventos Nexus</h2><div id="nexusThemeCalendar"></div></div></div><div class="card" id="nexusCalendarAdmin" style="display:none"><h2>Crear evento temático</h2><p class="muted">Programa eventos oficiales; solo los publicados y vigentes aparecen al público.</p><div class="formgrid"><div><label>Clave del evento</label><input id="nexusEventKey" maxlength="80" placeholder="nexus-season-2027"></div><div><label>Título</label><input id="nexusEventTitle" maxlength="120"></div><div><label>Clave visual</label><input id="nexusEventTheme" maxlength="80" value="npl-theme-custom" placeholder="npl-theme-custom"></div><div><label>Inicio</label><input id="nexusEventStart" type="datetime-local" required></div><div><label>Fin</label><input id="nexusEventEnd" type="datetime-local" required></div><div><label>Zona horaria</label><input id="nexusEventTimezone" value="America/Mexico_City"></div><div><label>Prioridad (1–1000)</label><input id="nexusEventPriority" type="number" min="1" max="1000" value="100"></div><div><label>Estado</label><select id="nexusEventStatus"><option value="draft">Borrador</option><option value="scheduled" selected>Programado</option><option value="published">Publicado</option><option value="cancelled">Cancelado</option></select></div><div><label>URL HTTPS (opcional)</label><input id="nexusEventSource" type="url" placeholder="https://…"></div><div><label>Descripción</label><textarea id="nexusEventDescription" rows="3" maxlength="2000"></textarea></div><div class="actions"><button class="btn primary" onclick="nexusModuleCreateThemeEvent()">Guardar evento</button></div></div></div>');
  addView('nexusNotifications','Notificaciones Nexus','Avisos personales sobre fichajes, cartas, solicitudes y actividad de tus equipos.',
  '<div class="nexus-module-toolbar"><button class="btn" onclick="nexusModuleNotifications()">Actualizar</button><span id="nexusNotificationsStatus" class="muted">Consulta tus notificaciones.</span></div><div id="nexusNotificationsList"></div>');
- addView('nexusAdminAudit','Centro de auditoría','Supervisión de acceso y disponibilidad operativa. Las comprobaciones son de solo lectura y no cambian registros.', '<div class="nexus-module-toolbar"><button class="btn primary" onclick="nexusModuleRunAdminAudit()">Ejecutar auditoría</button><span id="nexusAdminAuditStatus" class="muted">Auditoría pendiente de ejecutar.</span></div><div id="nexusAdminAuditSummary" class="grid"></div><div class="card"><h2>Comprobaciones</h2><div id="nexusAdminAuditChecks">'+empty('Ejecuta la auditoría para revisar la conexión y los módulos críticos.')+'</div></div><p class="muted">Esta revisión no sustituye pruebas con cuentas reales, revisión de políticas RLS ni auditoría de eventos del servidor.</p>');
+ addView('nexusAdminAudit','Centro de auditoría','Supervisión operativa y deportiva de solo lectura. No modifica resultados, plantillas ni inscripciones.', '<div class="nexus-module-toolbar"><button class="btn primary" onclick="nexusModuleRunAdminAudit()">Ejecutar auditoría técnica</button><button class="btn" onclick="nexusModuleCompetitionHealth()">Revisar estado de competiciones</button><span id="nexusAdminAuditStatus" class="muted">Auditoría pendiente de ejecutar.</span></div><div id="nexusAdminAuditSummary" class="grid"></div><div class="card"><h2>Comprobaciones técnicas</h2><div id="nexusAdminAuditChecks">'+empty('Ejecuta la auditoría para revisar la conexión y los módulos críticos.')+'</div></div><div class="card"><h2>Estado deportivo de las competiciones</h2><p class="muted">Alertas informativas: jornadas sin fecha, partidos con reportes incompletos, inscripciones pendientes y plantillas por encima del límite.</p><div id="nexusCompetitionHealthSummary" class="grid"></div><div id="nexusCompetitionHealthDetails">'+empty('Pulsa “Revisar estado de competiciones” para consultar los datos actuales.')+'</div></div><p class="muted">Las alertas no sancionan, no cambian estados y no sustituyen una revisión humana.</p>');
  addView('nexusAdminTeams','Equipos registrados','Revisa los clubes y aprueba los que cumplan los requisitos.','<div id="nexusAdminTeamsList"></div>');
  addView('nexusAdminEntries','Inscripciones a ligas','Consulta las solicitudes de equipos para cada competición y confirma su participación.','<div id="nexusAdminEntriesList"></div>');
  addView('nexusAdminPlayers','Jugadores registrados','Directorio de cuentas de jugadores de NEXUS PRO LEAGUE.','<div id="nexusAdminPlayersList"></div>');
@@ -38,10 +38,74 @@ function setup(){
  const oldRender=renderAll;renderAll=function(){oldRender();nexusModuleRefresh().catch(e=>console.warn('NEXUS modules:',e));};
  const oldPerm=applyPermissions;applyPermissions=function(){oldPerm();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
  const oldLogout=logout;logout=async function(){await oldLogout();const b=document.getElementById('nexusControlNav');if(b)b.style.display=admin()?'':'none';};
- window.nexusModuleRunAdminAudit=loadAdminAudit;window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleUpdateThemeEvent=updateThemeEventStatus;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
+ window.nexusModuleRunAdminAudit=loadAdminAudit;window.nexusModuleCompetitionHealth=loadCompetitionHealth;window.nexusModuleNews=loadNews;window.nexusModulePublish=publishMedia;window.nexusModulePublishAnnouncement=publishAnnouncement;window.nexusModuleCards=loadCards;window.nexusModuleOpenPack=openPack;window.nexusModuleAdjustCredits=adjustCredits;window.nexusModuleSaveScout=saveScout;window.nexusModuleRequestScout=requestScout;window.nexusModuleRespondScout=respondScout;window.nexusModuleCalendar=loadCalendar;window.nexusModuleCreateThemeEvent=createThemeEvent;window.nexusModuleUpdateThemeEvent=updateThemeEventStatus;window.nexusModuleNotifications=loadNotifications;window.nexusModuleMarkRead=markRead;
  applyPermissions();nexusRefreshNavGroups();
  nexusModuleRefresh(true).catch(e=>console.warn('NEXUS initialization:',e));
  if(document.querySelector('#appShell main .view.active')?.id!=='nexusCalendar')loadCalendar().catch(e=>console.warn('NEXUS seasonal calendar:',e));
+}
+async function loadCompetitionHealth(){
+ if(!admin())return;
+ const summary=document.getElementById('nexusCompetitionHealthSummary'),details=document.getElementById('nexusCompetitionHealthDetails');
+ if(!summary||!details)return;
+ summary.innerHTML=card('Consulta','<h2>En curso</h2>','SOLO LECTURA');
+ details.innerHTML=empty('Consultando competiciones, temporadas, partidos, reportes y plantillas…');
+ const read=async(key,query)=>{
+  try{const r=await query;if(r.error)throw r.error;return{key,rows:r.data||[],error:null,capped:(r.data||[]).length>=2000};}
+  catch(e){return{key,rows:[],error:e.message||String(e),capped:false};}
+ };
+ const base=await Promise.all([
+  read('competiciones',supabase.from('competitions').select('id,name,nexus_league_key').not('nexus_league_key','is',null).limit(2000)),
+  read('integrantes',supabase.from('team_members').select('team_id,membership_role').limit(2000))
+ ]);
+ const compRows=base[0].rows.filter(x=>['liga_mexicana_nexus','nexus_premier_league','nexus_mundial'].includes(x.nexus_league_key));
+ const compIds=compRows.map(x=>x.id);
+ const seasonResult=compIds.length?await read('temporadas oficiales',supabase.from('nexus_league_seasons').select('competition_id,season_id').in('competition_id',compIds).limit(2000)):{key:'temporadas oficiales',rows:[],error:null,capped:false};
+ const seasonRows=seasonResult.rows;
+ const seasonIds=[...new Set(seasonRows.map(x=>x.season_id).filter(Boolean))];
+ const [entryResult,fixtureResult,matchResult]=await Promise.all([
+  compIds.length?read('inscripciones',supabase.from('competition_entries').select('id,competition_id,season_id,team_id,status').in('competition_id',compIds).limit(2000)):{key:'inscripciones',rows:[],error:null,capped:false},
+  seasonIds.length?read('jornadas',supabase.from('league_fixtures').select('id,season_id,home_team_id,away_team_id,round_number,match_id,status').in('season_id',seasonIds).limit(2000)):{key:'jornadas',rows:[],error:null,capped:false},
+  compIds.length?read('partidos',supabase.from('matches').select('id,competition_id,season_id,home_team_id,away_team_id,status,match_date').in('competition_id',compIds).limit(2000)):{key:'partidos',rows:[],error:null,capped:false}
+ ]);
+ const fixtureRows=fixtureResult.rows;
+ const fixtureMatchIds=[...new Set(fixtureRows.map(x=>x.match_id).filter(Boolean))];
+ const reportResult=fixtureMatchIds.length?await read('reportes',supabase.from('match_team_reports').select('match_id,team_id,status').in('match_id',fixtureMatchIds).limit(2000)):{key:'reportes',rows:[],error:null,capped:false};
+ const results=[...base,{...seasonResult},{...entryResult},{...fixtureResult},{...matchResult},{...reportResult}];
+ const errors=results.filter(x=>x.error);
+ const entries=entryResult.rows;
+ const pendingEntries=entries.filter(x=>String(x.status||'').toLowerCase()==='registered');
+ const matches=new Map(matchResult.rows.map(x=>[x.id,x]));
+ const missingMatch=fixtureRows.filter(f=>!f.match_id||!matches.has(f.match_id));
+ const missingDate=fixtureRows.filter(f=>{const m=matches.get(f.match_id);return !!m&&!m.match_date;});
+ const reportsByMatch=new Map();
+ reportResult.rows.forEach(r=>{if(!reportsByMatch.has(r.match_id))reportsByMatch.set(r.match_id,new Map());reportsByMatch.get(r.match_id).set(r.team_id,r.status);});
+ const incompleteReports=fixtureRows.filter(f=>{
+  const m=matches.get(f.match_id);if(!m||String(m.status||'').toLowerCase()!=='finished')return false;
+  const sent=reportsByMatch.get(m.id)||new Map();
+  return [m.home_team_id,m.away_team_id].filter(Boolean).some(teamId=>sent.get(teamId)!=='confirmed');
+ });
+ const rosterCounts=new Map();
+ base[1].rows.filter(x=>String(x.membership_role||'').toLowerCase()==='player'&&x.team_id).forEach(x=>rosterCounts.set(x.team_id,(rosterCounts.get(x.team_id)||0)+1));
+ const oversized=[...rosterCounts.entries()].filter(([,n])=>n>18);
+ const metrics=[
+  ['Ligas oficiales',compRows.length],
+  ['Inscripciones pendientes',pendingEntries.length],
+  ['Jornadas sin partido asociado',missingMatch.length],
+  ['Partidos sin fecha asignada',missingDate.length],
+  ['Partidos finalizados con reportes por confirmar',incompleteReports.length],
+  ['Plantillas por encima de 18 jugadores',oversized.length]
+ ];
+ summary.innerHTML=metrics.map(([label,n])=>card(label,'<h2>'+n+'</h2>',n?'REVISAR':'OK')).join('');
+ const lines=[];
+ if(pendingEntries.length)lines.push('<h3>Inscripciones pendientes</h3>'+pendingEntries.slice(0,30).map(x=>'<div class="player"><div><b>Inscripción '+esc(String(x.id).slice(0,8))+'</b><small>Estado: '+esc(x.status||'sin estado')+' · Temporada: '+esc(x.season_id||'sin temporada')+'</small></div></div>').join(''));
+ if(missingMatch.length)lines.push('<h3>Jornadas sin partido asociado</h3>'+missingMatch.slice(0,30).map(x=>'<div class="player"><div><b>Jornada '+esc(x.round_number??'—')+'</b><small>Temporada: '+esc(x.season_id||'—')+'</small></div></div>').join(''));
+ if(missingDate.length)lines.push('<h3>Partidos sin fecha asignada</h3>'+missingDate.slice(0,30).map(x=>'<div class="player"><div><b>Partido '+esc(String(x.match_id).slice(0,8))+'</b><small>Jornada '+esc(x.round_number??'—')+'</small></div></div>').join(''));
+ if(incompleteReports.length)lines.push('<h3>Reportes por confirmar</h3>'+incompleteReports.slice(0,30).map(x=>{const m=matches.get(x.match_id),sent=reportsByMatch.get(m.id)||new Map();return '<div class="player"><div><b>Partido '+esc(String(m.id).slice(0,8))+'</b><small>Jornada '+esc(x.round_number??'—')+' · '+[m.home_team_id,m.away_team_id].filter(Boolean).filter(id=>sent.get(id)==='confirmed').length+'/2 reportes confirmados</small></div></div>';}).join(''));
+ if(oversized.length)lines.push('<h3>Plantillas por encima del límite</h3>'+oversized.map(([teamId,n])=>'<div class="player"><div><b>Equipo '+esc(String(teamId).slice(0,8))+'</b><small>'+n+' jugadores registrados</small></div></div>').join(''));
+ if(errors.length)lines.push('<h3>Fuentes no disponibles</h3>'+errors.map(x=>'<div class="player"><div><b>'+esc(x.key)+'</b><small>'+esc(x.error)+'</small></div><span class="pill">No verificado</span></div>').join(''));
+ if(results.some(x=>x.capped))lines.push('<p class="muted">Aviso: al menos una consulta alcanzó el límite de 2,000 filas; los totales pueden estar incompletos.</p>');
+ if(!lines.length)lines.push(empty('No se detectaron alertas en las fuentes consultadas.'));
+ details.innerHTML=lines.join('');
 }
 async function loadAdminAudit(){
  if(!admin())return;
