@@ -93,6 +93,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -116,18 +118,24 @@ jobs:
             TARGET_URL="https://nexus-pro-league-ewu.pages.dev"
           fi
           echo "Lighthouse target: $TARGET_URL"
+          EXPECTED_APP_SHA="$(sha256sum nexus-app.js | awk '{print $1}')"
           ready=0
           for attempt in $(seq 1 30); do
-            if curl -fsS --max-time 15 "$TARGET_URL" -o /tmp/nexus-preview.html; then
-              ready=1
-              break
+            if curl -fsS --max-time 15 "$TARGET_URL" -o /tmp/nexus-preview.html &&
+               curl -fsS --max-time 15 "$TARGET_URL/nexus-app.js?ci=$EXPECTED_APP_SHA" -o /tmp/nexus-preview-app.js; then
+              ACTUAL_APP_SHA="$(sha256sum /tmp/nexus-preview-app.js | awk '{print $1}')"
+              if [ "$ACTUAL_APP_SHA" = "$EXPECTED_APP_SHA" ]; then
+                ready=1
+                break
+              fi
             fi
             sleep 10
           done
           if [ "$ready" -ne 1 ]; then
-            echo "::error::Preview did not become reachable in 5 minutes: $TARGET_URL"
+            echo "::error::Cloudflare preview did not serve the exact checked-out nexus-app.js within 5 minutes: $TARGET_URL"
             exit 1
           fi
+          echo "Verified Cloudflare preview application SHA: $ACTUAL_APP_SHA"
           npx --yes lighthouse@12 "$TARGET_URL" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
       - name: Publish performance and accessibility scores
         if: always()
