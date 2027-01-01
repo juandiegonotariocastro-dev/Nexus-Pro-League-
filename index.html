@@ -532,6 +532,14 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
  #appShell .view.active{animation:none!important;transform:none!important;}
  #appShell main .view{scroll-margin-top:12px;}
 }
+/* The drawer owns its scroll area; do not inherit sticky horizontal nav constraints. */
+#nexusNavOverlay nav#nav{
+ position:static!important;
+ top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;
+ z-index:auto!important;
+ width:100%!important;height:auto!important;max-height:none!important;
+ overflow:visible!important;overflow-x:visible!important;overflow-y:visible!important;
+}
 </style>
 
 <style id="npl-mobile-navigation-scroll-runway">
