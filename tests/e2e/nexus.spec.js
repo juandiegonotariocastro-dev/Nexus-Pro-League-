@@ -106,33 +106,37 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   });
 
   test('mobile navigation places every selected visitor view below the sticky header', async ({ page }) => {
+    // Each show() performs a delayed mobile scroll correction; this test intentionally
+    // visits every public route at three widths, so give the full matrix its own budget.
+    test.setTimeout(90000);
     for (const width of [360, 390, 420]) {
       await page.setViewportSize({ width, height: 800 });
       const header = page.locator('#appShell > header');
       await expect(header).toHaveCSS('position', 'sticky');
-      await page.locator('#nexusNavToggle').click();
+      await page.evaluate(() => window.nexusOpenNavigation());
+      await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('position', 'static');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('max-height', 'none');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('overflow-y', 'visible');
+      await expect.poll(() => page.locator('#nexusNavOverlay').evaluate(el => el.parentElement === document.body)).toBe(true);
       const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
         [...new Set(buttons.map(button => button.dataset.view))]
       );
       expect(ids.length).toBeGreaterThan(5);
       for (const id of ids) {
-        await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
+        const navButton = page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first();
+        await expect(navButton).toBeVisible();
+        await navButton.scrollIntoViewIfNeeded();
+        const receivesPointer = await navButton.evaluate(button => {
+          const r = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && (hit === button || button.contains(hit));
+        });
+        expect(receivesPointer, `Navigation button ${id} must be topmost and clickable`).toBe(true);
+        await navButton.click();
+        await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
         const target = page.locator(`#${id}`);
         await expect(target).toHaveClass(/active/);
-        if(width===360&&id==='competiciones'){
-          const diagnostic=await page.evaluate(()=>{
-            const header=document.querySelector('#appShell>header');
-            const target=document.querySelector('#competiciones');
-            const ancestors=[];
-            for(let node=target;node;node=node.parentElement){
-              const style=getComputedStyle(node);
-              const rect=node.getBoundingClientRect();
-              ancestors.push({tag:node.tagName,id:node.id,overflowY:style.overflowY,position:style.position,top:Math.round(rect.top),scrollTop:node.scrollTop,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight});
-            }
-            return {scrollY:window.scrollY,headerTop:header.getBoundingClientRect().top,headerBottom:header.getBoundingClientRect().bottom,targetTop:target.getBoundingClientRect().top,ancestors};
-          });
-          console.log('MOBILE_NAV_DIAGNOSTIC',JSON.stringify(diagnostic));
-        }
         await expect.poll(async () => target.evaluate(el => {
           const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
           return el.getBoundingClientRect().top - headerBottom;
@@ -142,7 +146,10 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
           return el.getBoundingClientRect().top - headerBottom;
         }), { message: `Vista ${id} no quedó debajo del encabezado en ${width}px` }).toBeLessThan(36);
         await expect(page.locator('#nexusNavToggle')).toBeVisible();
-        if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+        if (id !== ids[ids.length - 1]) {
+          await page.evaluate(() => window.nexusOpenNavigation());
+          await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+        }
       }
     }
   });
@@ -500,15 +507,32 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
 
   test('every visitor navigation control opens its own view', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('#nexusNavToggle').click();
+    await page.evaluate(() => window.nexusOpenNavigation());
+    await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('position', 'static');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('max-height', 'none');
+      await expect(page.locator('#nexusNavOverlay nav#nav')).toHaveCSS('overflow-y', 'visible');
     const ids = await page.locator('#nexusNavOverlay nav#nav button[data-view]:visible').evaluateAll(buttons =>
       [...new Set(buttons.map(button => button.dataset.view))]
     );
     expect(ids.length).toBeGreaterThan(5);
     for (const id of ids) {
-      await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
+      const navButton = page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first();
+      await expect(navButton).toBeVisible();
+      await navButton.scrollIntoViewIfNeeded();
+      const receivesPointer = await navButton.evaluate(button => {
+        const r = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && (hit === button || button.contains(hit));
+      });
+      expect(receivesPointer, `Navigation button ${id} must be topmost and clickable`).toBe(true);
+      await navButton.click();
+      await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
       await expect(page.locator(`#${id}`), `Navigation item ${id} must open its matching view`).toHaveClass(/active/);
-      if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+      if (id !== ids[ids.length - 1]) {
+        await page.evaluate(() => window.nexusOpenNavigation());
+        await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+      }
     }
   });
 

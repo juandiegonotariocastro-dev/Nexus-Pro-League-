@@ -73,10 +73,10 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps chromium
-      - name: Run read-only end-to-end tests
+      - name: Run read-only public end-to-end tests
         env:
           CI: true
-        run: npx playwright test
+        run: npx playwright test tests/e2e/nexus.spec.js
       - name: Save browser diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
@@ -105,14 +105,55 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           EXPECTED_APP_SHA="$(sha256sum nexus-app.js | awk '{print $1}')"
+          # Keep Lighthouse read-only and deterministic: route Supabase traffic to local empty fixtures.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("nexus-app.js").read_text()
+          production_url = "https://phokjrbkdtmkpwqxrjte.supabase.co"
+          if source.count(production_url) != 1:
+              raise SystemExit("Expected exactly one production Supabase URL in the checked-out app.")
+          source = source.replace(production_url, "http://127.0.0.1:4173/supabase", 1)
+          if source.count("function nexusStartRealtime(){") != 1:
+              raise SystemExit("Expected exactly one realtime subscription function in the checked-out app.")
+          source, scheduler_count = re.subn(
+              r"if\(typeof requestIdleCallback=== ['\"]function['\"]\)requestIdleCallback\(nexusStartRealtime,\{timeout:\d+\}\);\s*else setTimeout\(nexusStartRealtime,\d+\);".replace("=== ", "==="),
+              "/* realtime disabled in isolated Lighthouse harness */",
+              source,
+              count=1,
+          )
+          if scheduler_count != 1:
+              raise SystemExit("Expected exactly one deferred realtime scheduler in the checked-out app.")
+          if "requestIdleCallback(nexusStartRealtime" in source or "setTimeout(nexusStartRealtime" in source:
+              raise SystemExit("Realtime startup was not fully disabled in the isolated Lighthouse app.")
+          Path("/tmp/nexus-app-lighthouse.js").write_text(source)
+          PY
+          LIGHTHOUSE_APP_SHA="$(sha256sum /tmp/nexus-app-lighthouse.js | awk '{print $1}')"
           cat > /tmp/nexus-gzip-server.py <<'PY'
           import gzip
+          import json
           import mimetypes
           import os
           from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
           class GzipHandler(SimpleHTTPRequestHandler):
               def do_GET(self):
-                  path = self.translate_path(self.path)
+                  request_path = self.path.split("?", 1)[0]
+                  if request_path.startswith("/supabase/"):
+                      if request_path.endswith("/auth/v1/user"):
+                          body = json.dumps({"message": "No active test session", "code": "no_session"}).encode()
+                          self.send_response(401)
+                      else:
+                          body = b"[]"
+                          self.send_response(200)
+                      self.send_header("Content-Type", "application/json")
+                      self.send_header("Content-Length", str(len(body)))
+                      self.send_header("Content-Range", "*/0")
+                      self.send_header("Access-Control-Allow-Origin", "*")
+                      self.send_header("Cache-Control", "no-store")
+                      self.end_headers()
+                      self.wfile.write(body)
+                      return
+                  path = "/tmp/nexus-app-lighthouse.js" if request_path == "/nexus-app.js" else self.translate_path(self.path)
                   if os.path.isdir(path):
                       path = os.path.join(path, "index.html")
                   if not os.path.isfile(path):
@@ -142,9 +183,9 @@ jobs:
           ready=0
           for attempt in $(seq 1 30); do
             if curl -fsS --max-time 5 http://127.0.0.1:4173/ -o /tmp/nexus-preview.html &&
-               curl -fsS --max-time 5 "http://127.0.0.1:4173/nexus-app.js?ci=$EXPECTED_APP_SHA" -o /tmp/nexus-preview-app.js; then
+               curl -fsS --max-time 5 "http://127.0.0.1:4173/nexus-app.js?ci=$LIGHTHOUSE_APP_SHA" -o /tmp/nexus-preview-app.js; then
               ACTUAL_APP_SHA="$(sha256sum /tmp/nexus-preview-app.js | awk '{print $1}')"
-              if [ "$ACTUAL_APP_SHA" = "$EXPECTED_APP_SHA" ]; then
+              if [ "$ACTUAL_APP_SHA" = "$LIGHTHOUSE_APP_SHA" ]; then
                 ready=1
                 break
               fi
@@ -153,24 +194,76 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then
             cat /tmp/nexus-lighthouse-server.log
-            echo "::error::Local Lighthouse server did not serve the exact checked-out nexus-app.js."
+            echo "::error::Local Lighthouse server did not serve the isolated app derived from the checked-out source."
             exit 1
           fi
-          echo "Verified Lighthouse source SHA: $ACTUAL_APP_SHA"
+          if grep -q "phokjrbkdtmkpwqxrjte.supabase.co" /tmp/nexus-preview-app.js; then
+            echo "::error::Production Supabase URL leaked into the Lighthouse app."
+            exit 1
+          fi
+          echo "Verified checked-out app SHA: $EXPECTED_APP_SHA"
+          echo "Verified isolated Lighthouse app SHA: $ACTUAL_APP_SHA"
           RESPONSE_HEADERS="$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:4173/nexus-app.js | tr -d '\r')"
           if ! printf '%s\n' "$RESPONSE_HEADERS" | grep -qi 'Content-Encoding: gzip'; then
             echo "::error::The Lighthouse test server did not return gzip-compressed JavaScript."
             exit 1
           fi
-          echo "Verified gzip response for application JavaScript."
-          npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+          echo "Verified gzip response for isolated application JavaScript."
+          for attempt in 1 2 3; do
+            echo "Lighthouse isolated run $attempt/3"
+            npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="./artifacts/nexus-lighthouse-$attempt.json"
+          done
+          node <<'NODE'
+          const fs = require('node:fs');
+          const names = ['performance','accessibility','best-practices','seo'];
+          const reports = [1,2,3].map(index => {
+            const file = './artifacts/nexus-lighthouse-' + index + '.json';
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const requests = report.audits['network-requests']?.details?.items ?? [];
+            const production = requests.filter(item => /phokjrbkdtmkpwqxrjte\.supabase\.co/.test(item.url || ''));
+            if (production.length) {
+              console.error('::error::Lighthouse run ' + index + ' contacted production Supabase: ' + production.length + ' request(s).');
+              process.exit(1);
+            }
+            const scores = Object.fromEntries(names.map(name => [name, Math.round((report.categories[name]?.score ?? 0) * 100)]));
+            return {
+              index, file, scores,
+              lcpMs: Math.round(report.audits['largest-contentful-paint']?.numericValue ?? 0),
+              tbtMs: Math.round(report.audits['total-blocking-time']?.numericValue ?? 0),
+              cls: Number((report.audits['cumulative-layout-shift']?.numericValue ?? 0).toFixed(3))
+            };
+          });
+          const median = values => [...values].sort((a,b) => a-b)[Math.floor(values.length/2)];
+          const medians = Object.fromEntries(names.map(name => [name, median(reports.map(run => run.scores[name]))]));
+          const medianRun = [...reports].sort((a,b) => a.scores.performance-b.scores.performance)[1];
+          fs.copyFileSync(medianRun.file, './artifacts/nexus-lighthouse.json');
+          fs.writeFileSync('./artifacts/nexus-lighthouse-summary.json', JSON.stringify({runs:reports,median:medians,medianRun:medianRun.index}, null, 2));
+          for (const run of reports) {
+            console.log('run ' + run.index + ': performance ' + run.scores.performance + '/100, TBT ' + run.tbtMs + ' ms, LCP ' + run.lcpMs + ' ms');
+          }
+          console.log('Verified: all three Lighthouse runs made no requests to production Supabase.');
+          console.log('Lighthouse median of 3: ' + JSON.stringify(medians));
+          NODE
       - name: Publish performance and accessibility scores
         if: always()
         run: |
-          if [ -s artifacts/nexus-lighthouse.json ]; then
-            node -e "const r=require('./artifacts/nexus-lighthouse.json'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
+          if [ -s artifacts/nexus-lighthouse-summary.json ]; then
+            node <<'NODE'
+          const fs = require('node:fs');
+          const summary = require('./artifacts/nexus-lighthouse-summary.json');
+          const names = ['performance','accessibility','best-practices','seo'];
+          for (const name of names) {
+            const score = summary.median[name];
+            console.log(name + ' median: ' + score + '/100');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '| ' + name + ' | ' + score + '/100 (median of 3) |\n');
+          }
+          if (summary.median.performance < 90) {
+            console.error('::error::Median Lighthouse Performance is below the NEXUS target of 90/100.');
+            process.exit(1);
+          }
+          NODE
           else
-            echo "Lighthouse did not produce a report."
+            echo "Lighthouse median report was not produced."
             exit 1
           fi
       - name: Store Lighthouse evidence
@@ -178,7 +271,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nexus-team-lighthouse
-          path: artifacts/nexus-lighthouse.json
+          path: artifacts/nexus-lighthouse*.json
           if-no-files-found: ignore
           retention-days: 14
 

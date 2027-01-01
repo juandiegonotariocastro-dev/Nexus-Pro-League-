@@ -192,3 +192,65 @@ body.npl-theme-womens-world-cup{
   #appShell img.npl-card-crest,
   #appShell img.teamlogo{animation:none!important;will-change:auto}
 }
+
+
+/* Mobile Lighthouse follow-up: keep identity motion, remove expensive blur/filter entrances. */
+@media(max-width:850px){
+  #npl-motion-atmosphere{display:none!important}
+  #appShell .view.active{animation:none!important;filter:none!important}
+  #appShell .view.active .home-feature,
+  #appShell .view.active .tournament-card,
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .stat-card,
+  #appShell .view.active .award-card{
+    animation:none!important;
+    filter:none!important;
+  }
+  #appShell .brand-crest-img,
+  #appShell .brand-crest-svg,
+  #appShell .home-crest,
+  #appShell .section-brand img.module-crest,
+  #appShell img.npl-module-crest,
+  #appShell img.npl-card-crest,
+  #appShell img.teamlogo{
+    animation:nplLogoDrift2026 6s ease-in-out infinite!important;
+    filter:none!important;
+    will-change:transform;
+  }
+  #appShell .btn.primary,
+  #appShell button.primary,
+  #appShell nav button.active{animation:none!important;box-shadow:none!important}
+}
+
+
+/* Keep the first mobile paint free of header compositing work. */
+@media(max-width:850px){
+  #appShell>header{
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    box-shadow:none!important;
+  }
+  #appShell>header .brand,
+  #appShell>header .brand .crest,
+  #appShell>header .brand .crest img{
+    animation:none!important;
+    filter:none!important;
+    box-shadow:none!important;
+    will-change:auto!important;
+  }
+}
+
+
+/* Prevent the global shell fade-up from delaying the first mobile LCP paint. */
+@media(max-width:850px){
+  #appShell,
+  #appShell>header,
+  #appShell>header .brand,
+  #appShell .npl-hero{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+    filter:none!important;
+  }
+}

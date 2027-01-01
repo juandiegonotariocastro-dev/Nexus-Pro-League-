@@ -17,7 +17,9 @@ let nexusRealtimeChannel=null,nexusRefreshTimer=null;
 let nexusPrivateResidence=null,nexusResidenceLoadFor=null;
 function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer);nexusRefreshTimer=setTimeout(async()=>{try{if(session?.role==='admin')await nexusLoadAdminData();else{await nexusLoadPublicData();if(session?.role==='dt')await nexusLoadMyTeamData();if(session?.role==='player'&&playerSessionId){const p=db.players.find(x=>x.id===playerSessionId);if(p){await nexusSyncPlayerMembership(playerSessionId,p);renderAll();}}}if(window.nexusMatchTransmissionsLoad&&document.getElementById('transmisiones')?.classList.contains('active'))await window.nexusMatchTransmissionsLoad();}catch(e){console.warn('NEXUS realtime refresh:',e.message||e);}},300);}
 function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','nexus_league_seasons','nexus_newsroom_announcements','nexus_theme_events','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','coach_applications','match_transmissions'];let ch=window.nexusSupabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
-nexusStartRealtime();
+// Realtime subscriptions are noncritical for the first public paint; start them during idle time.
+if(typeof requestIdleCallback==='function')requestIdleCallback(nexusStartRealtime,{timeout:3000});
+else setTimeout(nexusStartRealtime,3000);
 db.teams.forEach(t=>{delete t.extraSlots;delete t.extraSlotSeason});db.accounts=db.accounts||[];db.playerAccounts=db.playerAccounts||[];db.dtRequests=db.dtRequests||[];db.withdrawals=db.withdrawals||[];db.leagueAwards=db.leagueAwards||[];db.teamOfWeeks=db.teamOfWeeks||[];db.matchStats=db.matchStats||[];db.settings.withdrawHours=db.settings.withdrawHours??24;db.settings.seasonStart=db.settings.seasonStart||'';db.settings.seasonEnd=db.settings.seasonEnd||'';db.settings.currentSeason=db.settings.currentSeason||'Temporada 1';
 let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
@@ -53,7 +55,7 @@ async function nexusLoadPublicData(){
       for(const row of (standingsRes.data||[]).filter(x=>x.season_id===active.id)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
     }else{db.fixtures=[];db.results=[];}
     await nexusLoadSeasonSettings(nexusSeasonId);
-    await nexusLoadLeagueExtras();
+    if(session?.role!=='visitor')await nexusLoadLeagueExtras();
     nexusStatus('DATOS PÚBLICOS DE SUPABASE');
     localStorage.setItem(NEXUS_STORAGE_KEY,JSON.stringify(db));
     renderAll();
@@ -269,6 +271,7 @@ async function loginByRole(){
     }
     session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
     $('accessPass').value='';enterApp(player.isHeadCoach?'miEquipo':'inicio');renderPlayerProfile();
+    if(!player.isHeadCoach)void nexusLoadLeagueExtras().then(renderPlayerProfile).catch(err=>console.warn('NEXUS player stats load:',err));
     if(player.isHeadCoach)void Promise.all([nexusLoadPublicData(),nexusLoadMyTeamData()]).catch(err=>console.warn('NEXUS team data load:',err));
   }catch(err){
     console.error('NEXUS role login:',err);
@@ -744,6 +747,8 @@ function nexusOpenNavigation(){
   const overlay=document.getElementById('nexusNavOverlay');
   const toggle=document.getElementById('nexusNavToggle');
   if(!overlay)return;
+  // Keep the fixed modal at body level: #appShell and the view sections form separate stacking contexts.
+  if(overlay.parentElement!==document.body)document.body.appendChild(overlay);
   overlay.classList.add('open');
   overlay.setAttribute('aria-hidden','false');
   toggle?.setAttribute('aria-expanded','true');
@@ -965,6 +970,7 @@ async function loginPlayerAccount(){
     $('playerLoginPass').value='';
     enterApp(player.isHeadCoach?'miEquipo':'inicio');
     renderPlayerProfile();
+    if(!player.isHeadCoach)void nexusLoadLeagueExtras().then(renderPlayerProfile).catch(err=>console.warn('NEXUS player stats load:',err));
     if(player.isHeadCoach)void nexusLoadMyTeamData().catch(err=>console.warn('NEXUS team panel load:',err));
   }catch(err){
     console.error('NEXUS player login:',err);
@@ -1471,8 +1477,20 @@ function renderAll(){
  if($('mFree'))$('mFree').textContent=db.players.filter(p=>p.status==='available'||p.status==='free').length;
  if($('homeStatus'))$('homeStatus').textContent=db.teams.length+' equipos y '+db.players.length+' jugadores registrados en NEXUS.';
  if($('activity'))$('activity').innerHTML=db.activity.map(x=>'<div class="player">'+esc(x)+'</div>').join('')||'Todavía no hay movimientos.';
+ const activeView=document.querySelector('.view.active')?.id||'inicio';
+ // Public visitors should not render hidden admin/player/market tables on every refresh.
+ // Each public module is rendered when its view is actually opened.
+ if(session?.role==='visitor'){
+  if(activeView==='equipos')renderTeams();
+  else if(activeView==='mercado'){renderMarket();void renderTransferRequests();}
+  else if(activeView==='relampagos')renderRelampagos();
+  // The home, competition hub and community views are static or module-owned.
+  if(typeof requestIdleCallback==='function')requestIdleCallback(nexusDecorateInterface,{timeout:1800});
+  else setTimeout(nexusDecorateInterface,350);
+  return;
+ }
  renderPlayers();renderTeams();renderMarket();renderTransferRequests();renderLeague();
- if($('relampagos')?.classList.contains('active'))renderRelampagos();
+ if(activeView==='relampagos')renderRelampagos();
  renderDTRequests();renderPublicRecent();renderPlayerProfile();
  if(session?.role==='dt')renderMyTeam();
  if($('currentSeason'))$('currentSeason').value=db.settings.currentSeason||'Temporada 1';
@@ -1499,8 +1517,11 @@ try {
   try { renderAll(); void nexusLoadPublicData(); }
   catch(err) { console.warn('Render público parcial:',err); }
  },0);
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(renderInitialApp);
- else setTimeout(renderInitialApp,0);
+ // Keep the static HTML hero paintable first; defer the expensive all-view render
+ // to an idle slot so its synchronous DOM work does not block the first interaction.
+ if(typeof requestIdleCallback==='function')requestIdleCallback(renderInitialApp,{timeout:1200});
+ else if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(renderInitialApp,120));
+ else setTimeout(renderInitialApp,120);
 } catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
 window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
