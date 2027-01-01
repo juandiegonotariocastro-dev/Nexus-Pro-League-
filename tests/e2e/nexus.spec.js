@@ -123,6 +123,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       for (const id of ids) {
         const navButton = page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first();
         await expect(navButton).toBeVisible();
+        await navButton.scrollIntoViewIfNeeded();
         const receivesPointer = await navButton.evaluate(button => {
           const r = button.getBoundingClientRect();
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -529,6 +530,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     for (const id of ids) {
       const navButton = page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first();
       await expect(navButton).toBeVisible();
+      await navButton.scrollIntoViewIfNeeded();
       const receivesPointer = await navButton.evaluate(button => {
         const r = button.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
