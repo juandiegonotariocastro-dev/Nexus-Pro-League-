@@ -99,7 +99,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Lighthouse against the checked-out pull request source
+      - name: Run Lighthouse against the checked-out source with verified gzip
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -120,7 +121,8 @@ jobs:
                   with open(path, "rb") as source:
                       body = source.read()
                   content_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
-                  compressed = "gzip" in self.headers.get("Accept-Encoding", "").lower() and (content_type.startswith("text/") or content_type in ("application/javascript", "application/json", "image/svg+xml"))
+                  compressible = content_type.startswith("text/") or content_type in ("application/javascript", "application/json", "image/svg+xml")
+                  compressed = compressible and "gzip" in self.headers.get("Accept-Encoding", "").lower()
                   if compressed:
                       body = gzip.compress(body, compresslevel=6)
                   self.send_response(200)
@@ -155,7 +157,13 @@ jobs:
             exit 1
           fi
           echo "Verified Lighthouse source SHA: $ACTUAL_APP_SHA"
-          COMPRESSION_HEADER="$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:4173/nexus-app.js | tr -d '\r' | grep -i '^Content-Encoding: gzip http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+          RESPONSE_HEADERS="$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:4173/nexus-app.js | tr -d '\r')"
+          if ! printf '%s\n' "$RESPONSE_HEADERS" | grep -qi 'Content-Encoding: gzip'; then
+            echo "::error::The Lighthouse test server did not return gzip-compressed JavaScript."
+            exit 1
+          fi
+          echo "Verified gzip response for application JavaScript."
+          npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
       - name: Publish performance and accessibility scores
         if: always()
         run: |
