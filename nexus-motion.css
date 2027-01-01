@@ -130,3 +130,65 @@ body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease
   animation:none!important;transition:none!important;filter:none!important;transform:none!important;
  }
 }
+
+
+/* Mobile performance correction: retain visible movement without animated filters. */
+body.npl-theme-newyear,
+body.npl-theme-womens-world-cup{
+  animation:none!important;
+  background-size:auto!important;
+}
+#appShell .brand-crest-img,
+#appShell .brand-crest-svg,
+#appShell .home-crest,
+#appShell .section-brand img.module-crest,
+#appShell img.npl-module-crest,
+#appShell img.npl-card-crest,
+#appShell img.teamlogo{
+  animation-name:nplLogoDrift2026!important;
+  filter:none!important;
+  will-change:transform;
+}
+#appShell .btn,
+#appShell button{
+  transition:transform .18s ease!important;
+}
+#appShell .btn:hover,
+#appShell button:hover{
+  filter:none!important;
+  box-shadow:none!important;
+}
+@media(max-width:850px){
+  body{background-attachment:scroll!important}
+  #appShell .card,
+  #appShell .panel,
+  #appShell .home-feature,
+  #appShell .tournament-card,
+  #appShell .stat-card,
+  #appShell .award-card,
+  #appShell .team-card{
+    transition:transform .18s ease!important;
+    filter:none!important;
+    box-shadow:none;
+  }
+  #appShell .card:hover,
+  #appShell .panel:hover,
+  #appShell .home-feature:hover,
+  #appShell .tournament-card:hover,
+  #appShell .stat-card:hover,
+  #appShell .award-card:hover,
+  #appShell .team-card:hover{
+    filter:none!important;
+    box-shadow:none!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body{animation:none!important}
+  #appShell .brand-crest-img,
+  #appShell .brand-crest-svg,
+  #appShell .home-crest,
+  #appShell .section-brand img.module-crest,
+  #appShell img.npl-module-crest,
+  #appShell img.npl-card-crest,
+  #appShell img.teamlogo{animation:none!important;will-change:auto}
+}

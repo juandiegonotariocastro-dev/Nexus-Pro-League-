@@ -4,13 +4,14 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/nexus-event-driven-repair]
+    branches: [main, fix/nexus-event-driven-repair, fix/main-auth-profile-recovery]
   schedule:
     - cron: "7 */4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: read
   security-events: write
 
 concurrency:
@@ -93,35 +94,76 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Lighthouse against the pull request preview
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EVENT_NAME: ${{ github.event_name }}
+      - name: Run Lighthouse against the checked-out source with verified gzip
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            TARGET_URL="https://deploy-preview-$PR_NUMBER--nexus-pro-league.netlify.app"
-          else
-            TARGET_URL="https://nexus-pro-league-ewu.pages.dev"
-          fi
-          echo "Lighthouse target: $TARGET_URL"
+          EXPECTED_APP_SHA="$(sha256sum nexus-app.js | awk '{print $1}')"
+          cat > /tmp/nexus-gzip-server.py <<'PY'
+          import gzip
+          import mimetypes
+          import os
+          from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+          class GzipHandler(SimpleHTTPRequestHandler):
+              def do_GET(self):
+                  path = self.translate_path(self.path)
+                  if os.path.isdir(path):
+                      path = os.path.join(path, "index.html")
+                  if not os.path.isfile(path):
+                      self.send_error(404)
+                      return
+                  with open(path, "rb") as source:
+                      body = source.read()
+                  content_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+                  compressible = content_type.startswith("text/") or content_type in ("application/javascript", "application/json", "image/svg+xml")
+                  compressed = compressible and "gzip" in self.headers.get("Accept-Encoding", "").lower()
+                  if compressed:
+                      body = gzip.compress(body, compresslevel=6)
+                  self.send_response(200)
+                  self.send_header("Content-Type", content_type)
+                  self.send_header("Content-Length", str(len(body)))
+                  self.send_header("Cache-Control", "no-store")
+                  self.send_header("Vary", "Accept-Encoding")
+                  if compressed:
+                      self.send_header("Content-Encoding", "gzip")
+                  self.end_headers()
+                  self.wfile.write(body)
+          ThreadingHTTPServer(("127.0.0.1", 4173), GzipHandler).serve_forever()
+          PY
+          python3 /tmp/nexus-gzip-server.py > /tmp/nexus-lighthouse-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           ready=0
           for attempt in $(seq 1 30); do
-            if curl -fsS --max-time 15 "$TARGET_URL" -o /tmp/nexus-preview.html; then
-              ready=1
-              break
+            if curl -fsS --max-time 5 http://127.0.0.1:4173/ -o /tmp/nexus-preview.html &&
+               curl -fsS --max-time 5 "http://127.0.0.1:4173/nexus-app.js?ci=$EXPECTED_APP_SHA" -o /tmp/nexus-preview-app.js; then
+              ACTUAL_APP_SHA="$(sha256sum /tmp/nexus-preview-app.js | awk '{print $1}')"
+              if [ "$ACTUAL_APP_SHA" = "$EXPECTED_APP_SHA" ]; then
+                ready=1
+                break
+              fi
             fi
-            sleep 10
+            sleep 2
           done
           if [ "$ready" -ne 1 ]; then
-            echo "::error::Preview did not become reachable in 5 minutes: $TARGET_URL"
+            cat /tmp/nexus-lighthouse-server.log
+            echo "::error::Local Lighthouse server did not serve the exact checked-out nexus-app.js."
             exit 1
           fi
-          npx --yes lighthouse@12 "$TARGET_URL" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+          echo "Verified Lighthouse source SHA: $ACTUAL_APP_SHA"
+          RESPONSE_HEADERS="$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:4173/nexus-app.js | tr -d '\r')"
+          if ! printf '%s\n' "$RESPONSE_HEADERS" | grep -qi 'Content-Encoding: gzip'; then
+            echo "::error::The Lighthouse test server did not return gzip-compressed JavaScript."
+            exit 1
+          fi
+          echo "Verified gzip response for application JavaScript."
+          npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
       - name: Publish performance and accessibility scores
         if: always()
         run: |
