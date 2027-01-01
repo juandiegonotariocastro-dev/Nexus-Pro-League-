@@ -105,14 +105,45 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           EXPECTED_APP_SHA="$(sha256sum nexus-app.js | awk '{print $1}')"
+          # Keep Lighthouse read-only and deterministic: route Supabase traffic to local empty fixtures.
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("nexus-app.js").read_text()
+          production_url = "https://phokjrbkdtmkpwqxrjte.supabase.co"
+          if source.count(production_url) != 1:
+              raise SystemExit("Expected exactly one production Supabase URL in the checked-out app.")
+          source = source.replace(production_url, "http://127.0.0.1:4173/supabase", 1)
+          if source.count("nexusStartRealtime();") != 1:
+              raise SystemExit("Expected exactly one startup realtime subscription call.")
+          source = source.replace("nexusStartRealtime();", "/* disabled in isolated Lighthouse harness */", 1)
+          Path("/tmp/nexus-app-lighthouse.js").write_text(source)
+          PY
+          LIGHTHOUSE_APP_SHA="$(sha256sum /tmp/nexus-app-lighthouse.js | awk '{print $1}')"
           cat > /tmp/nexus-gzip-server.py <<'PY'
           import gzip
+          import json
           import mimetypes
           import os
           from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
           class GzipHandler(SimpleHTTPRequestHandler):
               def do_GET(self):
-                  path = self.translate_path(self.path)
+                  request_path = self.path.split("?", 1)[0]
+                  if request_path.startswith("/supabase/"):
+                      if request_path.endswith("/auth/v1/user"):
+                          body = json.dumps({"message": "No active test session", "code": "no_session"}).encode()
+                          self.send_response(401)
+                      else:
+                          body = b"[]"
+                          self.send_response(200)
+                      self.send_header("Content-Type", "application/json")
+                      self.send_header("Content-Length", str(len(body)))
+                      self.send_header("Content-Range", "*/0")
+                      self.send_header("Access-Control-Allow-Origin", "*")
+                      self.send_header("Cache-Control", "no-store")
+                      self.end_headers()
+                      self.wfile.write(body)
+                      return
+                  path = "/tmp/nexus-app-lighthouse.js" if request_path == "/nexus-app.js" else self.translate_path(self.path)
                   if os.path.isdir(path):
                       path = os.path.join(path, "index.html")
                   if not os.path.isfile(path):
@@ -142,9 +173,9 @@ jobs:
           ready=0
           for attempt in $(seq 1 30); do
             if curl -fsS --max-time 5 http://127.0.0.1:4173/ -o /tmp/nexus-preview.html &&
-               curl -fsS --max-time 5 "http://127.0.0.1:4173/nexus-app.js?ci=$EXPECTED_APP_SHA" -o /tmp/nexus-preview-app.js; then
+               curl -fsS --max-time 5 "http://127.0.0.1:4173/nexus-app.js?ci=$LIGHTHOUSE_APP_SHA" -o /tmp/nexus-preview-app.js; then
               ACTUAL_APP_SHA="$(sha256sum /tmp/nexus-preview-app.js | awk '{print $1}')"
-              if [ "$ACTUAL_APP_SHA" = "$EXPECTED_APP_SHA" ]; then
+              if [ "$ACTUAL_APP_SHA" = "$LIGHTHOUSE_APP_SHA" ]; then
                 ready=1
                 break
               fi
@@ -153,17 +184,32 @@ jobs:
           done
           if [ "$ready" -ne 1 ]; then
             cat /tmp/nexus-lighthouse-server.log
-            echo "::error::Local Lighthouse server did not serve the exact checked-out nexus-app.js."
+            echo "::error::Local Lighthouse server did not serve the isolated app derived from the checked-out source."
             exit 1
           fi
-          echo "Verified Lighthouse source SHA: $ACTUAL_APP_SHA"
+          if grep -q "phokjrbkdtmkpwqxrjte.supabase.co" /tmp/nexus-preview-app.js; then
+            echo "::error::Production Supabase URL leaked into the Lighthouse app."
+            exit 1
+          fi
+          echo "Verified checked-out app SHA: $EXPECTED_APP_SHA"
+          echo "Verified isolated Lighthouse app SHA: $ACTUAL_APP_SHA"
           RESPONSE_HEADERS="$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:4173/nexus-app.js | tr -d '\r')"
           if ! printf '%s\n' "$RESPONSE_HEADERS" | grep -qi 'Content-Encoding: gzip'; then
             echo "::error::The Lighthouse test server did not return gzip-compressed JavaScript."
             exit 1
           fi
-          echo "Verified gzip response for application JavaScript."
+          echo "Verified gzip response for isolated application JavaScript."
           npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
+          node <<'NODE'
+          const report = require('./artifacts/nexus-lighthouse.json');
+          const requests = report.audits['network-requests']?.details?.items ?? [];
+          const production = requests.filter(item => /phokjrbkdtmkpwqxrjte\.supabase\.co/.test(item.url || ''));
+          if (production.length) {
+            console.error('::error::Lighthouse contacted production Supabase: ' + production.length + ' request(s).');
+            process.exit(1);
+          }
+          console.log('Verified: Lighthouse made no requests to production Supabase.');
+          NODE
       - name: Publish performance and accessibility scores
         if: always()
         run: |
