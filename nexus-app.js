@@ -1501,11 +1501,9 @@ try {
   try { renderAll(); void nexusLoadPublicData(); }
   catch(err) { console.warn('Render público parcial:',err); }
  },0);
- // Defer noncritical whole-app rendering until the browser has an idle window,
- // while guaranteeing it runs promptly on browsers without requestIdleCallback.
- if(typeof requestIdleCallback==='function')requestIdleCallback(renderInitialApp,{timeout:1200});
- else if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(renderInitialApp,120));
- else setTimeout(renderInitialApp,120);
+ // Start the public shell on the next frame; delaying it until idle postpones LCP.
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(renderInitialApp);
+ else setTimeout(renderInitialApp,0);
 } catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
 window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
