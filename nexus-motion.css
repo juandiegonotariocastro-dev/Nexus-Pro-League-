@@ -13,8 +13,8 @@ body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease
 @keyframes nplOrbThree{to{transform:translate(12vw,-22vh) scale(.82)}}
 #appShell{isolation:isolate}
 #appShell header,#appShell main,#appShell nav,#appShell .view{position:relative;z-index:1}
-#appShell .view.active{animation:nplViewEntrance .62s cubic-bezier(.16,.78,.22,1) both}
-@keyframes nplViewEntrance{from{opacity:0;transform:translateY(18px) scale(.992);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+#appShell .view.active{animation:nplViewEntrance .28s cubic-bezier(.16,.78,.22,1) both;will-change:opacity,transform}
+@keyframes nplViewEntrance{from{opacity:0;transform:translateY(10px) scale(.998)}to{opacity:1;transform:none}}
 #appShell .card,#appShell .panel,#appShell .home-feature,#appShell .tournament-card,#appShell .stat-card,#appShell .award-card,#appShell .team-card{
  position:relative;overflow:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),border-color .32s,box-shadow .32s,filter .32s
 }
@@ -129,4 +129,80 @@ body{background-size:180% 180%!important;animation:nplStadiumBackground 18s ease
  #appShell #competiciones .nexus-league-emblem svg{
   animation:none!important;transition:none!important;filter:none!important;transform:none!important;
  }
+}
+
+/* Performance refinement: retain visible motion without continuous paint-heavy effects. */
+@media (max-width: 700px) {
+  body { animation: none !important; background-size: auto !important; }
+  #npl-motion-atmosphere { display: none !important; }
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .home-feature,
+  #appShell .view.active .tournament-card,
+  #appShell .view.active .stat-card {
+    animation: nplViewEntrance .32s ease-out both !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
+  #appShell .view.active .card:nth-child(3n+2),
+  #appShell .view.active .panel:nth-child(3n+2),
+  #appShell .view.active .card:nth-child(3n),
+  #appShell .view.active .panel:nth-child(3n) { animation-delay: 0s !important; }
+  #appShell .crest,
+  #appShell .brand-crest-img,
+  #appShell .brand-crest-svg,
+  #appShell .home-crest,
+  #appShell .section-brand img,
+  #appShell img.teamlogo {
+    animation: nplCrestOrbit 5.4s ease-in-out infinite !important;
+    filter: none !important;
+    will-change: transform !important;
+  }
+  #appShell .nexus-league-emblem img,
+  #appShell .nexus-league-emblem svg,
+  #appShell #competiciones .nexus-league-emblem img,
+  #appShell #competiciones .nexus-league-emblem svg {
+    animation: nplLeagueCrestFloat 5.4s ease-in-out infinite !important;
+    filter: none !important;
+    will-change: transform !important;
+  }
+  #appShell .nexus-league-emblem:before,
+  #appShell .nexus-league-emblem:after { animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .home-feature,
+  #appShell .view.active .tournament-card,
+  #appShell .view.active .stat-card { animation: none !important; }
+}
+
+/* Mobile first-render optimization: defer off-screen home sections until needed. */
+@media (max-width: 700px) {
+  #appShell #inicio > .tournament-heading,
+  #appShell #inicio > .tournament-grid,
+  #appShell #inicio > #npl-approved-modules,
+  #appShell #inicio > .npl-approved-head,
+  #appShell #inicio > .npl-approved-grid,
+  #appShell #inicio > .npl-home-secondary {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+  }
+  #appShell #inicio > .tournament-grid { contain-intrinsic-size: auto 560px; }
+  #appShell #inicio > #npl-approved-modules { contain-intrinsic-size: auto 760px; }
+  #appShell #inicio .tournament-card,
+  #appShell #inicio .npl-approved-tile {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 190px;
+  }
+}
+
+/* First viewport: do not animate the primary competition card during LCP. */
+@media (max-width: 700px) {
+  #appShell #inicio.view.active > .module-cards .card {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
 }

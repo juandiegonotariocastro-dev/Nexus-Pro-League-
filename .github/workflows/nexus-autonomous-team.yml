@@ -96,25 +96,45 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Lighthouse against production
+      - name: Run Lighthouse against preview and production
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          set -euo pipefail
           mkdir -p artifacts
-          npx --yes lighthouse@12 https://nexus-pro-league-ewu.pages.dev --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
-      - name: Publish performance and accessibility scores
+          production="https://nexus-pro-league-ewu.pages.dev"
+          if [ -n "${PR_NUMBER:-}" ]; then
+            preview="https://deploy-preview-${PR_NUMBER}--nexus-pro-league.netlify.app"
+          else
+            preview="$production"
+          fi
+          echo "Running Lighthouse against preview: ${preview}"
+          npx --yes lighthouse@12 "${preview}" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-preview-lighthouse.json
+          if [ "$preview" != "$production" ]; then
+            echo "Running separate production SEO and baseline audit: ${production}"
+            npx --yes lighthouse@12 "${production}" --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-production-lighthouse.json
+          else
+            cp ./artifacts/nexus-preview-lighthouse.json ./artifacts/nexus-production-lighthouse.json
+          fi
+      - name: Publish separate preview and production scores
         if: always()
         run: |
-          if [ -s artifacts/nexus-lighthouse.json ]; then
-            node -e "const r=require('./artifacts/nexus-lighthouse.json'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
-          else
-            echo "Lighthouse did not produce a report."
-            exit 1
-          fi
+          set -euo pipefail
+          for report in artifacts/nexus-preview-lighthouse.json artifacts/nexus-production-lighthouse.json; do
+            if [ -s "$report" ]; then
+              echo "## $report"
+              node -e "const r=require('./$report'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
+            else
+              echo "Missing Lighthouse report: $report"
+              exit 1
+            fi
+          done
       - name: Store Lighthouse evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nexus-team-lighthouse
-          path: artifacts/nexus-lighthouse.json
+          path: artifacts/*-lighthouse.json
           if-no-files-found: ignore
           retention-days: 14
 
@@ -128,7 +148,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          patterns='(sk-[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})'
+          patterns='(sk-[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})'
           if git grep -nEI "$patterns" -- . ':!*.lock' ':!*.map' ':!vendor/**'; then
             echo "::error::Potential credential or private key found in tracked source. Review the matching lines and rotate any exposed secret."
             exit 1
@@ -138,9 +158,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -RInE 'Access-Control-Allow-Origin: \\*|dangerouslySetInnerHTML|eval\\(' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
+          if grep -RInE 'Access-Control-Allow-Origin: \*|dangerouslySetInnerHTML|eval\(' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
             echo "::warning::Review potentially risky browser or server configuration matches above."
           else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "::error::Security configuration scan failed with grep exit code $status."
+              exit "$status"
+            fi
             echo "No flagged high-risk patterns found by the lightweight configuration review."
           fi
 
