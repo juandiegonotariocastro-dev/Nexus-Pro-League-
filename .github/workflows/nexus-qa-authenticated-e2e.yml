@@ -29,7 +29,7 @@ jobs:
       NEXUS_QA_MATCH_ID: 974cb185-8505-4e2a-81de-31b4bfdbdd16
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
