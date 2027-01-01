@@ -746,7 +746,7 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 </section>
 <section id="equipos" class="view">
 <h2 class="npl-section-heading">Equipos y directores técnicos</h2><p class="sub">Registra los clubes participantes y gestiona las plantillas y la participación en competiciones. Cada equipo tiene un límite máximo de 18 jugadores.</p>
-<div class="card"><h2>Registro administrativo de equipo</h2><p class="muted">Los jugadores crean sus propios equipos desde su perfil. Este formulario queda reservado a administración para altas excepcionales.</p><div class="formgrid"><div><label>Nombre del equipo</label><input id="tName" placeholder="Nombre del club"></div><div><label>Gamertag del DT (solo alta administrativa)</label><input id="tCoach" placeholder="Gamertag del DT"></div><div><label>Co-DT 1 (opcional)</label><input id="tCo1" placeholder="ID / GT del co-DT"></div><div><label>Co-DT 2 (opcional)</label><input id="tCo2" placeholder="ID / GT del co-DT"></div><div><label>Co-DT 3 (opcional)</label><input id="tCo3" placeholder="ID / GT del co-DT"></div><div class="wide"><label>Escudo / logo del equipo</label><input id="tLogo" type="file" accept="image/*"><small class="muted">Sube el escudo del club (PNG, JPG o WEBP).</small></div><div class="wide"><button class="btn primary" onclick="addTeam()">Agregar equipo</button></div></div></div>
+<div class="card"><h2>Registro administrativo de equipo</h2><p class="muted">Los jugadores crean sus propios equipos desde su perfil. Este formulario queda reservado a administración para altas excepcionales.</p><div class="formgrid"><div><label>Nombre del equipo</label><input id="tName" placeholder="Nombre del club"></div><div><label>Gamertag del DT (solo alta administrativa)</label><input id="tCoach" placeholder="Gamertag del DT"></div><div><label>Co-DT 1 (opcional)</label><input id="tCo1" placeholder="ID / GT del co-DT"></div><div><label>Co-DT 2 (opcional)</label><input id="tCo2" placeholder="ID / GT del co-DT"></div><div><label>Co-DT 3 (opcional)</label><input id="tCo3" placeholder="ID / GT del co-DT"></div><div class="wide"><label>Escudo / logo del equipo</label><input id="tLogo" type="file" accept="image/png,image/jpeg,image/webp" required><small class="muted">Obligatorio: escudo oficial del club en PNG, JPG o WEBP (máximo 2 MB).</small></div><div class="wide"><button class="btn primary" onclick="addTeam()">Agregar equipo</button></div></div></div>
 <div class="card"><h2>Clubes participantes</h2><div id="teamList"></div></div>
 </section>
 <section id="mercado" class="view">
@@ -1079,6 +1079,14 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
  #appShell .view.active .card,#appShell .view.active .panel{animation:none!important;will-change:auto}
  #appShell .btn,#appShell button{transition:none!important}
 }
+
+/* Professional, per-module vector identity system */
+#appShell .npl-brand-crest{width:42px;height:48px;flex:0 0 42px;overflow:visible;filter:drop-shadow(0 3px 8px rgba(9,18,31,.55));}
+#appShell .npl-module-crest{width:44px;height:50px;margin-right:4px;}
+#appShell .teamlogo-fallback{padding:0;background:transparent;border:0;border-radius:0;}
+#appShell .teamlogo-fallback text{paint-order:stroke;stroke:#071321;stroke-width:.7px;}
+@media(max-width:520px){#appShell .npl-module-crest{width:36px;height:42px;flex-basis:36px}}
+@media(prefers-reduced-motion:reduce){#appShell .npl-brand-crest{animation:none!important}}
 </style>
 <section id="npl-search-discovery" aria-label="Explora NEXUS PRO LEAGUE" style="max-width:1200px;margin:32px auto;padding:24px 18px;border-top:1px solid rgba(125,157,197,.22);color:#aebbd0">
 <h2 style="font-size:18px;color:#e9f0fc;margin:0 0 12px">Explora NEXUS PRO LEAGUE</h2>
