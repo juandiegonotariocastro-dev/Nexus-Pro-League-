@@ -35,7 +35,7 @@ jobs:
         run: npx playwright test
       - name: Preserve browser diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexus-production-browser-diagnostics
           path: |
