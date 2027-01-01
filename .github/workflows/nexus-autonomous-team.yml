@@ -113,10 +113,14 @@ jobs:
           if source.count(production_url) != 1:
               raise SystemExit("Expected exactly one production Supabase URL in the checked-out app.")
           source = source.replace(production_url, "http://127.0.0.1:4173/supabase", 1)
+          if source.count("function nexusStartRealtime(){") != 1:
+              raise SystemExit("Expected exactly one realtime subscription function in the checked-out app.")
           realtime_scheduler = 'if(typeof requestIdleCallback===\'function\')requestIdleCallback(nexusStartRealtime,{timeout:3000});\nelse setTimeout(nexusStartRealtime,3000);'
           if source.count(realtime_scheduler) != 1:
               raise SystemExit("Expected exactly one deferred realtime scheduler in the checked-out app.")
           source = source.replace(realtime_scheduler, "/* realtime disabled in isolated Lighthouse harness */", 1)
+          if "requestIdleCallback(nexusStartRealtime" in source or "setTimeout(nexusStartRealtime" in source:
+              raise SystemExit("Realtime startup was not fully disabled in the isolated Lighthouse app.")
           Path("/tmp/nexus-app-lighthouse.js").write_text(source)
           PY
           LIGHTHOUSE_APP_SHA="$(sha256sum /tmp/nexus-app-lighthouse.js | awk '{print $1}')"
