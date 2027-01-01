@@ -556,18 +556,31 @@ function submitDTStats(){alert('Las estadísticas oficiales solo se registran me
 function refreshTeamOfWeek(round,season){const players=buildAutomaticTeam(round,season),key=w=>w.round===round&&w.season===season,old=db.teamOfWeeks.find(key);if(players.length<11)return;const week={id:old?.id||crypto.randomUUID(),round,season,players,statCount:db.matchStats.filter(x=>x.round===round&&x.season===season).length,date:new Date().toISOString(),automatic:true};if(old)Object.assign(old,week);else db.teamOfWeeks.push(week);log('Equipo de la Semana actualizado · '+round);}
 const NEXUS_PUBLIC_VIEWS=['inicio','competiciones','relampagos','jugadores','explorarJugadores','rankingJugadores','perfilPublicoJugador','equipos','mercado','perfilJugador','scouting','noticias','transmisiones','prensa'];
 
-function nexusBrandLogoSource(){
-  return document.querySelector('.home-crest')?.currentSrc||document.querySelector('.home-crest')?.src||'/favicon.svg';
+function nexusBrandLogoSource(heading){
+  const viewId=heading?.closest('.view')?.id||'inicio';
+  const logos={
+    inicio:'brand',competiciones:'competitions',liga:'competitions',relampagos:'lightning',
+    jugadores:'players',explorarJugadores:'players',rankingJugadores:'ranking',
+    perfilPublicoJugador:'profile',perfilJugador:'profile',equipos:'clubs',miEquipo:'clubs',
+    mercado:'market',bajas:'market',scouting:'scouting',noticias:'news',
+    transmisiones:'live',prensa:'press',ajustes:'settings',
+    nexusAdminAudit:'admin',nexusAdminEntries:'admin',nexusAdminTeams:'admin',
+    nexusAdminPlayers:'admin',nexusControl:'settings'
+  };
+  return logos[viewId]||'admin';
 }
 function nexusAddBrandCrest(heading,kind){
   if(!heading||heading.querySelector(':scope > .npl-brand-crest'))return;
-  const img=document.createElement('img');
-  img.className='npl-brand-crest'+(kind?' '+kind:'');
-  img.src=nexusBrandLogoSource();
-  img.alt='';
-  img.setAttribute('aria-hidden','true');
-  img.decoding='async';
-  heading.prepend(img);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 96 112');
+  svg.setAttribute('class','npl-brand-crest '+(kind||''));
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','Identidad visual del módulo');
+  svg.setAttribute('focusable','false');
+  const use=document.createElementNS('http://www.w3.org/2000/svg','use');
+  use.setAttribute('href','./nexus-module-logos.svg#'+nexusBrandLogoSource(heading));
+  svg.appendChild(use);
+  heading.prepend(svg);
 }
 function nexusApplySeasonalTheme(){
   try{
@@ -603,7 +616,7 @@ function nexusDecorateInterface(){
     button.innerHTML='<svg class="npl-nav-icon" aria-hidden="true"><use href="#npl-icon-'+icon+'"></use></svg><span>'+label+'</span>';
   });
   document.querySelectorAll('main .view h1').forEach(heading=>nexusAddBrandCrest(heading,'npl-module-crest'));
-  document.querySelectorAll('main .view .card > h2,main .view .home-feature h3,main .view .card > .row > h3').forEach(heading=>nexusAddBrandCrest(heading,'npl-card-crest'));
+  // Los títulos de tarjetas conservan su iconografía propia; no se repite el escudo del sitio en todos.
   nexusApplySeasonalTheme();
 }
 function nexusRefreshNavGroups(){
