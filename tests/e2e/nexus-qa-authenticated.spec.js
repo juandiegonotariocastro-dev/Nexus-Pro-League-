@@ -137,8 +137,11 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     expect(adminCanOpen).toBe(true);
 
     const playerIsBlocked = await page.evaluate(() => {
-      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();show('nexusAdminAudit');");
-      return document.querySelector('#nexusAdminAudit')?.classList.contains('active') !== true;
+      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();show('inicio');");
+      const before = document.querySelector('#nexusAdminAudit')?.classList.contains('active') === true;
+      const opened = window.eval("show('nexusAdminAudit')");
+      const after = document.querySelector('#nexusAdminAudit')?.classList.contains('active') === true;
+      return !before && opened === false && !after;
     });
     expect(playerIsBlocked).toBe(true);
   });
