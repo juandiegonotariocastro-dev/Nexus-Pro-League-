@@ -104,7 +104,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           EXPECTED_APP_SHA="$(sha256sum nexus-app.js | awk '{print $1}')"
-          npx --yes http-server@14 . -p 4173 -c-1 > /tmp/nexus-lighthouse-server.log 2>&1 &
+          npx --yes http-server@14 . -p 4173 -c-1 -g > /tmp/nexus-lighthouse-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           ready=0
