@@ -248,12 +248,45 @@ async function loginByRole(){
       session={role:'admin',user:data.user.email};$('accessPass').value='';
       enterApp('competiciones');void nexusLoadAdminData();return;
     }
-    const {data:profile,error:profileError}=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
-    if(profileError)throw profileError;
-    if(!profile){
-      await window.nexusSupabase.auth.signOut();
-      throw new Error('No se encontró tu perfil. Comprueba que la cuenta se haya registrado desde NEXUS.');
+    let profileResult=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
+    if(profileResult.error)throw profileResult.error;
+    if(!profileResult.data){
+      const meta=data.user.user_metadata||{};
+      const gamertag=String(meta.gamertag||'').trim();
+      if(!gamertag){
+        await window.nexusSupabase.auth.signOut();
+        throw new Error('No se encontró tu perfil ni un gamertag de registro para recuperarlo. Regístrate desde NEXUS o contacta con administración.');
+      }
+      profileResult=await window.nexusSupabase.from('profiles').insert({
+        id:data.user.id,
+        gamertag,
+        ea_id:meta.ea_id||null,
+        primary_position:meta.primary_position||null,
+        secondary_position:meta.secondary_position||null,
+        jersey_number:meta.jersey_number??null,
+        role:'player',
+        coach_approved:false
+      }).select('*').single();
+      if(profileResult.error){
+        // Evita fallar si otro inicio de sesión creó el perfil al mismo tiempo.
+        const retry=await window.nexusSupabase.from('profiles').select('*').eq('id',data.user.id).maybeSingle();
+        if(retry.error||!retry.data){
+          await window.nexusSupabase.auth.signOut();
+          throw new Error('La cuenta se autenticó, pero no se pudo completar el perfil: '+(profileResult.error.message||'Error desconocido'));
+        }
+        profileResult={data:retry.data,error:null};
+      }
+      if(meta.residence_city&&meta.residence_state&&meta.residence_country&&meta.timezone){
+        const residence=await window.nexusSupabase.rpc('set_player_residence',{
+          p_residence_city:meta.residence_city,
+          p_residence_state:meta.residence_state,
+          p_residence_country:meta.residence_country,
+          p_timezone:meta.timezone
+        });
+        if(residence.error)console.warn('NEXUS residence recovery:',residence.error.message);
+      }
     }
+    const profile=profileResult.data;
     const player=nexusMapPlayer(profile);
     await nexusSyncPlayerMembership(profile.id,player);
     db.players=db.players.filter(p=>p.id!==player.id);db.players.push(player);
