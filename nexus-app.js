@@ -19,7 +19,7 @@ function nexusQueueRefresh(){if(nexusRefreshTimer)clearTimeout(nexusRefreshTimer
 function nexusStartRealtime(){if(nexusRealtimeChannel)return;const tables=['teams','profiles','team_members','seasons','league_settings','league_fixtures','matches','match_team_lineups','match_team_reports','league_standings','competitions','nexus_league_seasons','nexus_newsroom_announcements','nexus_theme_events','competition_entries','competition_groups','competition_group_teams','competition_rounds','league_playoffs','playoff_matches','league_transfers','player_match_stats','team_of_week_selections','awards','coach_applications','match_transmissions'];let ch=window.nexusSupabase.channel('nexus-pro-league-live');for(const table of tables)ch=ch.on('postgres_changes',{event:'*',schema:'public',table},()=>nexusQueueRefresh());nexusRealtimeChannel=ch.subscribe();}
 // Realtime subscriptions are noncritical for the first public paint; start them during idle time.
 if(typeof requestIdleCallback==='function')requestIdleCallback(nexusStartRealtime,{timeout:3000});
-else setTimeout(nexusStartRealtime,1200);
+else setTimeout(nexusStartRealtime,3000);
 db.teams.forEach(t=>{delete t.extraSlots;delete t.extraSlotSeason});db.accounts=db.accounts||[];db.playerAccounts=db.playerAccounts||[];db.dtRequests=db.dtRequests||[];db.withdrawals=db.withdrawals||[];db.leagueAwards=db.leagueAwards||[];db.teamOfWeeks=db.teamOfWeeks||[];db.matchStats=db.matchStats||[];db.settings.withdrawHours=db.settings.withdrawHours??24;db.settings.seasonStart=db.settings.seasonStart||'';db.settings.seasonEnd=db.settings.seasonEnd||'';db.settings.currentSeason=db.settings.currentSeason||'Temporada 1';
 let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
@@ -57,7 +57,7 @@ async function nexusLoadPublicData(){
       for(const row of (standingsRes.data||[]).filter(x=>x.season_id===active.id)){const t=db.teams.find(y=>y.id===row.team_id);if(t)Object.assign(t,{played:row.played,w:row.won,d:row.drawn,l:row.lost,gf:row.goals_for,ga:row.goals_against,pts:row.points,position:row.position});}
     }else{db.fixtures=[];db.results=[];}
     await nexusLoadSeasonSettings(nexusSeasonId);
-    await nexusLoadLeagueExtras();
+    if(session?.role!=='visitor')await nexusLoadLeagueExtras();
     nexusStatus('DATOS PÚBLICOS DE SUPABASE');
     localStorage.setItem(NEXUS_STORAGE_KEY,JSON.stringify(db));
     renderAll();
@@ -273,6 +273,7 @@ async function loginByRole(){
     }
     session=player.isHeadCoach?{role:'dt',user:player.name,team:player.coachTeamId}:{role:'player',user:player.name};
     $('accessPass').value='';enterApp(player.isHeadCoach?'miEquipo':'inicio');renderPlayerProfile();
+    if(!player.isHeadCoach)void nexusLoadLeagueExtras().then(renderPlayerProfile).catch(err=>console.warn('NEXUS player stats load:',err));
     if(player.isHeadCoach)void Promise.all([nexusLoadPublicData(),nexusLoadMyTeamData()]).catch(err=>console.warn('NEXUS team data load:',err));
   }catch(err){
     console.error('NEXUS role login:',err);
@@ -971,6 +972,7 @@ async function loginPlayerAccount(){
     $('playerLoginPass').value='';
     enterApp(player.isHeadCoach?'miEquipo':'inicio');
     renderPlayerProfile();
+    if(!player.isHeadCoach)void nexusLoadLeagueExtras().then(renderPlayerProfile).catch(err=>console.warn('NEXUS player stats load:',err));
     if(player.isHeadCoach)void nexusLoadMyTeamData().catch(err=>console.warn('NEXUS team panel load:',err));
   }catch(err){
     console.error('NEXUS player login:',err);
