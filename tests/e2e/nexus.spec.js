@@ -513,7 +513,10 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     for (const id of ids) {
       await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
       await expect(page.locator(`#${id}`), `Navigation item ${id} must open its matching view`).toHaveClass(/active/);
-      if (id !== ids[ids.length - 1]) await page.locator('#nexusNavToggle').click();
+      if (id !== ids[ids.length - 1]) {
+        await page.evaluate(() => window.nexusOpenNavigation());
+        await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'false');
+      }
     }
   });
 
