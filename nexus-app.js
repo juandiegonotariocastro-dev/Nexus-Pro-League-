@@ -1517,9 +1517,11 @@ try {
   try { renderAll(); void nexusLoadPublicData(); }
   catch(err) { console.warn('Render público parcial:',err); }
  },0);
- // Start the public shell on the next frame; delaying it until idle postpones LCP.
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(renderInitialApp);
- else setTimeout(renderInitialApp,0);
+ // Keep the static HTML hero paintable first; defer the expensive all-view render
+ // to an idle slot so its synchronous DOM work does not block the first interaction.
+ if(typeof requestIdleCallback==='function')requestIdleCallback(renderInitialApp,{timeout:1200});
+ else if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(renderInitialApp,120));
+ else setTimeout(renderInitialApp,120);
 } catch(err) { console.warn('Render público parcial:',err); }
 nexusInstallGoogleAccessButtons();
 window.nexusSupabase.auth.onAuthStateChange((event)=>{if(['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event))setTimeout(nexusRestoreAdminAfterOAuth,0);});
