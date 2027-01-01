@@ -117,7 +117,16 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       );
       expect(ids.length).toBeGreaterThan(5);
       for (const id of ids) {
-        await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
+        const navButton = page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first();
+        await expect(navButton).toBeVisible();
+        const receivesPointer = await navButton.evaluate(button => {
+          const r = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && (hit === button || button.contains(hit));
+        });
+        expect(receivesPointer, `Navigation button ${id} must be topmost and clickable`).toBe(true);
+        await navButton.click();
+        await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
         const target = page.locator(`#${id}`);
         await expect(target).toHaveClass(/active/);
         if(width===360&&id==='competiciones'){
@@ -511,7 +520,16 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     );
     expect(ids.length).toBeGreaterThan(5);
     for (const id of ids) {
-      await page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first().click();
+      const navButton = page.locator(`#nexusNavOverlay nav#nav button[data-view="${id}"]:visible`).first();
+      await expect(navButton).toBeVisible();
+      const receivesPointer = await navButton.evaluate(button => {
+        const r = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && (hit === button || button.contains(hit));
+      });
+      expect(receivesPointer, `Navigation button ${id} must be topmost and clickable`).toBe(true);
+      await navButton.click();
+      await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
       await expect(page.locator(`#${id}`), `Navigation item ${id} must open its matching view`).toHaveClass(/active/);
       if (id !== ids[ids.length - 1]) {
         await page.evaluate(() => window.nexusOpenNavigation());
