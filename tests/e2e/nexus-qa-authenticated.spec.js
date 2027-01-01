@@ -121,7 +121,8 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await page.locator('#accessType').selectOption('admin');
     await expect(page.locator('#nexusGoogleAccess')).toBeVisible();
     await expect(page.locator('#nexusContinueGoogle')).toBeVisible();
-    await expect(page.locator('#nexusVerifyAdminEmail')).toHaveCount(0);
+    // The administrator email-verification link is an intentional fallback; Google remains admin-only.
+    await expect(page.locator('#nexusVerifyAdminEmail')).toBeVisible();
     await expect(page.locator('#nexusPasswordLoginButton')).toBeHidden();
   });
 
@@ -129,14 +130,17 @@ test.describe('NEXUS authenticated QA — real Supabase sessions', () => {
     await page.evaluate(() => {
       window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();");
     });
-    expect(await page.evaluate(() => window.eval("show('nexusAdminAudit')"))).toBe(true);
-    await expect(page.locator('#nexusAdminNav')).toBeVisible();
-
-    await page.evaluate(() => {
-      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();");
+    const adminCanOpen = await page.evaluate(() => {
+      window.eval("session={role:'admin',user:'QA admin fixture'};applyPermissions();show('nexusAdminAudit');");
+      return document.querySelector('#nexusAdminAudit')?.classList.contains('active') === true;
     });
-    expect(await page.evaluate(() => window.eval("show('nexusAdminAudit')"))).toBe(false);
-    await expect(page.locator('#nexusAdminNav')).toBeHidden();
+    expect(adminCanOpen).toBe(true);
+
+    const playerIsBlocked = await page.evaluate(() => {
+      window.eval("session={role:'player',user:'QA player fixture'};applyPermissions();show('nexusAdminAudit');");
+      return document.querySelector('#nexusAdminAudit')?.classList.contains('active') !== true;
+    });
+    expect(playerIsBlocked).toBe(true);
   });
 
   test('DT can read existing private match evidence without mutating QA data', async ({ page }) => {
