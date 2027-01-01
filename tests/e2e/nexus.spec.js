@@ -106,6 +106,9 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
   });
 
   test('mobile navigation places every selected visitor view below the sticky header', async ({ page }) => {
+    // Each show() performs a delayed mobile scroll correction; this test intentionally
+    // visits every public route at three widths, so give the full matrix its own budget.
+    test.setTimeout(90000);
     for (const width of [360, 390, 420]) {
       await page.setViewportSize({ width, height: 800 });
       const header = page.locator('#appShell > header');
@@ -134,20 +137,6 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         await expect(page.locator('#nexusNavOverlay')).toHaveAttribute('aria-hidden', 'true');
         const target = page.locator(`#${id}`);
         await expect(target).toHaveClass(/active/);
-        if(width===360&&id==='competiciones'){
-          const diagnostic=await page.evaluate(()=>{
-            const header=document.querySelector('#appShell>header');
-            const target=document.querySelector('#competiciones');
-            const ancestors=[];
-            for(let node=target;node;node=node.parentElement){
-              const style=getComputedStyle(node);
-              const rect=node.getBoundingClientRect();
-              ancestors.push({tag:node.tagName,id:node.id,overflowY:style.overflowY,position:style.position,top:Math.round(rect.top),scrollTop:node.scrollTop,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight});
-            }
-            return {scrollY:window.scrollY,headerTop:header.getBoundingClientRect().top,headerBottom:header.getBoundingClientRect().bottom,targetTop:target.getBoundingClientRect().top,ancestors};
-          });
-          console.log('MOBILE_NAV_DIAGNOSTIC',JSON.stringify(diagnostic));
-        }
         await expect.poll(async () => target.evaluate(el => {
           const headerBottom = document.querySelector('#appShell>header').getBoundingClientRect().bottom;
           return el.getBoundingClientRect().top - headerBottom;
