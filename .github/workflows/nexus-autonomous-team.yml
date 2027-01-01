@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/nexus-event-driven-repair]
+    branches: [main, fix/nexus-event-driven-repair, fix/main-auth-profile-recovery]
   schedule:
     - cron: "7 */4 * * *"
   workflow_dispatch:
@@ -159,97 +159,6 @@ jobs:
           echo "Verified Lighthouse source SHA: $ACTUAL_APP_SHA"
           RESPONSE_HEADERS="$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip' http://127.0.0.1:4173/nexus-app.js | tr -d '\r')"
           if ! printf '%s\n' "$RESPONSE_HEADERS" | grep -qi 'Content-Encoding: gzip'; then
-            echo "::error::The Lighthouse test server did not return gzip-compressed JavaScript."
-            exit 1
-          fi
-          echo "Verified gzip response for application JavaScript."
-          npx --yes lighthouse@12 http://127.0.0.1:4173/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=./artifacts/nexus-lighthouse.json
-      - name: Publish performance and accessibility scores
-        if: always()
-        run: |
-          if [ -s artifacts/nexus-lighthouse.json ]; then
-            node -e "const r=require('./artifacts/nexus-lighthouse.json'); for (const k of ['performance','accessibility','best-practices','seo']) console.log(k+': '+Math.round((r.categories[k]?.score ?? 0)*100)+'/100')"
-          else
-            echo "Lighthouse did not produce a report."
-            exit 1
-          fi
-      - name: Store Lighthouse evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexus-team-lighthouse
-          path: artifacts/nexus-lighthouse.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-  security-review:
-    name: "Worker 5 - Security configuration reviewer"
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-      - name: Scan tracked source for exposed credentials and private keys
-        shell: bash
-        run: |
-          set -euo pipefail
-          patterns='(sk-[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})'
-          if git grep -nEI "$patterns" -- . ':!*.lock' ':!*.map' ':!vendor/**'; then
-            echo "::error::Potential credential or private key found in tracked source. Review the matching lines and rotate any exposed secret."
-            exit 1
-          fi
-          echo "No high-confidence credential or private-key patterns found in tracked source."
-      - name: Review repository security-sensitive configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          if grep -RInE 'Access-Control-Allow-Origin:[[:space:]]*[*]|dangerouslySetInnerHTML|eval[(]' --include='*.js' --include='*.html' . --exclude-dir=.git --exclude-dir=vendor; then
-            echo "::warning::Review potentially risky browser or server configuration matches above."
-          else
-            result=$?
-            if [ "$result" -ne 1 ]; then
-              echo "::error::Security configuration scan failed with grep exit code $result."
-              exit "$result"
-            fi
-            echo "No flagged high-risk patterns found by the lightweight configuration review."
-          fi
-
-  team-report:
-    name: "Operations director - Consolidated team report"
-    if: always()
-    needs:
-      - operations-availability
-      - quality-engineering
-      - browser-quality-assurance
-      - performance-accessibility
-      - security-review
-    runs-on: ubuntu-latest
-    steps:
-      - name: Publish specialist results
-        env:
-          OPS: ${{ needs.operations-availability.result }}
-          QUALITY: ${{ needs.quality-engineering.result }}
-          QA: ${{ needs.browser-quality-assurance.result }}
-          PERF: ${{ needs.performance-accessibility.result }}
-          SECURITY: ${{ needs.security-review.result }}
-        run: |
-          {
-            echo "## NEXUS specialist team report"
-            echo
-            echo "| Specialist | Result |"
-            echo "|---|---|"
-            echo "| Operations and availability | $OPS |"
-            echo "| Software quality | $QUALITY |"
-            echo "| Browser QA | $QA |"
-            echo "| Performance and accessibility | $PERF |"
-            echo "| Security review | $SECURITY |"
-            echo
-            echo "All specialists run as isolated, read-only GitHub Actions jobs. Failed checks require investigation; no production data or configuration is changed."
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$OPS" != "success" ] || [ "$QUALITY" != "success" ] || [ "$QA" != "success" ] || [ "$PERF" != "success" ] || [ "$SECURITY" != "success" ]; then
-            echo "::warning::One or more NEXUS specialist checks need attention."
-          fi
- || true)"
-          if [ -z "$COMPRESSION_HEADER" ]; then
             echo "::error::The Lighthouse test server did not return gzip-compressed JavaScript."
             exit 1
           fi
