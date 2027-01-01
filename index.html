@@ -952,11 +952,16 @@ body.npl-theme-christmas #appShell table th{background:#1b442d!important;color:#
 body.npl-theme-christmas #appShell table td{background:rgba(12,34,22,.62)!important;color:#edf4ed!important}
 </style>
 <style id="npl-christmas-nav-final">
-body.npl-theme-christmas #appShell #nav{background:linear-gradient(90deg,#0a2117,#183525 52%,#281a20)!important;border-color:#a94c55!important;box-shadow:0 5px 18px rgba(0,0,0,.22)!important}
-body.npl-theme-christmas #appShell #nav .nav-group{background:transparent!important;border-color:rgba(207,166,100,.24)!important}
-body.npl-theme-christmas #appShell #nav .nav-group-label{color:#e3c77e!important}
-body.npl-theme-christmas #appShell #nav button{background:linear-gradient(135deg,rgba(24,66,42,.88),rgba(50,34,34,.88))!important;color:#eaf0e8!important;border-color:rgba(205,164,98,.45)!important}
-body.npl-theme-christmas #appShell #nav button.active{background:linear-gradient(135deg,#9d3544,#246b43)!important;color:#f5d991!important;border-color:#e1c277!important}
+body.npl-theme-christmas #appShell #nav,
+body.npl-theme-christmas #nexusNavOverlay nav#nav{background:linear-gradient(90deg,#0a2117,#183525 52%,#281a20)!important;border-color:#a94c55!important;box-shadow:0 5px 18px rgba(0,0,0,.22)!important}
+body.npl-theme-christmas #appShell #nav .nav-group,
+body.npl-theme-christmas #nexusNavOverlay nav#nav .nav-group{background:transparent!important;border-color:rgba(207,166,100,.24)!important}
+body.npl-theme-christmas #appShell #nav .nav-group-label,
+body.npl-theme-christmas #nexusNavOverlay nav#nav .nav-group-label{color:#e3c77e!important}
+body.npl-theme-christmas #appShell #nav button,
+body.npl-theme-christmas #nexusNavOverlay nav#nav button{background:linear-gradient(135deg,rgba(24,66,42,.88),rgba(50,34,34,.88))!important;color:#eaf0e8!important;border-color:rgba(205,164,98,.45)!important}
+body.npl-theme-christmas #appShell #nav button.active,
+body.npl-theme-christmas #nexusNavOverlay nav#nav button.active{background:linear-gradient(135deg,#9d3544,#246b43)!important;color:#f5d991!important;border-color:#e1c277!important}
 /* Tres competiciones oficiales Nexus: escudos vectoriales propios */
 #appShell .nexus-league-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
 #appShell .nexus-league-card{position:relative;overflow:hidden;min-height:330px;padding:24px 22px;border:1px solid rgba(139,167,204,.25);border-radius:20px;background:linear-gradient(155deg,rgba(17,36,61,.96),rgba(7,15,28,.98));box-shadow:0 18px 42px rgba(0,0,0,.18)}
@@ -1042,7 +1047,9 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
 
 /* Keep role-hidden navigation items hidden even in the mobile horizontal nav. */
 #appShell nav#nav button[style*="display: none"],
-#appShell nav#nav .nav-group[style*="display: none"]{display:none!important}
+#appShell nav#nav .nav-group[style*="display: none"],
+#nexusNavOverlay nav#nav button[style*="display: none"],
+#nexusNavOverlay nav#nav .nav-group[style*="display: none"]{display:none!important}
 </style>
 
 
@@ -1111,6 +1118,8 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
   const overlay=document.getElementById('nexusNavOverlay');
   const close=document.getElementById('nexusNavClose');
   if(!toggle||!overlay||toggle.dataset.nexusBound==='1')return;
+  // The views are rendered as body-level siblings; move the modal outside the app shell stacking context.
+  if(overlay.parentElement!==document.body)document.body.appendChild(overlay);
   function openNavigation(){
     overlay.classList.add('open');
     overlay.setAttribute('aria-hidden','false');
@@ -1139,4 +1148,26 @@ body.npl-theme-womens-world-cup #nexusSeasonalAtmosphere:before{
 
 
 <script src="/nexus-motion.js?v=1" defer></script>
+
+<style id="npl-qa-mobile-navigation-first-paint">
+/* Navigation is a body-level modal so it stacks above the separately-rendered views. */
+#nexusNavOverlay{position:fixed!important;z-index:19!important;isolation:isolate}
+#nexusNavOverlay .nexus-nav-drawer{position:absolute;z-index:1}
+@media(max-width:850px){
+  /* The hero and text are already in the HTML; avoid entrance effects delaying LCP. */
+  #appShell .view.active,
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .home-feature,
+  #appShell .view.active .tournament-card,
+  #appShell .view.active .stat-card,
+  #appShell .view.active .award-card,
+  #appShell .view.active .team-card{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+    filter:none!important;
+  }
+}
+</style>
 </body></html>
