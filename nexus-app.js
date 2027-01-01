@@ -746,6 +746,8 @@ function nexusOpenNavigation(){
   const overlay=document.getElementById('nexusNavOverlay');
   const toggle=document.getElementById('nexusNavToggle');
   if(!overlay)return;
+  // Keep the fixed modal at body level: #appShell and the view sections form separate stacking contexts.
+  if(overlay.parentElement!==document.body)document.body.appendChild(overlay);
   overlay.classList.add('open');
   overlay.setAttribute('aria-hidden','false');
   toggle?.setAttribute('aria-expanded','true');
