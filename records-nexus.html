@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Récords Históricos NEXUS | Libro de Récords</title>
+<meta name="description" content="Consulta los récords históricos de clubes y jugadores de las competiciones oficiales de NEXUS PRO LEAGUE.">
+<link rel="canonical" href="https://nexus-pro-league-ewu.pages.dev/records-nexus">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_MX"><meta property="og:site_name" content="NEXUS PRO LEAGUE">
+<meta property="og:title" content="Récords Históricos NEXUS"><meta property="og:description" content="El libro histórico de clubes, jugadores y partidos de NEXUS PRO LEAGUE."><meta property="og:url" content="https://nexus-pro-league-ewu.pages.dev/records-nexus">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2b;--line:#3c3150;--text:#f4f0ff;--muted:#b3a9c6;--gold:#edc66f;--violet:#b89af2;--green:#78d1ad}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#39264e 0,transparent 40%),linear-gradient(145deg,#090d1a,#171329 60%,#0a1020);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:#d6c5ff;text-underline-offset:4px}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1160px,calc(100% - 32px));margin:auto}.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:8px;z-index:9;background:#fff;color:#111;padding:10px}
+header{border-bottom:1px solid var(--line);background:#0b0b19ed}.head{min-height:72px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:10px;color:var(--gold);font-weight:900;letter-spacing:.1em;text-decoration:none}.brand img{width:44px;height:44px;object-fit:contain}.nav{display:flex;gap:12px 18px;flex-wrap:wrap;margin-left:auto;font-size:14px}.nav a{color:#d7cce8;text-decoration:none}.nav a[aria-current=page]{color:var(--gold);font-weight:850}
+main{padding:38px 0 60px}.hero{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:900;letter-spacing:.2em;color:var(--violet)}h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-.04em;margin:8px 0}.lead{max-width:760px;color:#d1c8e0;font-size:17px}.crest{width:112px;height:120px;object-fit:contain;filter:drop-shadow(0 0 15px #b68cf544)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.toolbar input{flex:1 1 260px;min-width:0}.toolbar select{flex:0 1 240px}
+input,select{background:#0c1020;border:1px solid #51416c;border-radius:10px;padding:12px;color:var(--text);font:inherit}
+.notice,.empty{padding:15px;border:1px solid var(--line);border-radius:12px;background:#151329;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px}.card{min-width:0;padding:17px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#211b36,#101425);box-shadow:0 12px 28px #0003}.card h2{font-size:18px;margin:0 0 12px}.card h3{font-size:14px;margin:0}.metric{font-size:30px;font-weight:900;color:var(--gold)}.muted{color:var(--muted)}.record{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #342c46}.record:last-child{border-bottom:0}.rank{width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid #765c91;border-radius:10px;color:var(--gold);font-weight:900}.record-main{min-width:0;flex:1}.record-main b{display:block;overflow-wrap:anywhere}.record-main small{display:block;color:var(--muted)}.value{font-size:20px;font-weight:900;color:#f1d58f;white-space:nowrap}.section-title{display:flex;align-items:center;gap:10px;margin:28px 0 12px}.section-title h2{font-size:21px;margin:0}.section-title span{height:1px;background:#453858;flex:1}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:570px}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid #342c46}th{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}td{font-size:13px}.badge{font-size:10px;color:var(--green);border:1px solid #396b5b;border-radius:20px;padding:3px 8px}.empty-inline{color:var(--muted);padding:10px 0}footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);font-size:13px}
+@media(max-width:650px){.head{padding:12px 0}.nav{margin-left:0;width:100%}.hero{align-items:flex-start}.crest{width:76px;height:84px}.lead{font-size:15px}.card{padding:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+<script src="/vendor/supabase.js" defer></script>
+</head>
+<body><a class="skip" href="#contenido">Saltar al contenido</a>
+<header><div class="wrap head"><a class="brand" href="/"><img src="/nexus-home-crest.jpg" alt="" width="44" height="44"><span>NEXUS PRO LEAGUE</span></a><nav class="nav" aria-label="Navegación principal"><a href="/liga-nexus">Ligas</a><a href="/torneos-nexus">Torneos</a><a href="/jugadores-nexus">Jugadores</a><a href="/clubes-nexus">Clubes</a><a href="/partidos-nexus">Partidos</a><a href="/records-nexus" aria-current="page">Récords</a><a href="/">Plataforma</a></nav></div></header>
+<main id="contenido" class="wrap">
+<section class="hero"><div><div class="eyebrow">ARCHIVO OFICIAL · HISTORIA COMPETITIVA</div><h1>Libro de Récords</h1><p class="lead">La memoria competitiva de NEXUS: clubes, jugadores y encuentros que dejan huella. Los registros se calculan a partir de temporadas y actas confirmadas disponibles.</p></div><img class="crest" src="/assets/nexus-logo-records.svg" alt="Identidad exclusiva del Libro de Récords Históricos NEXUS"></section>
+<div id="status" class="notice" role="status" aria-live="polite">Consultando el archivo histórico…</div>
+<div class="toolbar"><input id="search" type="search" placeholder="Buscar club o jugador…" aria-label="Buscar club o jugador"><select id="league" aria-label="Filtrar por competición"><option value="">Todas las competiciones</option></select></div>
+<section class="grid" id="highlights" aria-label="Récords destacados"></section>
+<div class="section-title"><h2>Récords de clubes</h2><span></span></div>
+<section class="grid">
+<article class="card"><h2>Más puntos acumulados</h2><div id="clubPoints"></div></article>
+<article class="card"><h2>Más victorias</h2><div id="clubWins"></div></article>
+<article class="card"><h2>Más goles a favor</h2><div id="clubGoals"></div></article>
+<article class="card"><h2>Más partidos disputados</h2><div id="clubPlayed"></div></article>
+</section>
+<div class="section-title"><h2>Récords individuales</h2><span></span></div>
+<section class="grid">
+<article class="card"><h2>Máximos goleadores</h2><div id="playerGoals"></div></article>
+<article class="card"><h2>Máximos asistentes</h2><div id="playerAssists"></div></article>
+<article class="card"><h2>Más premios MVP</h2><div id="playerMvp"></div></article>
+<article class="card"><h2>Más tarjetas rojas</h2><div id="playerReds"></div></article>
+</section>
+<div class="section-title"><h2>Partidos históricos</h2><span></span></div>
+<section class="grid"><article class="card"><h2>Mayor diferencia de goles</h2><div id="biggestWin"></div></article><article class="card"><h2>Partido con más goles</h2><div id="highestScore"></div></article><article class="card"><h2>Temporadas registradas</h2><div id="seasonRecords"></div></article></section>
+<p class="muted" style="font-size:12px;margin-top:20px">Criterio: solo se consideran clubes aprobados, partidos finalizados con marcador disponible y estadísticas de actas confirmadas. Las cifras son acumuladas de los registros accesibles; no se rellenan datos faltantes ni se atribuyen estadísticas sin confirmación.</p>
+</main>
+<footer><div class="wrap">NEXUS PRO LEAGUE · Libro de Récords Históricos · <a href="/">Volver a la plataforma</a></div></footer>
+<script>
+(()=>{'use strict';
+const URL='https://phokjrbkdtmkpwqxrjte.supabase.co',KEY='sb_publishable_BtLK0F6EqqYxvasd6spxdw__N33rKvd';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n=v=>Number(v||0),fmt=v=>n(v).toLocaleString('es-MX');
+let teams=[],standings=[],players=[],playerStats=[],matches=[],seasons=[],competitions=[],leagueSeasons=[];
+const client=()=>window.supabase?.createClient?window.supabase.createClient(URL,KEY):null;
+const top=(rows,key)=>rows.filter(x=>n(x[key])>0).sort((a,b)=>n(b[key])-n(a[key])).slice(0,5);
+const list=(rows,key,name,sub)=>rows.length?rows.map((x,i)=>'<div class="record"><span class="rank">'+(i+1)+'</span><div class="record-main"><b>'+esc(name(x))+'</b><small>'+esc(sub(x))+'</small></div><span class="value">'+fmt(x[key])+'</span></div>').join(''):'<p class="empty-inline">Aún no hay registros confirmados.</p>';
+const teamName=id=>teams.find(x=>x.id===id)?.name||'Club no disponible';
+const playerName=id=>players.find(x=>x.id===id)?.gamertag||'Jugador no disponible';
+function aggregate(){
+ const teamMap=new Map();
+ for(const row of standings){if(!teams.some(t=>t.id===row.team_id))continue;const x=teamMap.get(row.team_id)||{id:row.team_id,points:0,won:0,played:0,goals_for:0,seasons:0};for(const k of ['points','won','played','goals_for'])x[k]+=n(row[k]);x.seasons++;teamMap.set(row.team_id,x);}
+ const clubs=[...teamMap.values()];
+ const playersMap=new Map();
+ for(const row of playerStats){const id=row.player_id;if(!id||!players.some(p=>p.id===id))continue;const x=playersMap.get(id)||{id,goals:0,assists:0,mvp:0,red_cards:0};x.goals+=n(row.goals);x.assists+=n(row.assists);x.red_cards+=n(row.red_cards);x.mvp+=row.mvp===true?1:0;playersMap.set(id,x);}
+ return {clubs,individuals:[...playersMap.values()]};
+}
+function render(){
+ const term=$('search').value.trim().toLocaleLowerCase('es-MX'),filter=$('league').value;
+ const filteredStandings=standings.filter(s=>!filter||leagueSeasons.some(x=>x.season_id===s.season_id&&x.competition_id===filter));
+ const teamMap=new Map();for(const row of filteredStandings){if(!teams.some(t=>t.id===row.team_id))continue;const x=teamMap.get(row.team_id)||{id:row.team_id,points:0,won:0,played:0,goals_for:0};for(const k of ['points','won','played','goals_for'])x[k]+=n(row[k]);teamMap.set(row.team_id,x);}
+ const clubs=[...teamMap.values()].filter(x=>teamName(x.id).toLocaleLowerCase('es-MX').includes(term));
+ const stats=playerStats.filter(s=>{const p=players.find(x=>x.id===s.player_id);return p&&(!term||String(p.gamertag||'').toLocaleLowerCase('es-MX').includes(term));});
+ const map=new Map();for(const row of stats){const x=map.get(row.player_id)||{id:row.player_id,goals:0,assists:0,mvp:0,red_cards:0};for(const k of ['goals','assists','red_cards'])x[k]+=n(row[k]);x.mvp+=row.mvp===true?1:0;map.set(row.player_id,x);}
+ const indiv=[...map.values()];
+ const by=(key)=>[...indiv].sort((a,b)=>n(b[key])-n(a[key])).slice(0,5);
+ $('clubPoints').innerHTML=list([...clubs].sort((a,b)=>b.points-a.points),'points',x=>teamName(x.id),x=>fmt(x.played)+' PJ · '+x.seasons+' temporadas');
+ $('clubWins').innerHTML=list([...clubs].sort((a,b)=>b.won-a.won),'won',x=>teamName(x.id),x=>fmt(x.played)+' PJ');
+ $('clubGoals').innerHTML=list([...clubs].sort((a,b)=>b.goals_for-a.goals_for),'goals_for',x=>teamName(x.id),x=>fmt(x.played)+' PJ');
+ $('clubPlayed').innerHTML=list([...clubs].sort((a,b)=>b.played-a.played),'played',x=>teamName(x.id),x=>fmt(x.points)+' puntos');
+ $('playerGoals').innerHTML=list(by('goals'),'goals',x=>playerName(x.id),x=>fmt(x.assists)+' asistencias');
+ $('playerAssists').innerHTML=list(by('assists'),'assists',x=>playerName(x.id),x=>fmt(x.goals)+' goles');
+ $('playerMvp').innerHTML=list(by('mvp'),'mvp',x=>playerName(x.id),'Distinciones MVP confirmadas');
+ $('playerReds').innerHTML=list(by('red_cards'),'red_cards',x=>playerName(x.id),'Expulsiones registradas');
+ const played=matches.filter(m=>m.status==='finished'&&m.home_goals!=null&&m.away_goals!=null&&teams.some(t=>t.id===m.home_team_id)&&teams.some(t=>t.id===m.away_team_id));
+ const filteredMatches=played.filter(m=>{const label=(teamName(m.home_team_id)+' '+teamName(m.away_team_id)).toLocaleLowerCase('es-MX');const leagueOk=!filter||m.competition_id===filter;return leagueOk&&label.includes(term);});
+ const results=filteredMatches.map(m=>({...m,total:n(m.home_goals)+n(m.away_goals),margin:Math.abs(n(m.home_goals)-n(m.away_goals))}));
+ const big=[...results].sort((a,b)=>b.margin-a.margin||b.total-a.total)[0],high=[...results].sort((a,b)=>b.total-a.total)[0];
+ const matchCard=m=>m?'<div class="record"><div class="record-main"><b>'+esc(teamName(m.home_team_id))+' '+n(m.home_goals)+'–'+n(m.away_goals)+' '+esc(teamName(m.away_team_id))+'</b><small>'+esc(new Date(m.match_date||0).toLocaleDateString('es-MX'))+'</small></div><span class="value">'+fmt(m.margin??m.total)+'</span></div>':'<p class="empty-inline">Aún no hay partidos válidos.</p>';
+ $('biggestWin').innerHTML=matchCard(big);$('highestScore').innerHTML=matchCard(high);
+ $('highlights').innerHTML='<article class="card"><div class="eyebrow">CLUBES</div><div class="metric">'+fmt(clubs.length)+'</div><div class="muted">clubes con registros de temporada</div></article><article class="card"><div class="eyebrow">JUGADORES</div><div class="metric">'+fmt(indiv.length)+'</div><div class="muted">jugadores con actas confirmadas</div></article><article class="card"><div class="eyebrow">PARTIDOS</div><div class="metric">'+fmt(played.length)+'</div><div class="muted">encuentros finalizados contabilizados</div></article><article class="card"><div class="eyebrow">COMPETICIONES</div><div class="metric">'+fmt(competitions.length)+'</div><div class="muted">competiciones oficiales detectadas</div></article>';
+ $('seasonRecords').innerHTML='<div class="metric">'+fmt(seasons.length)+'</div><p class="muted">'+fmt(leagueSeasons.length)+' vínculos liga-temporada consultados.</p>';
+}
+async function init(){try{const db=client();if(!db)throw new Error('No se pudo iniciar el archivo. Recarga la página.');const [t,s,p,c,ls,se,m,r]=await Promise.all([
+ db.from('teams').select('id,name,approval_status').eq('approval_status','approved').order('name').limit(5000),
+ db.from('league_standings').select('season_id,team_id,played,won,points,goals_for').limit(10000),
+ db.from('public_player_directory').select('id,gamertag,team_id').limit(10000),
+ db.from('competitions').select('id,name,nexus_league_key').not('nexus_league_key','is',null).limit(100),
+ db.from('nexus_league_seasons').select('competition_id,season_id,season_label,status').limit(5000),
+ db.from('seasons').select('id,name,status').limit(5000),
+ db.from('matches').select('id,competition_id,home_team_id,away_team_id,home_goals,away_goals,status,match_date').eq('status','finished').order('match_date',{ascending:false}).limit(10000),
+ db.from('match_team_reports').select('match_id,team_id,status,player_stats').eq('status','confirmed').limit(20000)
+ ]);for(const x of [t,s,p,c,ls,se,m,r])if(x.error)throw x.error;teams=t.data||[];standings=s.data||[];players=p.data||[];competitions=c.data||[];leagueSeasons=ls.data||[];seasons=se.data||[];matches=m.data||[];const matchIds=new Set(matches.map(x=>x.id));playerStats=(r.data||[]).filter(x=>matchIds.has(x.match_id)&&Array.isArray(x.player_stats)).flatMap(x=>x.player_stats.map(s=>({...s,team_id:x.team_id})));$('status').textContent='Archivo actualizado · '+fmt(matches.length)+' partidos finalizados consultados · '+fmt(playerStats.length)+' registros individuales confirmados.';const opts=competitions.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');$('league').insertAdjacentHTML('beforeend',opts);$('search').addEventListener('input',render);$('league').addEventListener('change',render);render();}catch(e){$('status').textContent='No se pudo cargar el archivo histórico: '+(e.message||'Error de conexión');$('status').setAttribute('data-error','true');}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+</body></html>
