@@ -11,6 +11,7 @@ const publicPages = [
   'comparador-nexus.html',
   'ayuda-nexus.html',
   'buscar-nexus.html',
+  'rivales-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -652,4 +653,14 @@ test('renders the public global search', async ({ page }) => {
   await expect(page.locator('img[src="/assets/nexus-logo-buscador.svg"]')).toBeVisible();
   await expect(page.locator('#status')).toContainText('Índice público listo');
   await expect(page.locator('#q')).toBeVisible();
+});
+
+
+test('renders the public rival report builder', async ({ page }) => {
+  await page.goto('/rivales-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Informe de Rivales NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Informe de Rivales' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-rivales.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Informe listo');
+  await expect(page.locator('#team')).toBeVisible();
 });
