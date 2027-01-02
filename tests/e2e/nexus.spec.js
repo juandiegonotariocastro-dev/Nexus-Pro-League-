@@ -9,6 +9,7 @@ const publicPages = [
   'partidos-nexus.html',
   'records-nexus.html',
   'comparador-nexus.html',
+  'ayuda-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -629,4 +630,15 @@ test('renders the public player and club comparator', async ({ page }) => {
   await expect(page.locator('#status')).toContainText('Directorio actualizado');
   await expect(page.locator('#playerTab')).toBeVisible();
   await expect(page.locator('#teamTab')).toBeVisible();
+});
+
+
+test('renders the interactive NEXUS help center', async ({ page }) => {
+  await page.goto('/ayuda-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Centro de Ayuda NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Centro de Ayuda' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-ayuda.svg"]')).toBeVisible();
+  await expect(page.locator('#faq details')).toHaveCount(9);
+  await page.getByRole('button', { name: 'Clubes' }).click();
+  await expect(page.locator('#faq details')).toHaveCount(2);
 });
