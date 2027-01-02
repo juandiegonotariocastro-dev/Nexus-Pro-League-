@@ -7,6 +7,7 @@ const publicPages = [
   'mercado-fichajes-nexus.html',
   'clubes-nexus.html',
   'partidos-nexus.html',
+  'records-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -53,7 +54,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     test('keeps the public discovery links readable and the homepage heading unique', async ({ page }) => {
     await expect(page.locator('#inicio h1')).toHaveCount(1);
     const links = page.locator('#npl-search-discovery nav a');
-    await expect(links).toHaveCount(6);
+    await expect(links).toHaveCount(7);
     for (const link of await links.all()) {
       await expect(link).toHaveCSS('color', 'rgb(255, 255, 255)');
       await expect(link).toHaveCSS('background-color', 'rgb(16, 34, 56)');
@@ -77,6 +78,18 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     console.log('NEXUS_CONSOLE_ERROR_DIAGNOSTICS ' + JSON.stringify(consoleErrors));
     expect(pageErrors, 'Uncaught JavaScript exceptions on public pages').toEqual([]);
   });
+
+
+test('renders the public historical records book from confirmed read-only data', async ({ page }) => {
+  await page.goto('/records-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Récords Históricos NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Libro de Récords' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-records.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Archivo actualizado');
+  await expect(page.locator('#clubPoints')).toContainText('Aún no hay registros confirmados.');
+  await expect(page.locator('#playerGoals')).toContainText('Aún no hay registros confirmados.');
+  await expect(page.locator('nav[aria-label="Navegación principal"] a[href="/records-nexus"]')).toBeVisible();
+});
 
 test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
     const pageErrors = [];
