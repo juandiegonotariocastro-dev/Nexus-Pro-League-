@@ -254,3 +254,48 @@ body.npl-theme-womens-world-cup{
     filter:none!important;
   }
 }
+
+
+/* Accessibility: fully respect the visitor's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  body,
+  body.npl-theme-newyear,
+  body.npl-theme-womens-world-cup {
+    animation: none !important;
+    background-attachment: scroll !important;
+  }
+  #npl-motion-atmosphere,
+  #npl-motion-atmosphere * {
+    animation: none !important;
+    transition: none !important;
+  }
+  #appShell *,
+  #appShell *::before,
+  #appShell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  #appShell .card,
+  #appShell .panel,
+  #appShell .home-feature,
+  #appShell .tournament-card,
+  #appShell .stat-card,
+  #appShell .award-card,
+  #appShell .team-card,
+  #appShell .brand-crest-img,
+  #appShell .brand-crest-svg,
+  #appShell .home-crest,
+  #appShell .section-brand img,
+  #appShell img.teamlogo,
+  #appShell .nexus-league-emblem img,
+  #appShell .nexus-league-emblem svg {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
+}
