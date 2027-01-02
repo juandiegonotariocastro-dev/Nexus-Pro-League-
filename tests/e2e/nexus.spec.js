@@ -59,13 +59,20 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     }
   });
 
-  test('does not throw uncaught JavaScript exceptions on public pages', async ({ page }) => {
+  test('diagnoses browser console errors on public pages and rejects uncaught exceptions', async ({ page }) => {
     const pageErrors = [];
+    const consoleErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') {
+        consoleErrors.push({ page: page.url(), text: message.text() });
+      }
+    });
     for (const path of ['/', ...publicPages]) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(900);
     }
+    console.log('NEXUS_CONSOLE_ERROR_DIAGNOSTICS ' + JSON.stringify(consoleErrors));
     expect(pageErrors, 'Uncaught JavaScript exceptions on public pages').toEqual([]);
   });
 
