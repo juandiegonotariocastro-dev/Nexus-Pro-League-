@@ -51,7 +51,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     test('keeps the public discovery links readable and the homepage heading unique', async ({ page }) => {
     await expect(page.locator('#inicio h1')).toHaveCount(1);
     const links = page.locator('#npl-search-discovery nav a');
-    await expect(links).toHaveCount(4);
+    await expect(links).toHaveCount(5);
     for (const link of await links.all()) {
       await expect(link).toHaveCSS('color', 'rgb(255, 255, 255)');
       await expect(link).toHaveCSS('background-color', 'rgb(16, 34, 56)');
