@@ -10,6 +10,7 @@ const publicPages = [
   'records-nexus.html',
   'comparador-nexus.html',
   'ayuda-nexus.html',
+  'buscar-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -641,4 +642,14 @@ test('renders the interactive NEXUS help center', async ({ page }) => {
   await expect(page.locator('#faq details')).toHaveCount(9);
   await page.getByRole('button', { name: 'Clubes' }).click();
   await expect(page.locator('#faq details')).toHaveCount(2);
+});
+
+
+test('renders the public global search', async ({ page }) => {
+  await page.goto('/buscar-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Buscador Global NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Buscador Global' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-buscador.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Índice público listo');
+  await expect(page.locator('#q')).toBeVisible();
 });
