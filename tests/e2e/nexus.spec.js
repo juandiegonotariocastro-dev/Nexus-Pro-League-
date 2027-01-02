@@ -5,6 +5,8 @@ const publicPages = [
   'torneos-nexus.html',
   'jugadores-nexus.html',
   'mercado-fichajes-nexus.html',
+  'clubes-nexus.html',
+  'partidos-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
