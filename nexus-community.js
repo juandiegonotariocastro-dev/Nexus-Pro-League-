@@ -35,7 +35,7 @@
   }
   function renderAnnouncements(){
     const list=$('nexusCommunityNewsList');if(!list)return;
-    const announcements=state.announcements.map(a=>({title:a.title,body:a.body,date:a.created_at,meta:'COMUNICADO · '+competitionName(a.competition_id),url:''}));
+    const announcements=state.announcements.map(a=>({title:a.title,body:String(a.body||'').replace(/El reglamento de Liga Mexicana Nexus todavía está en elaboración\. Sus disposiciones serán comunicadas y publicadas oficialmente cuando queden establecidas y aprobadas por la administración\./i,'El reglamento oficial de Liga Mexicana Nexus ya está publicado y puede consultarse en la sección «Reglamento oficial» de esta competición.'),date:a.created_at,meta:'COMUNICADO · '+competitionName(a.competition_id),url:''}));
     const articles=state.media.filter(x=>x.media_type==='article'||x.media_type==='highlight').map(x=>({title:x.title,body:x.description,date:x.created_at,meta:(x.media_type==='highlight'?'DESTACADO · ':'NOTICIA · ')+competitionName(x.competition_id),url:x.url,provider:x.provider}));
     const items=announcements.concat(articles).sort((a,b)=>new Date(b.date)-new Date(a.date));
     list.innerHTML=items.map(x=>card(x.title,x.meta,'<p>'+eh(x.body||'')+'</p><small class="muted">'+dateLabel(x.date)+'</small>',x.url?'<p><a class="btn small" href="'+eh(safeUrl(x.url))+'" target="_blank" rel="noopener noreferrer">Leer noticia · '+eh(providerLabel(x.provider))+'</a></p>':'')).join('')||'<div class="empty">Aún no hay noticias ni comunicados publicados.</div>';
