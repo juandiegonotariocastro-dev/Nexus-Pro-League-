@@ -1,6 +1,12 @@
 name: NEXUS production browser health
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/e2e/**"
+      - "playwright.config.js"
+      - ".github/workflows/nexus-production-browser-health.yml"
   workflow_run:
     workflows: ["NEXUS Cloudflare Pages deploy"]
     types: [completed]
