@@ -552,6 +552,25 @@ test('loads the app and opens/closes the navigation drawer', async ({ page }) =>
     expect(audit.unlabeled, 'Icon-only action buttons need an accessible name').toEqual([]);
   });
 
+  test('homepage module tiles open their intended visitor destinations', async ({ page }) => {
+    const tiles = [
+      ['Liga Nexus', 'competiciones'],
+      ['Mercado de Fichajes', 'mercado'],
+      ['Equipo de la Semana', 'competiciones'],
+      ['Premios Nexus', 'competiciones'],
+      ['Vitrina de Leyendas', 'nexusCards'],
+      ['Cartas Nexus', 'nexusCards'],
+      ['Calendario Nexus', 'nexusCalendar'],
+    ];
+    for (const [label, destination] of tiles) {
+      const tile = page.locator('#npl-approved-modules .npl-approved-tile').filter({ hasText: label });
+      await expect(tile).toBeVisible();
+      await tile.click();
+      await expect(page.locator(`#${destination}`)).toHaveClass(/active/);
+      await page.evaluate(() => show('inicio'));
+    }
+  });
+
   test('every visitor navigation control opens its own view', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.nexusOpenNavigation());
