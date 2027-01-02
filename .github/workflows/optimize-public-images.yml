@@ -1,0 +1,34 @@
+name: NEXUS public image optimization
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/optimize-public-images.mjs"
+      - ".github/workflows/optimize-public-images.yml"
+permissions:
+  contents: write
+jobs:
+  optimize-public-images:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install image optimizer
+        run: npm install --no-save sharp
+      - name: Optimize approved public images
+        run: node scripts/optimize-public-images.mjs
+      - name: Commit smaller image assets
+        run: |
+          if git diff --quiet -- '*.webp'; then
+            echo "No image size improvements; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nexus-perf-brand-crest.webp nexus-perf-relampago-night.webp nexus-perf-relampago-midnight.webp
+          git commit -m "Optimize public NEXUS image assets"
+          git push
