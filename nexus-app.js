@@ -1508,9 +1508,14 @@ $('loginGate').style.display='none';
 $('appShell').classList.remove('hidden');
 document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='inicio'));
 document.querySelectorAll('nav button[data-view]').forEach(b=>{
-  b.style.display='';
+  const id=b.dataset.view;
+  const adminOnlyViews=['jugadores','nexusAdminAudit','nexusAdminEntries','nexusAdminTeams','nexusAdminPlayers','nexusControl'];
+  const role=session?.role;
+  const allowed=role==='admin'||(!adminOnlyViews.includes(id)&&(NEXUS_PUBLIC_VIEWS.includes(id)||(role==='dt'&&['miEquipo','bajas'].includes(id))));
+  b.style.display=allowed?'':'none';
   b.classList.toggle('active',b.dataset.view==='inicio');
 });
+nexusRefreshNavGroups();
 try {
  setRelampagoDefaultTimes();
  // Let the browser paint the static hero and critical shell before the full multi-view render.
