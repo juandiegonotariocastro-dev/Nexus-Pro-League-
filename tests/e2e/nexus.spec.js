@@ -8,6 +8,11 @@ const publicPages = [
   'clubes-nexus.html',
   'partidos-nexus.html',
   'records-nexus.html',
+  'comparador-nexus.html',
+  'ayuda-nexus.html',
+  'buscar-nexus.html',
+  'rivales-nexus.html',
+  'tacticas-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -617,4 +622,56 @@ test('loads the app and opens/closes the navigation drawer', async ({ page }) =>
     }
   });
 
+});
+
+
+test('renders the public player and club comparator', async ({ page }) => {
+  await page.goto('/comparador-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Comparador NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Comparador NEXUS' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-comparador.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Directorio actualizado');
+  await expect(page.locator('#playerTab')).toBeVisible();
+  await expect(page.locator('#teamTab')).toBeVisible();
+});
+
+
+test('renders the interactive NEXUS help center', async ({ page }) => {
+  await page.goto('/ayuda-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Centro de Ayuda NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Centro de Ayuda' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-ayuda.svg"]')).toBeVisible();
+  await expect(page.locator('#faq details')).toHaveCount(9);
+  await page.getByRole('button', { name: 'Clubes' }).click();
+  await expect(page.locator('#faq details')).toHaveCount(2);
+});
+
+
+test('renders the public global search', async ({ page }) => {
+  await page.goto('/buscar-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Buscador Global NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Buscador Global' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-buscador.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Índice público listo');
+  await expect(page.locator('#q')).toBeVisible();
+});
+
+
+test('renders the public rival report builder', async ({ page }) => {
+  await page.goto('/rivales-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Informe de Rivales NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Informe de Rivales' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-rivales.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Informe listo');
+  await expect(page.locator('#team')).toBeVisible();
+});
+
+
+test('renders the local NEXUS tactical viewer', async ({ page }) => {
+  await page.goto('/tacticas-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Visor Táctico NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Visor Táctico' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-tacticas.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Plantillas públicas listas');
+  await expect(page.locator('#formation')).toBeVisible();
 });
