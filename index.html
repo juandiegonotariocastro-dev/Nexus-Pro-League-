@@ -473,7 +473,15 @@ body[class*="npl-theme-"] .npl-brand-crest{filter:drop-shadow(0 0 9px var(--npl-
 @media(max-width:850px){#npl-approved-modules .npl-approved-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#npl-approved-modules .npl-approved-grid{gap:9px}#npl-approved-modules .npl-approved-tile{min-height:88px;padding:9px;gap:8px}#npl-approved-modules .npl-approved-symbol{width:45px;height:60px;flex-basis:45px}#npl-approved-modules .npl-approved-copy strong{font-size:12px}}
 @media(prefers-reduced-motion:reduce){#npl-approved-modules .npl-approved-symbol{animation:none!important}}
-\n#npl-search-discovery a{color:#d6e8ff!important;text-decoration:underline;text-underline-offset:3px}\n#npl-search-discovery a:focus-visible{outline:2px solid #f0c45f;outline-offset:3px;border-radius:3px}\n</style>
+\n#npl-search-discovery nav{align-items:center}
+#npl-search-discovery nav a{
+ display:inline-flex;align-items:center;min-height:38px;padding:8px 12px;
+ color:#fff!important;background:#102238;border:1px solid #58718d;border-radius:9px;
+ font-weight:700;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;
+}
+#npl-search-discovery nav a:visited{color:#fff!important}
+#npl-search-discovery nav a:hover{background:#193653;border-color:#a9c7e8}
+#npl-search-discovery nav a:focus-visible{outline:3px solid #ffd36d;outline-offset:3px;border-radius:5px}\n#npl-search-discovery a:focus-visible{outline:2px solid #f0c45f;outline-offset:3px;border-radius:3px}\n</style>
 <style id="npl-seo-heading-hierarchy">
 .npl-section-heading{font-size:27px;line-height:1.2;margin:0 0 5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;letter-spacing:-.035em;background:linear-gradient(100deg,#f4f7ff 12%,#82caff 37%,#f2c86f 55%,#f4f7ff 78%);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nplTitleShine 9s linear infinite}
 .npl-section-heading:focus{outline-offset:4px}
