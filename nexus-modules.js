@@ -278,28 +278,41 @@ async function respondScout(id,accepted){
 }
 async function loadCalendar(){
  const adminForm=document.getElementById('nexusCalendarAdmin');if(adminForm)adminForm.style.display=admin()?'':'none';
- msg('nexusCalendarStatus','Consultando agenda…');
- try{const now=new Date().toISOString();let eventQuery=supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,timezone,description,status,source_url,priority').order('starts_at',{ascending:true}).limit(100);if(!admin())eventQuery=eventQuery.eq('status','published').gt('ends_at',now);const [c,e]=await Promise.all([supabase.from('competitions').select('id,name,competition_type,status,start_date,competition_scope,platform').order('start_date',{ascending:true}).limit(100),eventQuery]);if(c.error)throw c.error;if(e.error)throw e.error;
- const eventDate=(value,timezone)=>{
-  const date=new Date(value);if(Number.isNaN(date.getTime()))return'';
-  try{
-   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:timezone||'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
-   const get=k=>parts.find(x=>x.type===k)?.value||'00';
-   return get('year')+'-'+get('month')+'-'+get('day');
-  }catch(_){return date.toISOString().slice(0,10);}
- };
- window.NEXUS_EVENT_CALENDAR=(e.data||[]).filter(x=>x.status==='published'&&x.theme_key).map(x=>({
-  type:String(x.theme_key).replace(/^npl-theme-/,''),
-  start:eventDate(x.starts_at,x.timezone),
-  end:eventDate(x.ends_at,x.timezone),
-  priority:Number(x.priority)||0
- })).filter(x=>x.type&&x.start&&x.end);
- if(typeof nexusApplySeasonalTheme==='function')nexusApplySeasonalTheme();
- const ce=document.getElementById('nexusCompetitionCalendar'),te=document.getElementById('nexusThemeCalendar');
- if(ce)ce.innerHTML=(c.data||[]).map(x=>card(x.name,'<p>'+esc(x.competition_type)+' · '+esc(x.competition_scope)+' · '+esc(x.platform)+'</p><small class="muted">'+(x.start_date?new Date(x.start_date).toLocaleString('es-MX'):'Fecha por confirmar')+' · '+esc(x.status)+'</small>','COMPETICIÓN')).join('')||empty('No hay competiciones programadas.');
- if(te)te.innerHTML=(e.data||[]).map(x=>{const u=safeUrl(x.source_url);const editor=admin()?'<div class="nexus-module-toolbar"><select id="nexusEventStatus-'+x.id+'"><option value="draft" '+(x.status==='draft'?'selected':'')+'>Borrador</option><option value="scheduled" '+(x.status==='scheduled'?'selected':'')+'>Programado</option><option value="published" '+(x.status==='published'?'selected':'')+'>Publicado</option><option value="cancelled" '+(x.status==='cancelled'?'selected':'')+'>Cancelado</option></select><button class="btn small" data-event-status="'+x.id+'">Guardar estado</button></div>':'';return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+new Date(x.starts_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+' — '+new Date(x.ends_at).toLocaleString('es-MX',{timeZone:x.timezone||'America/Mexico_City'})+'</small>'+(admin()?'<small class="muted">'+esc(x.status)+' · prioridad '+x.priority+'</small>':'')+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Más información</a></p>':'')+editor,x.theme_key);}).join('')||empty(admin()?'No hay eventos temáticos registrados.':'No hay eventos temáticos publicados.');
- if(te)te.querySelectorAll('[data-event-status]').forEach(b=>b.addEventListener('click',()=>updateThemeEventStatus(b.dataset.eventStatus)));
- msg('nexusCalendarStatus',(c.data||[]).length+' competiciones · '+(e.data||[]).length+' eventos temáticos.');
+ msg('nexusCalendarStatus','Consultando jornadas, partidos y eventos…');
+ try{
+  const now=new Date().toISOString();
+  const [c,e]=await Promise.all([
+   supabase.from('competitions').select('id,name,nexus_league_key,competition_type,status,start_date,competition_scope,platform').not('nexus_league_key','is',null).order('start_date',{ascending:true}).limit(100),
+   (admin()?supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,timezone,description,status,source_url,priority').order('starts_at',{ascending:true}).limit(100):supabase.from('nexus_theme_events').select('id,event_key,title,theme_key,starts_at,ends_at,timezone,description,status,source_url,priority').eq('status','published').gt('ends_at',now).order('starts_at',{ascending:true}).limit(100))
+  ]);
+  if(c.error)throw c.error;if(e.error)throw e.error;
+  const comps=c.data||[],compIds=comps.map(x=>x.id);let seasons=[],fixtures=[],matches=[];
+  if(compIds.length){
+   const sr=await supabase.from('nexus_league_seasons').select('id,season_id,season_label,status,starts_at,created_at,competition_id').in('competition_id',compIds).order('created_at',{ascending:false});
+   if(sr.error)throw sr.error;seasons=sr.data||[];
+   const seasonIds=[...new Set(seasons.map(x=>x.season_id).filter(Boolean))];
+   if(seasonIds.length){
+    const [fr,mr]=await Promise.all([
+     supabase.from('league_fixtures').select('id,season_id,home_team_id,away_team_id,leg,round_number,match_id,status').in('season_id',seasonIds).order('round_number',{ascending:true}),
+     supabase.from('matches').select('id,season_id,competition_id,match_number,home_team_id,away_team_id,home_goals,away_goals,status,match_date').in('season_id',seasonIds).order('match_date',{ascending:true})
+    ]);
+    if(fr.error)throw fr.error;if(mr.error)throw mr.error;fixtures=fr.data||[];matches=mr.data||[];
+   }
+  }
+  const teamIds=[...new Set([...fixtures.flatMap(x=>[x.home_team_id,x.away_team_id]),...matches.flatMap(x=>[x.home_team_id,x.away_team_id])].filter(Boolean))];let teams=[];
+  if(teamIds.length){const tr=await supabase.from('teams').select('id,name').in('id',teamIds);if(tr.error)throw tr.error;teams=tr.data||[];}
+  const teamMap=new Map(teams.map(x=>[x.id,x.name])),compMap=new Map(comps.map(x=>[x.id,x])),seasonMap=new Map(seasons.map(x=>[x.season_id,x])),matchMap=new Map(matches.map(x=>[x.id,x]));
+  const fixtureRows=fixtures.map(f=>({f,m:matchMap.get(f.match_id),season:seasonMap.get(f.season_id),comp:compMap.get(seasonMap.get(f.season_id)?.competition_id||matchMap.get(f.match_id)?.competition_id)})).sort((a,b)=>new Date(a.m?.match_date||'2999-01-01')-new Date(b.m?.match_date||'2999-01-01'));
+  const dateLabel=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Mexico_City'}):'Fecha por confirmar';
+  const upcoming=fixtureRows.filter(x=>!x.m||x.m.status!=='finished'),played=fixtureRows.filter(x=>x.m?.status==='finished');
+  const renderFixture=x=>{const {f,m,season,comp}=x,home=teamMap.get(m?.home_team_id||f.home_team_id)||'Local',away=teamMap.get(m?.away_team_id||f.away_team_id)||'Visitante',score=m&&m.status==='finished'?'<b>'+m.home_goals+' – '+m.away_goals+'</b>':'<span class="pill gold">Por jugar</span>';return card((comp?.name||'Competición')+' · Jornada '+f.round_number,'<p><b>'+esc(home)+'</b> vs <b>'+esc(away)+'</b></p><div class="row"><small class="muted">'+esc(season?.season_label||'Temporada')+' · '+(f.leg===1?'Ida':'Vuelta')+'</small>'+score+'</div><small class="muted">'+esc(dateLabel(m?.match_date))+'</small>',comp?.nexus_league_key||'PARTIDO');};
+  const ce=document.getElementById('nexusCompetitionCalendar'),te=document.getElementById('nexusThemeCalendar');
+  if(ce)ce.innerHTML='<h3>Próximos encuentros</h3>'+(upcoming.map(renderFixture).join('')||empty('Todavía no hay jornadas programadas. Los partidos aparecerán aquí cuando se genere el calendario y tengan fecha.'))+'<h3 style="margin-top:22px">Resultados recientes</h3>'+(played.slice().reverse().slice(0,12).map(renderFixture).join('')||empty('Todavía no hay resultados confirmados.'));
+  window.NEXUS_EVENT_CALENDAR=(e.data||[]).filter(x=>x.status==='published'&&x.theme_key).map(x=>{const z=x.timezone||'America/Mexico_City',fmt=v=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(v)),g=k=>p.find(y=>y.type===k)?.value||'00';return g('year')+'-'+g('month')+'-'+g('day');};return{type:String(x.theme_key).replace(/^npl-theme-/,''),start:fmt(x.starts_at),end:fmt(x.ends_at),priority:Number(x.priority)||0};}).filter(x=>x.type&&x.start&&x.end);
+  if(typeof nexusApplySeasonalTheme==='function')nexusApplySeasonalTheme();
+  if(te)te.innerHTML=(e.data||[]).map(x=>{const u=safeUrl(x.source_url),editor=admin()?'<div class="nexus-module-toolbar"><select id="nexusEventStatus-'+x.id+'"><option value="draft" '+(x.status==='draft'?'selected':'')+'>Borrador</option><option value="scheduled" '+(x.status==='scheduled'?'selected':'')+'>Programado</option><option value="published" '+(x.status==='published'?'selected':'')+'>Publicado</option><option value="cancelled" '+(x.status==='cancelled'?'selected':'')+'>Cancelado</option></select><button class="btn small" data-event-status="'+x.id+'">Guardar estado</button></div>':'';return card(x.title,'<p>'+esc(x.description||'')+'</p><small class="muted">'+esc(dateLabel(x.starts_at))+' — '+esc(dateLabel(x.ends_at))+'</small>'+(admin()?'<small class="muted">'+esc(x.status)+' · prioridad '+x.priority+'</small>':'')+(u?'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Más información</a></p>':'')+editor,x.theme_key);}).join('')||empty(admin()?'No hay eventos temáticos registrados.':'No hay eventos temáticos publicados.');
+  if(te)te.querySelectorAll('[data-event-status]').forEach(b=>b.addEventListener('click',()=>updateThemeEventStatus(b.dataset.eventStatus)));
+  msg('nexusCalendarStatus',comps.length+' ligas · '+seasons.length+' temporadas · '+upcoming.length+' próximos partidos · '+played.length+' resultados · '+(e.data||[]).length+' eventos.');
  }catch(e){msg('nexusCalendarStatus','No se pudo cargar el calendario: '+(e.message||e),true);}
 }
 async function createThemeEvent(){
