@@ -427,6 +427,8 @@ window.nexusSyncAdminNavigation=function(){
  });
  adminGroup.querySelectorAll('button[data-view]').forEach(b=>b.style.display=isAdmin?'':'none');
 };
+// Apply role visibility immediately when dynamically loaded modules create navigation.
+window.nexusSyncAdminNavigation();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 // nexus-leagues.js se carga una sola vez desde index.html.
 })();
