@@ -79,6 +79,18 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     expect(pageErrors, 'Uncaught JavaScript exceptions on public pages').toEqual([]);
   });
 
+
+test('renders the public historical records book from confirmed read-only data', async ({ page }) => {
+  await page.goto('/records-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Récords Históricos NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Libro de Récords' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-records.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Archivo actualizado');
+  await expect(page.locator('#clubPoints')).toContainText('Aún no hay registros confirmados.');
+  await expect(page.locator('#playerGoals')).toContainText('Aún no hay registros confirmados.');
+  await expect(page.locator('nav[aria-label="Navegación principal"] a[href="/records-nexus"]')).toBeVisible();
+});
+
 test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
