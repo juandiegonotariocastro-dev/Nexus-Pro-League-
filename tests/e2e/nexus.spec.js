@@ -454,7 +454,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         await expect(page.locator('h1')).toHaveCount(1);
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
           'href',
-          `https://nexus-pro-league-ewu.pages.dev/${path.replace(/\\.html$/, '')}`
+          `https://nexus-pro-league-ewu.pages.dev/${path.replace(/\.html$/, '')}`
         );
         await expect.poll(
           () => page.evaluate(() => document.documentElement.scrollWidth),
