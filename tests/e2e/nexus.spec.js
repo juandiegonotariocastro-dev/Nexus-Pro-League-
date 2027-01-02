@@ -440,7 +440,8 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await page.goto(`/${path}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('h1')).toHaveCount(1);
       const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
-      expect(canonical.endsWith(path)).toBe(true);
+      const expectedCanonical = new URL(`/${path.replace(/\.html$/, '')}`, page.url()).href;
+      expect(canonical).toBe(expectedCanonical);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
     });
   }
