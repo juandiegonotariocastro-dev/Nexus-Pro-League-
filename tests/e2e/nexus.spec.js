@@ -48,7 +48,28 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     await page.evaluate(() => window.nexusScriptsReady);
   });
 
-  test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
+    test('keeps the public discovery links readable and the homepage heading unique', async ({ page }) => {
+    await expect(page.locator('#inicio h1')).toHaveCount(1);
+    const links = page.locator('#npl-search-discovery nav a');
+    await expect(links).toHaveCount(4);
+    for (const link of await links.all()) {
+      await expect(link).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(link).toHaveCSS('background-color', 'rgb(16, 34, 56)');
+      await expect(link).toHaveCSS('border-top-width', '1px');
+    }
+  });
+
+  test('does not throw uncaught JavaScript exceptions on public pages', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    for (const path of ['/', ...publicPages]) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(500);
+    }
+    expect(pageErrors, 'Uncaught JavaScript exceptions on public pages').toEqual([]);
+  });
+
+test('loads the app and opens/closes the navigation drawer', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.locator('#nexusNavToggle').click();
