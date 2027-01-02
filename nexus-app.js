@@ -24,8 +24,9 @@ db.teams.forEach(t=>{delete t.extraSlots;delete t.extraSlotSeason});db.accounts=
 let nexusSeasonId=null;
 let nexusCloudState='Conectando con Supabase…';
 function nexusStatus(message){nexusCloudState=message;const el=document.querySelector('.header-auth .status');if(el)el.textContent='● '+message;}
-function nexusTeamBadgeMarkup(teamName){
- return '<span class="teamlogo-missing" role="img" aria-label="Escudo no disponible para '+esc(teamName||'equipo')+'">SIN ESCUDO</span>';
+function nexusTeamBadgeMarkup(){
+ // No inventar escudos: si el club no registró uno, no mostrar un emblema sustituto.
+ return '';
 }
 function nexusMapTeam(row,index){return{id:row.id,name:row.name,coach:'',coDts:[],logo:row.badge_url||'',createdBy:row.created_by||null,approvalStatus:row.approval_status||'approved',order:index+1,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};}
 function nexusMapPlayer(row){return{id:row.id,name:row.gamertag,psn:row.ea_id||'',pos:row.primary_position||'MC',secondary:row.secondary_position||'',num:row.jersey_number??'—',avatarUrl:row.avatar_url||'',nationality:row.nationality||'',platform:row.platform||'Xbox',rating:'—',team:null,status:'available',source:'supabase',redCardBan:Number(row.red_card_ban)||0,redCardReason:row.red_card_reason||'',redCardDate:row.red_card_date||''};}
