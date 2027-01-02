@@ -440,7 +440,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
       await page.goto(`/${path}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('h1')).toHaveCount(1);
       const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
-      const expectedCanonical = `https://nexus-pro-league-ewu.pages.dev/${path.replace(/\.html$/, '')}`;
+      const expectedCanonical = `https://nexus-pro-league-ewu.pages.dev/${path.split('.html')[0]}`;
       expect(canonical).toBe(expectedCanonical);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
     });
@@ -454,7 +454,7 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
         await expect(page.locator('h1')).toHaveCount(1);
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
           'href',
-          `https://nexus-pro-league-ewu.pages.dev/${path.replace(/\.html$/, '')}`
+          `https://nexus-pro-league-ewu.pages.dev/${path.split('.html')[0]}`
         );
         await expect.poll(
           () => page.evaluate(() => document.documentElement.scrollWidth),
