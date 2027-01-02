@@ -12,6 +12,7 @@ const publicPages = [
   'ayuda-nexus.html',
   'buscar-nexus.html',
   'rivales-nexus.html',
+  'tacticas-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -663,4 +664,14 @@ test('renders the public rival report builder', async ({ page }) => {
   await expect(page.locator('img[src="/assets/nexus-logo-rivales.svg"]')).toBeVisible();
   await expect(page.locator('#status')).toContainText('Informe listo');
   await expect(page.locator('#team')).toBeVisible();
+});
+
+
+test('renders the local NEXUS tactical viewer', async ({ page }) => {
+  await page.goto('/tacticas-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Visor Táctico NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Visor Táctico' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-tacticas.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Plantillas públicas listas');
+  await expect(page.locator('#formation')).toBeVisible();
 });
