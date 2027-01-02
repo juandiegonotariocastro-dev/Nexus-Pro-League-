@@ -8,6 +8,7 @@ const publicPages = [
   'clubes-nexus.html',
   'partidos-nexus.html',
   'records-nexus.html',
+  'comparador-nexus.html',
 ];
 
 test.describe('NEXUS public end-to-end smoke tests', () => {
@@ -617,4 +618,15 @@ test('loads the app and opens/closes the navigation drawer', async ({ page }) =>
     }
   });
 
+});
+
+
+test('renders the public player and club comparator', async ({ page }) => {
+  await page.goto('/comparador-nexus.html', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveTitle(/Comparador NEXUS/);
+  await expect(page.getByRole('heading', { name: 'Comparador NEXUS' })).toBeVisible();
+  await expect(page.locator('img[src="/assets/nexus-logo-comparador.svg"]')).toBeVisible();
+  await expect(page.locator('#status')).toContainText('Directorio actualizado');
+  await expect(page.locator('#playerTab')).toBeVisible();
+  await expect(page.locator('#teamTab')).toBeVisible();
 });
