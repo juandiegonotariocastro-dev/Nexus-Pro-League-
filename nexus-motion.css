@@ -192,3 +192,18 @@ body.npl-theme-womens-world-cup{
   #appShell img.npl-card-crest,
   #appShell img.teamlogo{animation:none!important;will-change:auto}
 }
+
+
+/* Mobile first paint: keep the approved crest/orb motion, but do not delay content visibility with entrance effects. */
+@media(max-width:700px){
+  #appShell .view.active,
+  #appShell .view.active .card,
+  #appShell .view.active .panel,
+  #appShell .view.active .home-feature,
+  #appShell .view.active .tournament-card,
+  #appShell .view.active .stat-card{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+  }
+}
