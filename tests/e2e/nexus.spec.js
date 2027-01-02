@@ -446,6 +446,24 @@ test.describe('NEXUS public end-to-end smoke tests', () => {
     });
   }
 
+  for (const path of publicPages) {
+    test(`mobile layout for ${path} has no horizontal overflow at 360/390/420px`, async ({ page }) => {
+      for (const width of [360, 390, 420]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`/${path}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('h1')).toHaveCount(1);
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+          'href',
+          `https://nexus-pro-league-ewu.pages.dev/${path.replace(/\\.html$/, '')}`
+        );
+        await expect.poll(
+          () => page.evaluate(() => document.documentElement.scrollWidth),
+          { message: `${path} no debe desbordarse horizontalmente a ${width}px` }
+        ).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+
   test('all rendered button actions resolve to callable functions', async ({ page }) => {
     // Visit every view as an administrator to render lazy module controls.
     const renderErrors = await page.evaluate(async () => {
